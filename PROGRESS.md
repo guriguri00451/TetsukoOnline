@@ -3,3 +3,6 @@
 | 日時 | タスク | 担当 | 段階 | 結果 | メモ |
 |---|---|---|---|---|---|
 | 2026-12-12 | T-001 | Sonnet | 1 | completed | ci/lint/typecheck/test/build を指示役が再実行して成功。orch/m0 にマージ済み |
+| 2026-12-12 | T-003 | Sonnet | 1 | completed | pose.ts を読んで確認。全条件を再実行して成功。MediaPipe 行列は軸反転せず cm→m のみ（OpenGL 流で Three.js と同じ向き）。ミラーは表示側の責務 |
+| 2026-12-12 | T-002 | Sonnet | 1 | completed | v/vt は別系列（2694 コーナーで相違）だが、同一頂点への別 UV 割当は 0 件で頂点単位に変換可能と独立検証。全条件を再実行して成功 |
+| 2026-12-12 | (指示役) | - | - | - | PROGRESS.md が Prettier に引っかかり lint が落ちた → .prettierignore に追加（指示役の起票ミス） |
