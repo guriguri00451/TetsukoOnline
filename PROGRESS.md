@@ -8,3 +8,4 @@
 | 2026-12-12 | (指示役) | - | - | - | PROGRESS.md が Prettier に引っかかり lint が落ちた → .prettierignore に追加（指示役の起票ミス） |
 | 2026-12-12 | T-005 | Sonnet | 1 | completed | studio/** のみ変更。lint/typecheck/test(36)/build を再実行して成功。見た目（チェッカーの上下・FaceAnchor 位置/スケール）は T-006 で人間確認 |
 | 2026-12-12 | T-004 | Sonnet | 1 | 差し戻し(1回目) | 全条件は通ったが、landmarks.ts が y を 1-y に反転するのに unwrap.ts が UNPACK_FLIP_Y_WEBGL 未設定で、顔が上下逆にサンプルされる論理バグ。テストでは検出できない。UNPACK_FLIP_Y_WEBGL=true を足す方針で差し戻し |
+| 2026-12-12 | T-004 | Sonnet | 1(2回目) | needs-human-review | 差し戻し修正を確認。lint/typecheck/test(44)/build 成功、CDN の wasm・モデルは 200。orch/m0 にマージ済み。カメラでの見た目（/debug-unwrap.html で顔の上下・向き）は人間確認待ち |
