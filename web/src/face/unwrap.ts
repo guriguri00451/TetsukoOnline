@@ -91,6 +91,9 @@ export class FaceUnwrapper {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    // WHY: 映像の最上行を t=1 に置く。landmarksToTexcoords が t = 1 - y に反転して詰めるので、
+    // この設定とセットで顔が正立する（片方だけ変えると上下反転する）。この設定はここだけで、毎フレーム変更しない。
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.uniform1i(gl.getUniformLocation(program, 'uVideo'), 0);
     gl.viewport(0, 0, UNWRAP_TEXTURE_SIZE, UNWRAP_TEXTURE_SIZE);
     gl.clearColor(0, 0, 0, 1);

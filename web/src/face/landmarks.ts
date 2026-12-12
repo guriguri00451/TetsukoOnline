@@ -19,8 +19,8 @@ export function dropIrisLandmarks(
 
 /**
  * ランドマーク（左上原点・y 下向きの正規化座標）を展開シェーダの texcoord 配列（468×2）に詰める。
- * y は反転する: WebGL の texImage2D は既定でテクスチャの先頭行（画像の上端）を t=0 に置くため、
- * 画像座標の y をそのまま t にすると上下が合わない。UNPACK_FLIP_Y を使わず座標側で反転する。
+ * y は反転する（t = 1 - y）。unwrap.ts が texImage2D を UNPACK_FLIP_Y_WEBGL=true で呼ぶため、
+ * 映像の最上行が t=1 になる。この前提とセットで成り立つので、どちらか一方だけ変えない。
  * x は反転しない（送るテクスチャは鏡像にしない。TECH 3.2）。
  * `out` を渡すと毎フレームの確保を避けて再利用できる。
  */

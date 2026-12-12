@@ -33,7 +33,7 @@ describe('landmarksToTexcoords', () => {
     expect(result).toHaveLength(FACE_MESH_VERTEX_COUNT * 2);
   });
 
-  it('flips y and keeps x', () => {
+  it('flips y (t = 1 - y, paired with UNPACK_FLIP_Y_WEBGL in unwrap.ts) and keeps x', () => {
     const result = landmarksToTexcoords([
       { x: 0.1, y: 0 },
       { x: 0.5, y: 1 },
