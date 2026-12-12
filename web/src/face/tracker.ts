@@ -1,0 +1,89 @@
+import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import type { NormalizedLandmark } from '@mediapipe/tasks-vision';
+import { FACE_LANDMARKER_MODEL_URL, MEDIAPIPE_WASM_URL } from './mediapipeConfig';
+
+export type TrackerResult =
+  | {
+      kind: 'face';
+      /** 478 点（虹彩を含む）。正規化座標・左上原点・y 下向き */
+      landmarks: readonly NormalizedLandmark[];
+      /** facialTransformationMatrixes[0].data（4x4・列優先・cm）。pose.ts の matrixToHeadPose に渡す */
+      matrix: readonly number[];
+    }
+  | { kind: 'lost' };
+
+/**
+ * 推論に使った video フレームをそのまま渡す。コールバック内で unwrap(video, ...) を同期的に呼べば
+ * 推論と描画が同じカメラフレームになる（ずれ防止。TECH 3.2）。
+ */
+export type TrackerCallback = (result: TrackerResult, video: HTMLVideoElement) => void;
+
+export class FaceTracker {
+  private landmarker: FaceLandmarker | null = null;
+  private frameCallbackHandle: number | null = null;
+  private isRunning = false;
+  private lastVideoTimeMs = -1;
+
+  constructor(
+    private readonly video: HTMLVideoElement,
+    private readonly onResult: TrackerCallback,
+  ) {}
+
+  /** モデル読み込みに失敗した場合は reject する（呼び出し側で画面に出す） */
+  async start(): Promise<void> {
+    if (this.isRunning) return;
+    const fileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_URL);
+    const landmarker = await FaceLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: FACE_LANDMARKER_MODEL_URL, delegate: 'GPU' },
+      runningMode: 'VIDEO',
+      numFaces: 1,
+      outputFacialTransformationMatrixes: true,
+      outputFaceBlendshapes: false,
+    });
+    // await 中に stop() が呼ばれていたら、作ったものを捨てて終わる
+    if (this.isStopRequested) {
+      landmarker.close();
+      return;
+    }
+    this.landmarker = landmarker;
+    this.isRunning = true;
+    this.scheduleNextFrame();
+  }
+
+  stop(): void {
+    this.isStopRequested = true;
+    this.isRunning = false;
+    if (this.frameCallbackHandle !== null) {
+      this.video.cancelVideoFrameCallback(this.frameCallbackHandle);
+      this.frameCallbackHandle = null;
+    }
+    this.landmarker?.close();
+    this.landmarker = null;
+  }
+
+  private isStopRequested = false;
+
+  private scheduleNextFrame(): void {
+    this.frameCallbackHandle = this.video.requestVideoFrameCallback((now) => {
+      this.frameCallbackHandle = null;
+      this.processFrame(now);
+      if (this.isRunning) this.scheduleNextFrame();
+    });
+  }
+
+  private processFrame(nowMs: number): void {
+    if (this.landmarker === null) return;
+    // detectForVideo のタイムスタンプは単調増加が必須。同じ値が来たフレームは飛ばす
+    if (nowMs <= this.lastVideoTimeMs) return;
+    this.lastVideoTimeMs = nowMs;
+
+    const result = this.landmarker.detectForVideo(this.video, nowMs);
+    const landmarks = result.faceLandmarks[0];
+    const matrix = result.facialTransformationMatrixes[0];
+    if (landmarks === undefined || matrix === undefined) {
+      this.onResult({ kind: 'lost' }, this.video);
+      return;
+    }
+    this.onResult({ kind: 'face', landmarks, matrix: matrix.data }, this.video);
+  }
+}
