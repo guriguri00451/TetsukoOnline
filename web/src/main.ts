@@ -7,6 +7,7 @@ import {
   stepTowardTarget,
   type FaceStatus,
   type HeadTarget,
+  type TranslationBaseline,
 } from './app/headTarget';
 import { FaceTracker } from './face/tracker';
 import { FaceUnwrapper } from './face/unwrap';
@@ -79,6 +80,7 @@ async function main(): Promise<void> {
 
   let target: HeadTarget = createRestTarget();
   let current: HeadTarget = createRestTarget();
+  let baseline: TranslationBaseline = null;
   let status: FaceStatus = 'LOST';
   let yawDeg: number | null = null;
   let pitchDeg: number | null = null;
@@ -89,12 +91,15 @@ async function main(): Promise<void> {
     inferenceFps.tick(performance.now());
     if (result.kind === 'lost') {
       target = createLostTarget();
+      // 再検出時に基準を取り直す（ロスト中の移動でアバターが跳ねないように）
+      baseline = null;
       status = determineFaceStatus(false, false);
       yawDeg = null;
       pitchDeg = null;
       return;
     }
-    const computed = computeHeadTarget(result.matrix);
+    const computed = computeHeadTarget(result.matrix, baseline);
+    baseline = computed.baseline;
     // unwrap() の戻り値に関わらず、顔が見えている間は姿勢を更新する
     target = computed.target;
     yawDeg = computed.yawDeg;

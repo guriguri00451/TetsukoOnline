@@ -29,17 +29,34 @@ export function createLostTarget(): HeadTarget {
   return createRestTarget();
 }
 
-/** 顔変換行列から首・頭の目標回転と yaw/pitch を決める。鏡像はここではかけない（TECH 3.2） */
-export function computeHeadTarget(matrix: ArrayLike<number>): {
+/**
+ * 基準位置（顔を見つけた最初のフレームの translation）。null は未取得で、次の顔検出で取り直す。
+ * WHY: 行列の translation はカメラ座標系での顔の絶対位置（カメラの前 40〜60cm）で、頭の揺れではない。
+ * 絶対位置をそのままクランプすると常に奥行き方向へ押し込まれるので、基準からの相対移動にだけ上限をかける。
+ */
+export type TranslationBaseline = Vector3 | null;
+
+/**
+ * 顔変換行列から首・頭の目標回転と yaw/pitch を決める。鏡像はここではかけない（TECH 3.2）。
+ * baseline が null なら今回の translation を基準にする（相対移動は 0）。新しい baseline を返すので、
+ * 呼び出し側は持ち回る。顔ロスト時は呼び出し側が null に戻す。
+ */
+export function computeHeadTarget(
+  matrix: ArrayLike<number>,
+  baseline: TranslationBaseline,
+): {
   target: HeadTarget;
   yawDeg: number;
   pitchDeg: number;
+  baseline: Vector3;
 } {
   const pose = matrixToHeadPose(matrix);
   const { yawDeg, pitchDeg } = getYawPitchDegrees(pose.rotation);
   const { neck, head } = splitNeckHead(pose.rotation);
-  const translation = clampTranslation(pose.translation, MAX_TRANSLATION_METERS);
-  return { target: { neck, head, translation }, yawDeg, pitchDeg };
+  const nextBaseline = baseline ?? pose.translation.clone();
+  const relative = pose.translation.clone().sub(nextBaseline);
+  const translation = clampTranslation(relative, MAX_TRANSLATION_METERS);
+  return { target: { neck, head, translation }, yawDeg, pitchDeg, baseline: nextBaseline };
 }
 
 /** current を target へ alpha だけ近づけた新しい値を返す */

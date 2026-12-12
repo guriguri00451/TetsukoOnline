@@ -28,12 +28,29 @@ describe('determineFaceStatus', () => {
 
 describe('computeHeadTarget', () => {
   it('reports yaw in degrees from the matrix rotation', () => {
-    const { yawDeg } = computeHeadTarget(matrixData(Math.PI / 6, new Vector3()));
+    const { yawDeg } = computeHeadTarget(matrixData(Math.PI / 6, new Vector3()), null);
     expect(yawDeg).toBeCloseTo(30, 3);
   });
-  it('clamps translation to the maximum length', () => {
-    const { target } = computeHeadTarget(matrixData(0, new Vector3(100, 0, 0)));
-    expect(target.translation.length()).toBeCloseTo(MAX_TRANSLATION_METERS, 6);
+  it('gives zero relative translation on the first frame regardless of absolute position', () => {
+    const { target, baseline } = computeHeadTarget(matrixData(0, new Vector3(0, 0, -50)), null);
+    expect(target.translation.length()).toBe(0);
+    expect(baseline.z).toBeCloseTo(-0.5, 6);
+  });
+  it('gives 0.01 m relative translation after a 1 cm move from the baseline', () => {
+    const first = computeHeadTarget(matrixData(0, new Vector3(0, 0, -50)), null);
+    const moved = computeHeadTarget(matrixData(0, new Vector3(1, 0, -50)), first.baseline);
+    expect(moved.target.translation.x).toBeCloseTo(0.01, 6);
+  });
+  it('clamps a large move from the baseline to the maximum length', () => {
+    const first = computeHeadTarget(matrixData(0, new Vector3(0, 0, -50)), null);
+    const moved = computeHeadTarget(matrixData(0, new Vector3(100, 0, -50)), first.baseline);
+    expect(moved.target.translation.length()).toBeCloseTo(MAX_TRANSLATION_METERS, 6);
+  });
+  it('retakes the baseline when called with null after a lost face', () => {
+    const first = computeHeadTarget(matrixData(0, new Vector3(0, 0, -50)), null);
+    const reacquired = computeHeadTarget(matrixData(0, new Vector3(30, 0, -50)), null);
+    expect(reacquired.target.translation.length()).toBe(0);
+    expect(reacquired.baseline.x).not.toBeCloseTo(first.baseline.x, 3);
   });
 });
 
@@ -48,12 +65,12 @@ describe('createLostTarget', () => {
 
 describe('stepTowardTarget', () => {
   it('moves the rotation closer to the target without overshooting', () => {
-    const { target } = computeHeadTarget(matrixData(Math.PI / 3, new Vector3()));
+    const { target } = computeHeadTarget(matrixData(Math.PI / 3, new Vector3()), null);
     const next = stepTowardTarget(createRestTarget(), target, 0.5);
     expect(next.head.angleTo(target.head)).toBeLessThan(new Quaternion().angleTo(target.head));
   });
   it('returns to the front after repeated steps toward the lost target', () => {
-    const { target } = computeHeadTarget(matrixData(Math.PI / 3, new Vector3()));
+    const { target } = computeHeadTarget(matrixData(Math.PI / 3, new Vector3()), null);
     let current = target;
     for (let i = 0; i < 60; i++) current = stepTowardTarget(current, createLostTarget());
     expect(current.head.angleTo(new Quaternion())).toBeLessThan(1e-3);
