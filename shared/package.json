@@ -1,0 +1,10 @@
+{
+  "name": "@tetsuko/shared",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/protocol.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
