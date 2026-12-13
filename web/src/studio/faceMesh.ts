@@ -15,9 +15,9 @@ import { computeJawWeights } from '../face/jaw';
 import { computeMouthDarkness, extractMouthInteriorTriangles } from '../face/mouth';
 
 export interface FaceMesh {
-  /** material[0] = 顔のテクスチャ、material[1] = 口の中の黒（geometry.groups と対応） */
+  /** material[0] = 顔のテクスチャ、material[1] = 口の中の色（geometry.groups と対応） */
   mesh: Mesh<BufferGeometry, MeshBasicMaterial[]>;
-  /** 口の中の黒。不透明度は setJawOpen が決める */
+  /** 口の中に重ねる色。不透明度は setJawOpen が決める */
   mouthMaterial: MeshBasicMaterial;
   setTexture(texture: Texture | null): void;
   /** jawOpen（0〜1）に応じてあごの頂点だけ下げる。UV は変えない */
@@ -43,6 +43,60 @@ export function resolveMaxJawDropCm(search: string): number {
       `?${JAW_DROP_PARAM}=${raw} は無効です（0〜${MAX_ALLOWED_JAW_DROP_CM} の数値 cm）。デフォルトの ${DEFAULT_MAX_JAW_DROP_CM}cm を使います`,
     );
     return DEFAULT_MAX_JAW_DROP_CM;
+  }
+  return parsed;
+}
+
+/**
+ * 口の中に重ねる色の仮のデフォルト（暗い赤茶）。実機で決め直す（?mouthColor= で上書き）。
+ * WHY: 純黒は口の中として不自然に見えるため、口腔の色に寄せる
+ */
+export const DEFAULT_MOUTH_COLOR = 0x2b0d10;
+/**
+ * 口の中の最大の濃さ（0〜1）の仮のデフォルト。実機で決め直す（?mouthOpacity= で上書き）。
+ * WHY: 1 未満にして下の映像を少し透かし、口の中の陰影を残す
+ */
+export const DEFAULT_MOUTH_MAX_OPACITY = 0.85;
+const MOUTH_COLOR_PARAM = 'mouthColor';
+const MOUTH_OPACITY_PARAM = 'mouthOpacity';
+const HEX_COLOR_PATTERN = /^[0-9a-fA-F]{6}$/;
+
+export interface MouthStyle {
+  color: number;
+  maxOpacity: number;
+}
+
+/**
+ * URL の ?mouthColor=<RRGGBB>（# なし）と ?mouthOpacity=<0〜1> を解釈する。
+ * 不正な値は警告して、そのパラメータだけデフォルトを使う
+ */
+export function resolveMouthStyle(search: string): MouthStyle {
+  const params = new URLSearchParams(search);
+  return {
+    color: resolveMouthColor(params.get(MOUTH_COLOR_PARAM)),
+    maxOpacity: resolveMouthMaxOpacity(params.get(MOUTH_OPACITY_PARAM)),
+  };
+}
+
+function resolveMouthColor(raw: string | null): number {
+  if (raw === null) return DEFAULT_MOUTH_COLOR;
+  if (!HEX_COLOR_PATTERN.test(raw)) {
+    console.warn(
+      `?${MOUTH_COLOR_PARAM}=${raw} は無効です（# なしの 6 桁の 16 進数 RRGGBB）。デフォルトの ${DEFAULT_MOUTH_COLOR.toString(16).padStart(6, '0')} を使います`,
+    );
+    return DEFAULT_MOUTH_COLOR;
+  }
+  return parseInt(raw, 16);
+}
+
+function resolveMouthMaxOpacity(raw: string | null): number {
+  if (raw === null) return DEFAULT_MOUTH_MAX_OPACITY;
+  const parsed = raw.trim() === '' ? Number.NaN : Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
+    console.warn(
+      `?${MOUTH_OPACITY_PARAM}=${raw} は無効です（0〜1 の数値）。デフォルトの ${DEFAULT_MOUTH_MAX_OPACITY} を使います`,
+    );
+    return DEFAULT_MOUTH_MAX_OPACITY;
   }
   return parsed;
 }
@@ -77,15 +131,16 @@ export function createFaceGeometry(): BufferGeometry {
 export function createFaceMesh(
   texture?: Texture,
   maxJawDropCm = DEFAULT_MAX_JAW_DROP_CM,
+  mouthStyle: MouthStyle = { color: DEFAULT_MOUTH_COLOR, maxOpacity: DEFAULT_MOUTH_MAX_OPACITY },
 ): FaceMesh {
   const material = new MeshBasicMaterial({ side: DoubleSide });
   // WHY transparent: 不透明度 0〜1 でフェードさせる。0 のときは見えないだけで、口の中は描画対象のまま
   const mouthMaterial = new MeshBasicMaterial({
-    color: 0x000000,
+    color: mouthStyle.color,
     side: DoubleSide,
     transparent: true,
     opacity: 0,
-    // WHY: 黒はテクスチャと同一平面に重なる。深度が同値でちらつく（z-fighting）のを防ぐため手前に寄せる
+    // WHY: 口の色はテクスチャと同一平面に重なる。深度が同値でちらつく（z-fighting）のを防ぐため手前に寄せる
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -109,7 +164,7 @@ export function createFaceMesh(
   const setJawOpen = (value: number): void => {
     const clamped = Math.min(1, Math.max(0, value));
     jawDropCm = clamped * maxJawDropCm;
-    mouthMaterial.opacity = computeMouthDarkness(clamped);
+    mouthMaterial.opacity = computeMouthDarkness(clamped) * mouthStyle.maxOpacity;
     const positions = positionAttribute.array as Float32Array;
     jawWeights.forEach((weight, vertexIndex) => {
       const yOffset = vertexIndex * 3 + 1;

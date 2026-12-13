@@ -18,6 +18,7 @@ import {
   createStudioScene,
   findRequiredNodes,
   resolveMaxJawDropCm,
+  resolveMouthStyle,
   setHeadPose,
 } from './studio';
 import { FpsCounter, formatDebugText } from './ui/debugOverlay';
@@ -63,7 +64,11 @@ async function main(): Promise<void> {
   studio.scene.add(avatar);
   const nodes = findRequiredNodes(avatar);
   const faceTexture = new CanvasTexture(unwrapper.canvas);
-  const faceMesh = createFaceMesh(faceTexture, resolveMaxJawDropCm(window.location.search));
+  const faceMesh = createFaceMesh(
+    faceTexture,
+    resolveMaxJawDropCm(window.location.search),
+    resolveMouthStyle(window.location.search),
+  );
   nodes.faceAnchor.add(faceMesh.mesh);
 
   const resize = (): void => studio.resize(window.innerWidth, window.innerHeight);
