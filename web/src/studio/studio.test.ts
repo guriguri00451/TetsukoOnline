@@ -1,4 +1,4 @@
-import { Group, Quaternion, Vector3 } from 'three';
+import { Group, type Mesh, Quaternion, type SphereGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { canonicalFace } from '../face/canonicalFace';
 import { createPlaceholderAvatar } from './avatar';
@@ -16,6 +16,31 @@ describe('placeholder avatar', () => {
   it('scales FaceAnchor from cm to m', () => {
     const { faceAnchor } = findRequiredNodes(createPlaceholderAvatar());
     expect(faceAnchor.scale.x).toBeCloseTo(0.01);
+  });
+});
+
+describe('placeholder avatar face placement', () => {
+  const faceInHeadSpace = (): { vertices: Vector3[]; center: Vector3; radius: number } => {
+    const avatar = createPlaceholderAvatar();
+    const { faceAnchor } = findRequiredNodes(avatar);
+    const skull = avatar.getObjectByName('Skull') as Mesh<SphereGeometry>;
+    const vertices = canonicalFace.positions.map(([x, y, z]) =>
+      new Vector3(x, y, z).multiply(faceAnchor.scale).add(faceAnchor.position),
+    );
+    return { vertices, center: skull.position.clone(), radius: skull.geometry.parameters.radius };
+  };
+
+  it('keeps at most 5% of face vertices inside the skull sphere', () => {
+    const { vertices, center, radius } = faceInHeadSpace();
+    const insideCount = vertices.filter((v) => v.distanceTo(center) < radius).length;
+    expect(insideCount / vertices.length).toBeLessThanOrEqual(0.05);
+  });
+
+  it('puts the nose tip in front of the skull surface', () => {
+    const { vertices, center, radius } = faceInHeadSpace();
+    const noseTip = vertices.reduce((front, v) => (v.z > front.z ? v : front));
+    expect(noseTip.distanceTo(center)).toBeGreaterThan(radius);
+    expect(noseTip.z).toBeGreaterThan(center.z + radius);
   });
 });
 
