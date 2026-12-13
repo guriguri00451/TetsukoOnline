@@ -1,30 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalFace } from './canonicalFace';
-import { computeJawWeights, extractJawOpen } from './jaw';
+import { computeJawWeights } from './jaw';
 
 const UPPER_OUTER_LIP_INDEX = 0;
 const CHIN_TIP_INDEX = 152;
 const NOSE_TIP_INDEX = 1;
 const LEFT_MOUTH_CORNER_INDEX = 61;
 const RIGHT_MOUTH_CORNER_INDEX = 291;
-
-describe('extractJawOpen', () => {
-  it('returns the jawOpen score among other categories', () => {
-    const categories = [
-      { categoryName: 'browDownLeft', score: 0.9 },
-      { categoryName: 'jawOpen', score: 0.42 },
-    ];
-    expect(extractJawOpen(categories)).toBe(0.42);
-  });
-  it('throws naming jawOpen when it is missing', () => {
-    expect(() => extractJawOpen([{ categoryName: 'jawLeft', score: 0.1 }])).toThrow(
-      /jawOpen.*jawLeft/,
-    );
-  });
-  it('throws when categories are undefined', () => {
-    expect(() => extractJawOpen(undefined)).toThrow(/jawOpen/);
-  });
-});
 
 describe('computeJawWeights', () => {
   const weights = computeJawWeights(canonicalFace.positions);

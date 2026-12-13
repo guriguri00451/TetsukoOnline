@@ -16,24 +16,6 @@ const LATERAL_ZERO_X_CM = 7.0;
 
 type Positions = CanonicalFace['positions'];
 
-export interface JawCategory {
-  categoryName: string;
-  score: number;
-}
-
-/** blendshape の categories から jawOpen（0〜1）だけを取り出す。見つからないときは握りつぶさずエラー */
-export function extractJawOpen(categories: readonly JawCategory[] | undefined): number {
-  const jaw = categories?.find((category) => category.categoryName === 'jawOpen');
-  if (jaw === undefined) {
-    const names =
-      categories?.map((category) => category.categoryName).join(',') ?? '(categories なし)';
-    throw new Error(
-      `blendshape に jawOpen が見つかりません。outputFaceBlendshapes が true か、モデルが blendshape 対応か確認してください（得られたカテゴリ: ${names}）`,
-    );
-  }
-  return jaw.score;
-}
-
 function smoothstep(edge0: number, edge1: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
   return t * t * (3 - 2 * t);

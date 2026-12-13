@@ -9,7 +9,8 @@ import {
   type HeadTarget,
   type TranslationBaseline,
 } from './app/headTarget';
-import { JAW_SMOOTHING_ALPHA, LOST_JAW_OPEN, stepJawOpen } from './app/jawOpen';
+import { LOST_EXPRESSION, stepExpression } from './app/expression';
+import type { ExpressionWeights } from './face/expression';
 import { FaceTracker } from './face/tracker';
 import { FaceUnwrapper } from './face/unwrap';
 import {
@@ -17,6 +18,7 @@ import {
   createPlaceholderAvatar,
   createStudioScene,
   findRequiredNodes,
+  resolveExpressionStrength,
   resolveMaxJawDropCm,
   resolveMouthStyle,
   setHeadPose,
@@ -64,11 +66,11 @@ async function main(): Promise<void> {
   studio.scene.add(avatar);
   const nodes = findRequiredNodes(avatar);
   const faceTexture = new CanvasTexture(unwrapper.canvas);
-  const faceMesh = createFaceMesh(
-    faceTexture,
-    resolveMaxJawDropCm(window.location.search),
-    resolveMouthStyle(window.location.search),
-  );
+  const faceMesh = createFaceMesh(faceTexture, {
+    maxJawDropCm: resolveMaxJawDropCm(window.location.search),
+    mouthStyle: resolveMouthStyle(window.location.search),
+    expressionStrength: resolveExpressionStrength(window.location.search),
+  });
   nodes.faceAnchor.add(faceMesh.mesh);
 
   const resize = (): void => studio.resize(window.innerWidth, window.innerHeight);
@@ -88,8 +90,8 @@ async function main(): Promise<void> {
   let target: HeadTarget = createRestTarget();
   let current: HeadTarget = createRestTarget();
   let baseline: TranslationBaseline = null;
-  let targetJawOpen = LOST_JAW_OPEN;
-  let currentJawOpen = LOST_JAW_OPEN;
+  let targetExpression: ExpressionWeights = LOST_EXPRESSION;
+  let currentExpression: ExpressionWeights = LOST_EXPRESSION;
   let status: FaceStatus = 'LOST';
   let yawDeg: number | null = null;
   let pitchDeg: number | null = null;
@@ -100,7 +102,7 @@ async function main(): Promise<void> {
     inferenceFps.tick(performance.now());
     if (result.kind === 'lost') {
       target = createLostTarget();
-      targetJawOpen = LOST_JAW_OPEN;
+      targetExpression = LOST_EXPRESSION;
       // 再検出時に基準を取り直す（ロスト中の移動でアバターが跳ねないように）
       baseline = null;
       status = determineFaceStatus(false, false);
@@ -112,7 +114,7 @@ async function main(): Promise<void> {
     baseline = computed.baseline;
     // unwrap() の戻り値に関わらず、顔が見えている間は姿勢を更新する
     target = computed.target;
-    targetJawOpen = result.jawOpen;
+    targetExpression = result.expression;
     yawDeg = computed.yawDeg;
     pitchDeg = computed.pitchDeg;
     const isDrawn = unwrapper.unwrap(sourceVideo, result.landmarks, {
@@ -137,15 +139,17 @@ async function main(): Promise<void> {
     renderFps.tick(nowMs);
     current = stepTowardTarget(current, target);
     setHeadPose(nodes, current);
-    currentJawOpen = stepJawOpen(currentJawOpen, targetJawOpen, JAW_SMOOTHING_ALPHA);
-    faceMesh.setJawOpen(currentJawOpen);
+    currentExpression = stepExpression(currentExpression, targetExpression);
+    faceMesh.setExpression(currentExpression);
     studio.render();
     debugElement.textContent = formatDebugText({
       inferenceFps: inferenceFps.fps,
       renderFps: renderFps.fps,
       yawDeg,
       pitchDeg,
-      jawOpen: currentJawOpen,
+      jawOpen: currentExpression.jawOpen,
+      mouthPucker: currentExpression.mouthPucker,
+      mouthSmile: currentExpression.mouthSmile,
       jawDropCm: faceMesh.getJawDropCm(),
       status,
       isMirrored,

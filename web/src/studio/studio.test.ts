@@ -2,15 +2,23 @@ import { Group, type Mesh, Quaternion, type SphereGeometry, Vector3 } from 'thre
 import { describe, expect, it, vi } from 'vitest';
 import { canonicalFace } from '../face/canonicalFace';
 import { createPlaceholderAvatar } from './avatar';
+import {
+  computePuckerWeights,
+  computeSmileWeights,
+  NEUTRAL_EXPRESSION,
+  type ExpressionWeights,
+} from '../face/expression';
 import { computeJawWeights } from '../face/jaw';
 import { extractMouthInteriorTriangles } from '../face/mouth';
 import {
   createCheckerTexture,
   createFaceGeometry,
   createFaceMesh,
+  DEFAULT_EXPRESSION_STRENGTH,
   DEFAULT_MAX_JAW_DROP_CM,
   DEFAULT_MOUTH_COLOR,
   DEFAULT_MOUTH_MAX_OPACITY,
+  resolveExpressionStrength,
   resolveMaxJawDropCm,
   resolveMouthStyle,
 } from './faceMesh';
@@ -119,25 +127,27 @@ describe('setHeadPose', () => {
   });
 });
 
+const jawOnly = (jawOpen: number): ExpressionWeights => ({ ...NEUTRAL_EXPRESSION, jawOpen });
+
 describe('face mesh jaw', () => {
   const MAX_DROP_CM = 2;
   const weights = computeJawWeights(canonicalFace.positions);
   const readY = (face: ReturnType<typeof createFaceMesh>, index: number): number =>
     face.mesh.geometry.getAttribute('position').getY(index);
 
-  it('matches the canonical positions at setJawOpen(0)', () => {
-    const face = createFaceMesh(undefined, MAX_DROP_CM);
-    face.setJawOpen(1);
-    face.setJawOpen(0);
+  it('matches the canonical positions at setExpression({ jawOpen: 0 })', () => {
+    const face = createFaceMesh(undefined, { maxJawDropCm: MAX_DROP_CM });
+    face.setExpression(jawOnly(1));
+    face.setExpression(jawOnly(0));
     const expected = canonicalFace.positions.flat();
     const array = face.mesh.geometry.getAttribute('position').array;
     expected.forEach((value, i) => expect(array[i]).toBeCloseTo(value, 5));
   });
 
-  it('lowers only weighted vertices at setJawOpen(1) and leaves UV untouched', () => {
-    const face = createFaceMesh(undefined, MAX_DROP_CM);
+  it('lowers only weighted vertices at setExpression({ jawOpen: 1 }) and leaves UV untouched', () => {
+    const face = createFaceMesh(undefined, { maxJawDropCm: MAX_DROP_CM });
     const uvBefore = [...face.mesh.geometry.getAttribute('uv').array];
-    face.setJawOpen(1);
+    face.setExpression(jawOnly(1));
     canonicalFace.positions.forEach(([, y], index) => {
       const expected = y - MAX_DROP_CM * weights[index]!;
       expect(readY(face, index)).toBeCloseTo(expected, 4);
@@ -147,6 +157,84 @@ describe('face mesh jaw', () => {
     expect([...face.mesh.geometry.getAttribute('uv').array]).toEqual(uvBefore);
     expect(face.getJawDropCm()).toBe(MAX_DROP_CM);
   });
+});
+
+describe('face mesh pucker and smile', () => {
+  const STRENGTH = { puckerXRatio: 0.5, puckerZCm: 1, smileUpCm: 1, smileXCm: 0.5 };
+  const LEFT_CORNER = 61;
+  const RIGHT_CORNER = 291;
+  const NOSE_TIP = 1;
+  const puckerWeights = computePuckerWeights(canonicalFace.positions);
+  const smileWeights = computeSmileWeights(canonicalFace.positions);
+  const read = (face: ReturnType<typeof createFaceMesh>, index: number): number[] => {
+    const attribute = face.mesh.geometry.getAttribute('position');
+    return [attribute.getX(index), attribute.getY(index), attribute.getZ(index)];
+  };
+  const makeFace = (): ReturnType<typeof createFaceMesh> =>
+    createFaceMesh(undefined, { expressionStrength: STRENGTH });
+
+  it('matches the canonical positions when all weights are 0', () => {
+    const face = makeFace();
+    face.setExpression({ jawOpen: 1, mouthPucker: 1, mouthSmile: 1 });
+    face.setExpression(NEUTRAL_EXPRESSION);
+    const array = face.mesh.geometry.getAttribute('position').array;
+    canonicalFace.positions.flat().forEach((value, i) => expect(array[i]).toBeCloseTo(value, 5));
+  });
+
+  it('pulls mouth vertices toward x=0 and forward at mouthPucker=1, leaving far vertices alone', () => {
+    const face = makeFace();
+    face.setExpression({ ...NEUTRAL_EXPRESSION, mouthPucker: 1 });
+    const [cornerX, , cornerZ] = read(face, LEFT_CORNER);
+    const [restX, , restZ] = canonicalFace.positions[LEFT_CORNER]!;
+    expect(Math.abs(cornerX!)).toBeLessThan(Math.abs(restX));
+    expect(cornerZ).toBeGreaterThan(restZ);
+    read(face, NOSE_TIP).forEach((value, axis) =>
+      expect(value).toBeCloseTo(canonicalFace.positions[NOSE_TIP]![axis]!, 4),
+    );
+    expect(puckerWeights[NOSE_TIP]).toBe(0);
+  });
+
+  it('raises and widens the mouth corners at mouthSmile=1', () => {
+    const face = makeFace();
+    face.setExpression({ ...NEUTRAL_EXPRESSION, mouthSmile: 1 });
+    [LEFT_CORNER, RIGHT_CORNER].forEach((index) => {
+      const [x, y] = read(face, index);
+      const [restX, restY] = canonicalFace.positions[index]!;
+      expect(y).toBeCloseTo(restY + STRENGTH.smileUpCm * smileWeights[index]!, 4);
+      expect(Math.abs(x!)).toBeGreaterThan(Math.abs(restX));
+    });
+  });
+
+  it('keeps UV untouched and clamps out-of-range weights', () => {
+    const face = makeFace();
+    const uvBefore = [...face.mesh.geometry.getAttribute('uv').array];
+    face.setExpression({ jawOpen: 5, mouthPucker: -1, mouthSmile: 9 });
+    expect([...face.mesh.geometry.getAttribute('uv').array]).toEqual(uvBefore);
+    expect(face.getJawDropCm()).toBe(DEFAULT_MAX_JAW_DROP_CM);
+  });
+});
+
+describe('resolveExpressionStrength', () => {
+  it('uses the defaults when no parameters are given', () => {
+    expect(resolveExpressionStrength('')).toEqual(DEFAULT_EXPRESSION_STRENGTH);
+  });
+  it('reads valid values', () => {
+    expect(resolveExpressionStrength('?puckerX=0.6&puckerZ=2&smileUp=1.5&smileX=0')).toEqual({
+      puckerXRatio: 0.6,
+      puckerZCm: 2,
+      smileUpCm: 1.5,
+      smileXCm: 0,
+    });
+  });
+  it.each(['?puckerX=0.9', '?puckerZ=4', '?smileUp=-1', '?smileX=abc', '?smileX='])(
+    'falls back to the default with a warning for %s',
+    (search) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      expect(resolveExpressionStrength(search)).toEqual(DEFAULT_EXPRESSION_STRENGTH);
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    },
+  );
 });
 
 describe('face mesh mouth interior', () => {
@@ -186,22 +274,22 @@ describe('face mesh mouth interior', () => {
     expect(face.mouthMaterial.polygonOffset).toBe(true);
   });
 
-  it('sets the mouth opacity to 0 at setJawOpen(0) and the max opacity at setJawOpen(1)', () => {
-    const face = createFaceMesh(undefined, undefined, { color: 0x112233, maxOpacity: 0.5 });
-    face.setJawOpen(1);
+  it('sets the mouth opacity to 0 at setExpression({ jawOpen: 0 }) and the max opacity at setExpression({ jawOpen: 1 })', () => {
+    const face = createFaceMesh(undefined, { mouthStyle: { color: 0x112233, maxOpacity: 0.5 } });
+    face.setExpression(jawOnly(1));
     expect(face.mouthMaterial.opacity).toBe(0.5);
-    face.setJawOpen(0);
+    face.setExpression(jawOnly(0));
     expect(face.mouthMaterial.opacity).toBe(0);
   });
 
   it('applies the given mouth color to the material', () => {
-    const face = createFaceMesh(undefined, undefined, { color: 0x112233, maxOpacity: 0.5 });
+    const face = createFaceMesh(undefined, { mouthStyle: { color: 0x112233, maxOpacity: 0.5 } });
     expect(face.mouthMaterial.color.getHex()).toBe(0x112233);
   });
 
   it('uses the default max opacity when no style is given', () => {
     const face = createFaceMesh();
-    face.setJawOpen(1);
+    face.setExpression(jawOnly(1));
     expect(face.mouthMaterial.opacity).toBe(DEFAULT_MOUTH_MAX_OPACITY);
   });
 
