@@ -11,17 +11,23 @@ import {
   type Texture,
 } from 'three';
 import { canonicalFace } from '../face/canonicalFace';
+import {
+  computePuckerWeights,
+  computeSmileWeights,
+  NEUTRAL_EXPRESSION,
+  type ExpressionWeights,
+} from '../face/expression';
 import { computeJawWeights } from '../face/jaw';
 import { computeMouthDarkness, extractMouthInteriorTriangles } from '../face/mouth';
 
 export interface FaceMesh {
   /** material[0] = 顔のテクスチャ、material[1] = 口の中の色（geometry.groups と対応） */
   mesh: Mesh<BufferGeometry, MeshBasicMaterial[]>;
-  /** 口の中に重ねる色。不透明度は setJawOpen が決める */
+  /** 口の中に重ねる色。不透明度は setExpression が jawOpen から決める */
   mouthMaterial: MeshBasicMaterial;
   setTexture(texture: Texture | null): void;
-  /** jawOpen（0〜1）に応じてあごの頂点だけ下げる。UV は変えない */
-  setJawOpen(value: number): void;
+  /** あご・すぼめ・笑顔（各 0〜1）に応じて口まわりの頂点を動かす。UV は変えない */
+  setExpression(weights: ExpressionWeights): void;
   /** 現在のあごの下降量（cm）。デバッグ表示用 */
   getJawDropCm(): number;
   dispose(): void;
@@ -33,18 +39,103 @@ export const DEFAULT_MAX_JAW_DROP_CM = 3;
 const MAX_ALLOWED_JAW_DROP_CM = 10;
 const JAW_DROP_PARAM = 'jawDrop';
 
-/** URL の ?jawDrop=<cm> を解釈する。不正（数値でない・負・上限超え）なら警告してデフォルトを使う */
-export function resolveMaxJawDropCm(search: string): number {
-  const raw = new URLSearchParams(search).get(JAW_DROP_PARAM);
-  if (raw === null) return DEFAULT_MAX_JAW_DROP_CM;
+/**
+ * URL の ?<name>=<数値> を 0〜max の範囲で解釈する共通処理。
+ * 不正（数値でない・空・範囲外）なら警告してデフォルトを使う
+ */
+function resolveRangedParam(
+  params: URLSearchParams,
+  name: string,
+  defaultValue: number,
+  max: number,
+  unit: string,
+): number {
+  const raw = params.get(name);
+  if (raw === null) return defaultValue;
   const parsed = raw.trim() === '' ? Number.NaN : Number(raw);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_ALLOWED_JAW_DROP_CM) {
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > max) {
     console.warn(
-      `?${JAW_DROP_PARAM}=${raw} は無効です（0〜${MAX_ALLOWED_JAW_DROP_CM} の数値 cm）。デフォルトの ${DEFAULT_MAX_JAW_DROP_CM}cm を使います`,
+      `?${name}=${raw} は無効です（0〜${max}${unit} の数値）。デフォルトの ${defaultValue}${unit} を使います`,
     );
-    return DEFAULT_MAX_JAW_DROP_CM;
+    return defaultValue;
   }
   return parsed;
+}
+
+/** URL の ?jawDrop=<cm> を解釈する。不正（数値でない・負・上限超え）なら警告してデフォルトを使う */
+export function resolveMaxJawDropCm(search: string): number {
+  return resolveRangedParam(
+    new URLSearchParams(search),
+    JAW_DROP_PARAM,
+    DEFAULT_MAX_JAW_DROP_CM,
+    MAX_ALLOWED_JAW_DROP_CM,
+    'cm',
+  );
+}
+
+/** すぼめで x を 0 へ寄せる最大の割合（0〜1）の仮のデフォルト（?puckerX= で上書き） */
+export const DEFAULT_PUCKER_X_RATIO = 0.4;
+const MAX_ALLOWED_PUCKER_X_RATIO = 0.8;
+/** すぼめで前（+z）へ出す最大量（cm）の仮のデフォルト（?puckerZ= で上書き） */
+export const DEFAULT_PUCKER_Z_CM = 1.0;
+/** 笑顔で口角を上げる最大量（cm）の仮のデフォルト（?smileUp= で上書き） */
+export const DEFAULT_SMILE_UP_CM = 0.8;
+/** 笑顔で口角を外へ出す最大量（cm）の仮のデフォルト（?smileX= で上書き） */
+export const DEFAULT_SMILE_X_CM = 0.5;
+/** puckerZ・smileUp・smileX に許す上限（cm）。顔の大きさに対して明らかに大きい値は誤入力として弾く */
+const MAX_ALLOWED_EXPRESSION_CM = 3;
+
+export interface ExpressionStrength {
+  /** すぼめで x を 0 へ寄せる最大の割合 */
+  puckerXRatio: number;
+  /** すぼめで前へ出す最大量（cm） */
+  puckerZCm: number;
+  /** 笑顔で口角を上げる最大量（cm） */
+  smileUpCm: number;
+  /** 笑顔で口角を外へ出す最大量（cm） */
+  smileXCm: number;
+}
+
+export const DEFAULT_EXPRESSION_STRENGTH: ExpressionStrength = {
+  puckerXRatio: DEFAULT_PUCKER_X_RATIO,
+  puckerZCm: DEFAULT_PUCKER_Z_CM,
+  smileUpCm: DEFAULT_SMILE_UP_CM,
+  smileXCm: DEFAULT_SMILE_X_CM,
+};
+
+/** URL の ?puckerX= ?puckerZ= ?smileUp= ?smileX= を解釈する。不正な値は警告して、そのパラメータだけデフォルトを使う */
+export function resolveExpressionStrength(search: string): ExpressionStrength {
+  const params = new URLSearchParams(search);
+  return {
+    puckerXRatio: resolveRangedParam(
+      params,
+      'puckerX',
+      DEFAULT_PUCKER_X_RATIO,
+      MAX_ALLOWED_PUCKER_X_RATIO,
+      '',
+    ),
+    puckerZCm: resolveRangedParam(
+      params,
+      'puckerZ',
+      DEFAULT_PUCKER_Z_CM,
+      MAX_ALLOWED_EXPRESSION_CM,
+      'cm',
+    ),
+    smileUpCm: resolveRangedParam(
+      params,
+      'smileUp',
+      DEFAULT_SMILE_UP_CM,
+      MAX_ALLOWED_EXPRESSION_CM,
+      'cm',
+    ),
+    smileXCm: resolveRangedParam(
+      params,
+      'smileX',
+      DEFAULT_SMILE_X_CM,
+      MAX_ALLOWED_EXPRESSION_CM,
+      'cm',
+    ),
+  };
 }
 
 /**
@@ -90,15 +181,9 @@ function resolveMouthColor(raw: string | null): number {
 }
 
 function resolveMouthMaxOpacity(raw: string | null): number {
-  if (raw === null) return DEFAULT_MOUTH_MAX_OPACITY;
-  const parsed = raw.trim() === '' ? Number.NaN : Number(raw);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
-    console.warn(
-      `?${MOUTH_OPACITY_PARAM}=${raw} は無効です（0〜1 の数値）。デフォルトの ${DEFAULT_MOUTH_MAX_OPACITY} を使います`,
-    );
-    return DEFAULT_MOUTH_MAX_OPACITY;
-  }
-  return parsed;
+  const params = new URLSearchParams();
+  if (raw !== null) params.set(MOUTH_OPACITY_PARAM, raw);
+  return resolveRangedParam(params, MOUTH_OPACITY_PARAM, DEFAULT_MOUTH_MAX_OPACITY, 1, '');
 }
 
 const TEXTURE_MATERIAL_SLOT = 0;
@@ -128,11 +213,18 @@ export function createFaceGeometry(): BufferGeometry {
  * WHY MeshBasicMaterial: 映像には本人側の照明が乗っているため、スタジオのライトを重ねない（TECH 8.2）。
  * WHY DoubleSide: 姿勢の符号違いで裏側が見えたときに、顔が消えず原因を目視で気づけるようにする。
  */
-export function createFaceMesh(
-  texture?: Texture,
-  maxJawDropCm = DEFAULT_MAX_JAW_DROP_CM,
-  mouthStyle: MouthStyle = { color: DEFAULT_MOUTH_COLOR, maxOpacity: DEFAULT_MOUTH_MAX_OPACITY },
-): FaceMesh {
+export interface FaceMeshOptions {
+  maxJawDropCm?: number;
+  mouthStyle?: MouthStyle;
+  expressionStrength?: ExpressionStrength;
+}
+
+export function createFaceMesh(texture?: Texture, options: FaceMeshOptions = {}): FaceMesh {
+  const {
+    maxJawDropCm = DEFAULT_MAX_JAW_DROP_CM,
+    mouthStyle = { color: DEFAULT_MOUTH_COLOR, maxOpacity: DEFAULT_MOUTH_MAX_OPACITY },
+    expressionStrength = DEFAULT_EXPRESSION_STRENGTH,
+  } = options;
   const material = new MeshBasicMaterial({ side: DoubleSide });
   // WHY transparent: 不透明度 0〜1 でフェードさせる。0 のときは見えないだけで、口の中は描画対象のまま
   const mouthMaterial = new MeshBasicMaterial({
@@ -159,27 +251,45 @@ export function createFaceMesh(
   const positionAttribute = geometry.getAttribute('position') as BufferAttribute;
   const restPositions = Float32Array.from(positionAttribute.array);
   const jawWeights = computeJawWeights(canonicalFace.positions);
+  const puckerWeights = computePuckerWeights(canonicalFace.positions);
+  const smileWeights = computeSmileWeights(canonicalFace.positions);
   let jawDropCm = 0;
+  const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
-  const setJawOpen = (value: number): void => {
-    const clamped = Math.min(1, Math.max(0, value));
-    jawDropCm = clamped * maxJawDropCm;
-    mouthMaterial.opacity = computeMouthDarkness(clamped) * mouthStyle.maxOpacity;
+  // 毎回 rest 位置から組み立てる（前フレームの変形が積み重ならないように）
+  const setExpression = (weights: ExpressionWeights): void => {
+    const jawOpen = clamp01(weights.jawOpen);
+    const pucker = clamp01(weights.mouthPucker);
+    const smile = clamp01(weights.mouthSmile);
+    jawDropCm = jawOpen * maxJawDropCm;
+    mouthMaterial.opacity = computeMouthDarkness(jawOpen) * mouthStyle.maxOpacity;
     const positions = positionAttribute.array as Float32Array;
-    jawWeights.forEach((weight, vertexIndex) => {
-      const yOffset = vertexIndex * 3 + 1;
-      positions[yOffset] = restPositions[yOffset]! - jawDropCm * weight;
-    });
+    for (let vertexIndex = 0; vertexIndex < jawWeights.length; vertexIndex++) {
+      const offset = vertexIndex * 3;
+      const restX = restPositions[offset]!;
+      const puckerWeight = pucker * puckerWeights[vertexIndex]!;
+      const smileWeight = smile * smileWeights[vertexIndex]!;
+      positions[offset] =
+        restX * (1 - puckerWeight * expressionStrength.puckerXRatio) +
+        Math.sign(restX) * smileWeight * expressionStrength.smileXCm;
+      positions[offset + 1] =
+        restPositions[offset + 1]! -
+        jawDropCm * jawWeights[vertexIndex]! +
+        smileWeight * expressionStrength.smileUpCm;
+      positions[offset + 2] =
+        restPositions[offset + 2]! + puckerWeight * expressionStrength.puckerZCm;
+    }
     positionAttribute.needsUpdate = true;
-    // WHY: あごが下がると元の境界球から外れうる。frustumCulled で顔が消えないよう作り直す（468 頂点で軽い）
+    // WHY: 変形で元の境界球から外れうる。frustumCulled で顔が消えないよう作り直す（468 頂点で軽い）
     geometry.computeBoundingSphere();
   };
+  setExpression(NEUTRAL_EXPRESSION);
 
   return {
     mesh,
     mouthMaterial,
     setTexture,
-    setJawOpen,
+    setExpression,
     getJawDropCm: () => jawDropCm,
     dispose() {
       mesh.geometry.dispose();

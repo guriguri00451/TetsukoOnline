@@ -45,7 +45,7 @@
 | レイヤー | 技術（案） |
 |---|---|
 | フロント | TypeScript + Vite + Three.js |
-| 顔トラッキング | MediaPipe Face Landmarker（478 点 + 頭部姿勢 + blendshape の `jawOpen` のみ） |
+| 顔トラッキング | MediaPipe Face Landmarker（478 点 + 頭部姿勢 + blendshape のうち `jawOpen` と口まわりの表情 2 つ（`mouthPucker`・`mouthSmile`）のみ） |
 | 通信 | WebRTC（映像 1 本・音声 1 本・DataChannel 1 本） |
 | マッチング / シグナリング | Cloudflare Workers + Durable Objects（待機キューを 1 つの DO で管理） |
 | TURN | Cloudflare の TURN サービス（または coturn） |
@@ -58,7 +58,7 @@
 
 1. 送信側で Face Landmarker を実行し、カメラ映像から**顔の部分だけを正規化された UV テクスチャ（例：512×512）に展開**する（WebGL で顔メッシュを UV 空間に描画）
 2. 展開したテクスチャを `canvas.captureStream()` で WebRTC の映像トラックとして送る
-3. 頭部の姿勢（回転・位置）と、blendshape のうち `jawOpen`（口の開き。0〜1 の数値 1 つ）だけを DataChannel で送る。それ以外の blendshape（まばたき等）は使わず、表情は貼った映像にそのまま出す。受信側は `jawOpen` に応じてメッシュのあごの頂点を下げる（UV は変えない）
+3. 頭部の姿勢（回転・位置）と、blendshape のうち `jawOpen`（口の開き）と口まわりの表情 2 つ（`mouthPucker`＝すぼめる、`mouthSmile`＝笑顔。左右の平均）の 3 つ（各 0〜1 の数値）だけを DataChannel で送る。それ以外の blendshape（まばたき等）は使わず、表情は貼った映像にそのまま出す。受信側は 3 つの値に応じて口まわりの頂点を動かす（あごを下げる・口をすぼめて前へ出す・口角を上げる。UV は変えない）。WHY: UV は口を閉じた顔の配置に貼り直すので、口の形が変わる表情はメッシュ変形で補わないと映像が引き伸ばされて見える
    - 理由：展開は口を閉じた canonical 顔の UV に貼り直すので、口を開けると口の中が細い唇の隙間に縮んで写り、メッシュも閉じたままでは元の大きさに戻せない。メッシュのあごを下げれば、縮んでいたテクスチャが引き伸ばされて口が開いて見える
 4. 受信側は共通の顔メッシュ（MediaPipe の canonical face model）に受信映像をそのまま貼り、姿勢をアバターの頭ボーンに反映する
 

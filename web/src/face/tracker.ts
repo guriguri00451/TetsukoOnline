@@ -1,6 +1,6 @@
 import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
 import type { NormalizedLandmark } from '@mediapipe/tasks-vision';
-import { extractJawOpen } from './jaw';
+import { extractExpression, type ExpressionWeights } from './expression';
 import { FACE_LANDMARKER_MODEL_URL, MEDIAPIPE_WASM_URL } from './mediapipeConfig';
 
 export type TrackerResult =
@@ -10,8 +10,8 @@ export type TrackerResult =
       landmarks: readonly NormalizedLandmark[];
       /** facialTransformationMatrixes[0].data（4x4・列優先・cm）。pose.ts の matrixToHeadPose に渡す */
       matrix: readonly number[];
-      /** blendshape の jawOpen（0〜1）。口の開きでメッシュのあごを下げるのに使う（SPEC 5 章） */
-      jawOpen: number;
+      /** 口まわりの blendshape 3 つ（各 0〜1）。メッシュの変形に使う（SPEC 5 章） */
+      expression: ExpressionWeights;
     }
   | { kind: 'lost' };
 
@@ -87,7 +87,7 @@ export class FaceTracker {
       this.onResult({ kind: 'lost' }, this.video);
       return;
     }
-    const jawOpen = extractJawOpen(result.faceBlendshapes[0]?.categories);
-    this.onResult({ kind: 'face', landmarks, matrix: matrix.data, jawOpen }, this.video);
+    const expression = extractExpression(result.faceBlendshapes[0]?.categories);
+    this.onResult({ kind: 'face', landmarks, matrix: matrix.data, expression }, this.video);
   }
 }

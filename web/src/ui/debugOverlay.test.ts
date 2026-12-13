@@ -9,12 +9,14 @@ describe('formatDebugText', () => {
       yawDeg: 12.34,
       pitchDeg: -5,
       jawOpen: 0.456,
+      mouthPucker: 0.123,
+      mouthSmile: 0.789,
       jawDropCm: 1.368,
       status: 'TRACKING',
       isMirrored: false,
     });
     expect(text).toBe(
-      'inference fps: 30.0\nrender fps: 60.0\nyaw: 12.3°  pitch: -5.0°\njawOpen: 0.46  jawDrop: 1.37cm\nface: TRACKING\nmirror: OFF (M)',
+      'inference fps: 30.0\nrender fps: 60.0\nyaw: 12.3°  pitch: -5.0°\njawOpen: 0.46  jawDrop: 1.37cm\npucker: 0.12  smile: 0.79\nface: TRACKING\nmirror: OFF (M)',
     );
   });
   it('shows dashes for angles and the skipped label when facing sideways', () => {
@@ -24,6 +26,8 @@ describe('formatDebugText', () => {
       yawDeg: null,
       pitchDeg: null,
       jawOpen: 0,
+      mouthPucker: 0,
+      mouthSmile: 0,
       jawDropCm: 0,
       status: 'SKIPPED',
       isMirrored: true,
