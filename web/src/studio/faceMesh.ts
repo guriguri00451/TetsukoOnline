@@ -12,9 +12,13 @@ import {
 } from 'three';
 import { canonicalFace } from '../face/canonicalFace';
 import { computeJawWeights } from '../face/jaw';
+import { computeMouthDarkness, extractMouthInteriorTriangles } from '../face/mouth';
 
 export interface FaceMesh {
-  mesh: Mesh<BufferGeometry, MeshBasicMaterial>;
+  /** material[0] = 顔のテクスチャ、material[1] = 口の中の黒（geometry.groups と対応） */
+  mesh: Mesh<BufferGeometry, MeshBasicMaterial[]>;
+  /** 口の中の黒。不透明度は setJawOpen が決める */
+  mouthMaterial: MeshBasicMaterial;
   setTexture(texture: Texture | null): void;
   /** jawOpen（0〜1）に応じてあごの頂点だけ下げる。UV は変えない */
   setJawOpen(value: number): void;
@@ -43,12 +47,28 @@ export function resolveMaxJawDropCm(search: string): number {
   return parsed;
 }
 
+const TEXTURE_MATERIAL_SLOT = 0;
+const MOUTH_MATERIAL_SLOT = 1;
+
 export function createFaceGeometry(): BufferGeometry {
   const { positions, uvs, indices } = canonicalFace;
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions.flat()), 3));
   geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uvs.flat()), 2));
-  geometry.setIndex(new BufferAttribute(Uint32Array.from(indices), 1));
+
+  // WHY: 口の中の三角形をテクスチャ側から外して末尾にまとめる。二重描画だと黒が透けて映像が混ざる
+  const mouthTriangles = extractMouthInteriorTriangles(indices);
+  const mouthKeys = new Set(mouthTriangles.map((triangle) => triangle.join(',')));
+  const bodyIndices: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const triangle = indices.slice(i, i + 3);
+    if (!mouthKeys.has(triangle.join(','))) bodyIndices.push(...triangle);
+  }
+  geometry.setIndex(
+    new BufferAttribute(Uint32Array.from([...bodyIndices, ...mouthTriangles.flat()]), 1),
+  );
+  geometry.addGroup(0, bodyIndices.length, TEXTURE_MATERIAL_SLOT);
+  geometry.addGroup(bodyIndices.length, mouthTriangles.length * 3, MOUTH_MATERIAL_SLOT);
   return geometry;
 }
 
@@ -65,7 +85,14 @@ export function createFaceMesh(
   maxJawDropCm = DEFAULT_MAX_JAW_DROP_CM,
 ): FaceMesh {
   const material = new MeshBasicMaterial({ side: DoubleSide });
-  const mesh = new Mesh(createFaceGeometry(), material);
+  // WHY transparent: 不透明度 0〜1 でフェードさせる。0 のときは見えないだけで、口の中は描画対象のまま
+  const mouthMaterial = new MeshBasicMaterial({
+    color: 0x000000,
+    side: DoubleSide,
+    transparent: true,
+    opacity: 0,
+  });
+  const mesh = new Mesh(createFaceGeometry(), [material, mouthMaterial]);
   mesh.name = 'FaceMesh';
 
   const setTexture = (next: Texture | null): void => {
@@ -84,6 +111,7 @@ export function createFaceMesh(
   const setJawOpen = (value: number): void => {
     const clamped = Math.min(1, Math.max(0, value));
     jawDropCm = clamped * maxJawDropCm;
+    mouthMaterial.opacity = computeMouthDarkness(clamped);
     const positions = positionAttribute.array as Float32Array;
     jawWeights.forEach((weight, vertexIndex) => {
       const yOffset = vertexIndex * 3 + 1;
@@ -96,12 +124,14 @@ export function createFaceMesh(
 
   return {
     mesh,
+    mouthMaterial,
     setTexture,
     setJawOpen,
     getJawDropCm: () => jawDropCm,
     dispose() {
       mesh.geometry.dispose();
       material.dispose();
+      mouthMaterial.dispose();
     },
   };
 }

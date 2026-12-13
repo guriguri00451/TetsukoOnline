@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { canonicalFace } from '../face/canonicalFace';
 import { createPlaceholderAvatar } from './avatar';
 import { computeJawWeights } from '../face/jaw';
+import { extractMouthInteriorTriangles } from '../face/mouth';
 import {
   createCheckerTexture,
   createFaceGeometry,
@@ -76,7 +77,7 @@ describe('face mesh', () => {
     const face = createFaceMesh();
     const texture = createCheckerTexture(16);
     face.setTexture(texture);
-    expect(face.mesh.material.map).toBe(texture);
+    expect(face.mesh.material[0]!.map).toBe(texture);
     expect(texture.colorSpace).toBe('srgb');
   });
 
@@ -142,6 +143,58 @@ describe('face mesh jaw', () => {
     expect(weights.some((weight) => weight > 0)).toBe(true);
     expect([...face.mesh.geometry.getAttribute('uv').array]).toEqual(uvBefore);
     expect(face.getJawDropCm()).toBe(MAX_DROP_CM);
+  });
+});
+
+describe('face mesh mouth interior', () => {
+  const geometry = createFaceGeometry();
+  const groups = geometry.groups;
+  const index = geometry.getIndex()!;
+
+  it('splits indices into non-overlapping texture and mouth groups covering all indices', () => {
+    expect(groups).toHaveLength(2);
+    expect(groups[0]!.start).toBe(0);
+    expect(groups[0]!.start + groups[0]!.count).toBe(groups[1]!.start);
+    expect(groups[0]!.count + groups[1]!.count).toBe(canonicalFace.indices.length);
+    expect(groups[1]!.count).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps mouth interior triangles out of the texture group', () => {
+    const mouthKeys = new Set(
+      extractMouthInteriorTriangles(canonicalFace.indices).map((t) => [...t].sort().join(',')),
+    );
+    const key = (start: number): string =>
+      [index.getX(start), index.getX(start + 1), index.getX(start + 2)].sort().join(',');
+    for (let i = groups[0]!.start; i < groups[0]!.count; i += 3) {
+      expect(mouthKeys.has(key(i))).toBe(false);
+    }
+    for (let i = groups[1]!.start; i < groups[1]!.start + groups[1]!.count; i += 3) {
+      expect(mouthKeys.has(key(i))).toBe(true);
+    }
+  });
+
+  it('renders the mouth group with a transparent black material that is invisible when closed', () => {
+    const face = createFaceMesh();
+    expect(face.mesh.material[1]).toBe(face.mouthMaterial);
+    expect(face.mouthMaterial.transparent).toBe(true);
+    expect(face.mouthMaterial.color.getHex()).toBe(0x000000);
+    expect(face.mouthMaterial.opacity).toBe(0);
+  });
+
+  it('sets the mouth opacity to 0 at setJawOpen(0) and 1 at setJawOpen(1)', () => {
+    const face = createFaceMesh();
+    face.setJawOpen(1);
+    expect(face.mouthMaterial.opacity).toBe(1);
+    face.setJawOpen(0);
+    expect(face.mouthMaterial.opacity).toBe(0);
+  });
+
+  it('disposes the mouth material', () => {
+    const face = createFaceMesh();
+    const onDispose = vi.fn();
+    face.mouthMaterial.addEventListener('dispose', onDispose);
+    face.dispose();
+    expect(onDispose).toHaveBeenCalledOnce();
   });
 });
 
