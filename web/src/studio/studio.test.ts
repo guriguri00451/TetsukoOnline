@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { canonicalFace } from '../face/canonicalFace';
 import { createPlaceholderAvatar } from './avatar';
 import { computeJawWeights } from '../face/jaw';
+import { extractMouthInteriorTriangles } from '../face/mouth';
 import {
   createCheckerTexture,
   createFaceGeometry,
@@ -69,14 +70,14 @@ describe('face mesh', () => {
     const geometry = createFaceGeometry();
     expect(geometry.getAttribute('position').count).toBe(468);
     expect(geometry.getAttribute('uv').count).toBe(468);
-    expect(geometry.getIndex()?.count).toBe(canonicalFace.indices.length);
+    expect(geometry.groups[0]?.count).toBe(canonicalFace.indices.length);
   });
 
   it('applies texture with sRGB color space via setTexture', () => {
     const face = createFaceMesh();
     const texture = createCheckerTexture(16);
     face.setTexture(texture);
-    expect(face.mesh.material.map).toBe(texture);
+    expect(face.mesh.material[0]!.map).toBe(texture);
     expect(texture.colorSpace).toBe('srgb');
   });
 
@@ -142,6 +143,60 @@ describe('face mesh jaw', () => {
     expect(weights.some((weight) => weight > 0)).toBe(true);
     expect([...face.mesh.geometry.getAttribute('uv').array]).toEqual(uvBefore);
     expect(face.getJawDropCm()).toBe(MAX_DROP_CM);
+  });
+});
+
+describe('face mesh mouth interior', () => {
+  const geometry = createFaceGeometry();
+  const groups = geometry.groups;
+  const index = geometry.getIndex()!;
+
+  const mouthTriangles = extractMouthInteriorTriangles(canonicalFace.indices);
+
+  it('covers all triangles with the texture group and only mouth triangles with the black group', () => {
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ start: 0, count: canonicalFace.indices.length });
+    expect(groups[1]!.start).toBe(canonicalFace.indices.length);
+    expect(groups[1]!.count).toBe(mouthTriangles.length * 3);
+    expect(groups[1]!.count).toBe(54);
+    expect(index.count).toBe(groups[1]!.start + groups[1]!.count);
+  });
+
+  it('draws only mouth interior vertices in the black group', () => {
+    const mouthVertices = new Set(mouthTriangles.flat());
+    for (let i = groups[1]!.start; i < index.count; i++) {
+      expect(mouthVertices.has(index.getX(i))).toBe(true);
+    }
+  });
+
+  it('keeps the original index order in the texture group', () => {
+    const texturePart = Array.from({ length: groups[0]!.count }, (_, i) => index.getX(i));
+    expect(texturePart).toEqual([...canonicalFace.indices]);
+  });
+
+  it('renders the mouth group with a transparent black material that is invisible when closed', () => {
+    const face = createFaceMesh();
+    expect(face.mesh.material[1]).toBe(face.mouthMaterial);
+    expect(face.mouthMaterial.transparent).toBe(true);
+    expect(face.mouthMaterial.color.getHex()).toBe(0x000000);
+    expect(face.mouthMaterial.opacity).toBe(0);
+    expect(face.mouthMaterial.polygonOffset).toBe(true);
+  });
+
+  it('sets the mouth opacity to 0 at setJawOpen(0) and 1 at setJawOpen(1)', () => {
+    const face = createFaceMesh();
+    face.setJawOpen(1);
+    expect(face.mouthMaterial.opacity).toBe(1);
+    face.setJawOpen(0);
+    expect(face.mouthMaterial.opacity).toBe(0);
+  });
+
+  it('disposes the mouth material', () => {
+    const face = createFaceMesh();
+    const onDispose = vi.fn();
+    face.mouthMaterial.addEventListener('dispose', onDispose);
+    face.dispose();
+    expect(onDispose).toHaveBeenCalledOnce();
   });
 });
 

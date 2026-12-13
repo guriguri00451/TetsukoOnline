@@ -12,9 +12,13 @@ import {
 } from 'three';
 import { canonicalFace } from '../face/canonicalFace';
 import { computeJawWeights } from '../face/jaw';
+import { computeMouthDarkness, extractMouthInteriorTriangles } from '../face/mouth';
 
 export interface FaceMesh {
-  mesh: Mesh<BufferGeometry, MeshBasicMaterial>;
+  /** material[0] = 顔のテクスチャ、material[1] = 口の中の黒（geometry.groups と対応） */
+  mesh: Mesh<BufferGeometry, MeshBasicMaterial[]>;
+  /** 口の中の黒。不透明度は setJawOpen が決める */
+  mouthMaterial: MeshBasicMaterial;
   setTexture(texture: Texture | null): void;
   /** jawOpen（0〜1）に応じてあごの頂点だけ下げる。UV は変えない */
   setJawOpen(value: number): void;
@@ -43,12 +47,22 @@ export function resolveMaxJawDropCm(search: string): number {
   return parsed;
 }
 
+const TEXTURE_MATERIAL_SLOT = 0;
+const MOUTH_MATERIAL_SLOT = 1;
+
 export function createFaceGeometry(): BufferGeometry {
   const { positions, uvs, indices } = canonicalFace;
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions.flat()), 3));
   geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uvs.flat()), 2));
-  geometry.setIndex(new BufferAttribute(Uint32Array.from(indices), 1));
+
+  // WHY: 全三角形をテクスチャで描いたうえに、口の中の三角形だけ黒を重ねる。
+  // 黒を重ねるのは、映像を暗くしながらフェードさせるため。口の中をテクスチャ側から外すと、
+  // 黒の不透明度が 1 未満の間、後ろにある頭の球が透けて見える。
+  const mouthIndices = extractMouthInteriorTriangles(indices).flat();
+  geometry.setIndex(new BufferAttribute(Uint32Array.from([...indices, ...mouthIndices]), 1));
+  geometry.addGroup(0, indices.length, TEXTURE_MATERIAL_SLOT);
+  geometry.addGroup(indices.length, mouthIndices.length, MOUTH_MATERIAL_SLOT);
   return geometry;
 }
 
@@ -65,7 +79,18 @@ export function createFaceMesh(
   maxJawDropCm = DEFAULT_MAX_JAW_DROP_CM,
 ): FaceMesh {
   const material = new MeshBasicMaterial({ side: DoubleSide });
-  const mesh = new Mesh(createFaceGeometry(), material);
+  // WHY transparent: 不透明度 0〜1 でフェードさせる。0 のときは見えないだけで、口の中は描画対象のまま
+  const mouthMaterial = new MeshBasicMaterial({
+    color: 0x000000,
+    side: DoubleSide,
+    transparent: true,
+    opacity: 0,
+    // WHY: 黒はテクスチャと同一平面に重なる。深度が同値でちらつく（z-fighting）のを防ぐため手前に寄せる
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const mesh = new Mesh(createFaceGeometry(), [material, mouthMaterial]);
   mesh.name = 'FaceMesh';
 
   const setTexture = (next: Texture | null): void => {
@@ -84,6 +109,7 @@ export function createFaceMesh(
   const setJawOpen = (value: number): void => {
     const clamped = Math.min(1, Math.max(0, value));
     jawDropCm = clamped * maxJawDropCm;
+    mouthMaterial.opacity = computeMouthDarkness(clamped);
     const positions = positionAttribute.array as Float32Array;
     jawWeights.forEach((weight, vertexIndex) => {
       const yOffset = vertexIndex * 3 + 1;
@@ -96,12 +122,14 @@ export function createFaceMesh(
 
   return {
     mesh,
+    mouthMaterial,
     setTexture,
     setJawOpen,
     getJawDropCm: () => jawDropCm,
     dispose() {
       mesh.geometry.dispose();
       material.dispose();
+      mouthMaterial.dispose();
     },
   };
 }
