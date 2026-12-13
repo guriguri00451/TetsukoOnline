@@ -16,3 +16,4 @@
 | 2026-12-13 | T-007 | Sonnet | 1 | needs-human-review | lint/typecheck/test(80)/build 成功。重み: 縦=頂点13(内唇上)y→0, 頂点14(内唇下)y→1 の smoothstep、横=口角|x|+0.5cmまで1,|x|=7.0cmで0。下降量デフォルト3cm(?jawDrop=)、補間alpha0.5。SPEC/TECH 更新済み。残課題: jawOpen が取れない場合 tracker の rVFC 内で例外→トラッキングが止まり、エラーはコンソールのみ(画面表示なし)。通常のモデルでは起きない |
 | 2026-12-13 | T-008 | Sonnet | 1 | 差し戻し(1回目) | 全条件は通ったが、口の中の18枚をテクスチャ側から外したため、黒が半透明の間(jawOpen 0.05〜0.35=会話中)は後ろの頭の球が透けて青灰色にちらつく設計。テクスチャは全三角形に残し、黒を重ねる方針で差し戻し |
 | 2026-12-13 | T-008 | Sonnet | 1(2回目) | needs-human-review | 差し戻し修正を確認。テクスチャは全三角形、黒は口の中18枚(54 index)を別グループで重ね、polygonOffset(-1)。lint/typecheck/test(94)/build 成功。不透明度 smoothstep(jawOpen 0.05〜0.35)。見た目は人間確認待ち |
+| 2026-12-13 | T-009 | Sonnet | 1 | needs-human-review | 口の中の色を 0x2b0d10・最大の濃さ 0.85 に(仮)。?mouthColor=RRGGBB / ?mouthOpacity=0〜1 で調整可。lint/typecheck/test(107)/build 成功。見た目は人間確認待ち |
