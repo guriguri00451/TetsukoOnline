@@ -88,6 +88,21 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 依存：T-004、T-005
 - 状態：pending
 
+### T-007 口の開閉（jawOpen だけ使う・M0 追加）
+- 種類：ui
+- 背景：UV 展開は口を閉じた canonical 配置に貼り直すので、口を開けると口の中が細い唇の隙間に縮んで写り、受信側メッシュも閉じた形のまま。人間が `/` で確認して判明。方針は「blendshape は `jawOpen` だけ使う」（人間が決定。SPEC 5 章・TECH 2 章を更新する）
+- やること：
+  - `FaceLandmarker` の `outputFaceBlendshapes` を有効にし、`jawOpen`（0〜1）だけを取り出して `TrackerResult`（face）に載せる。純粋関数 `extractJawOpen(categories)` に切り出してテスト
+  - `web/src/face/jaw.ts`：canonical 顔の各頂点の「あごの重み」(0〜1) を計算する純粋関数（口の上唇側は 0、下唇・あご先は 1、あごの付け根に近い側面は弱める）。口の位置は canonical の頂点 13・14（内唇の上下）の y などから決め、マジックナンバーは名前付き定数にする
+  - `studio/faceMesh.ts`：`setJawOpen(value)` を追加。あご側の頂点を `value × 最大下降量` だけ下げる（UV は変えない。メッシュが開いた分、縮んでいたテクスチャが引き伸ばされて口が開いて見える）。最大下降量は仮の定数で、URL パラメータ `?jawDrop=<cm>` で上書きでき、人間がリロードだけで調整できる
+  - `main.ts`：`jawOpen` を補間して（姿勢と同じ方式の純粋関数に切り出す）`setJawOpen` に渡す。顔ロスト時は 0 に戻す。デバッグ表示に jawOpen を追加
+  - SPEC 5 章・TECH 2 章・TECH 5.4（DataChannel のメッセージ）の「blendshape は使わない」を更新し、理由（展開が口の開きで縮む）と M1 で `jawOpen` を DataChannel に載せることを書く
+- 触ってよいファイル：`web/src/face/tracker.ts`、`web/src/face/jaw.ts`、`web/src/face/jaw.test.ts`、`web/src/studio/faceMesh.ts`、`web/src/studio/studio.test.ts`、`web/src/app/jaw*.ts`、`web/src/main.ts`、`web/src/ui/debugOverlay*.ts`、`docs/SPEC.md`、`docs/TECH.md`
+- 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。追加テスト：`extractJawOpen`（jawOpen が無い入力はエラー）、あごの重み（上唇側 0・あご先 1・左右対称・全て [0,1]）、`setJawOpen(0)` で元の頂点位置、`setJawOpen(1)` で重み付きの頂点だけが下がる
+- 見た目の条件：`/` で口を開閉して、メッシュのあごが下がり、口の中が見える（人間が確認。下降量は `?jawDrop=` で調整）
+- 依存：T-006
+- 状態：dispatched
+
 ---
 
 ## 承認時に決めてほしいこと
