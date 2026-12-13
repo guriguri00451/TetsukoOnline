@@ -56,19 +56,13 @@ export function createFaceGeometry(): BufferGeometry {
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions.flat()), 3));
   geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uvs.flat()), 2));
 
-  // WHY: 口の中の三角形をテクスチャ側から外して末尾にまとめる。二重描画だと黒が透けて映像が混ざる
-  const mouthTriangles = extractMouthInteriorTriangles(indices);
-  const mouthKeys = new Set(mouthTriangles.map((triangle) => triangle.join(',')));
-  const bodyIndices: number[] = [];
-  for (let i = 0; i < indices.length; i += 3) {
-    const triangle = indices.slice(i, i + 3);
-    if (!mouthKeys.has(triangle.join(','))) bodyIndices.push(...triangle);
-  }
-  geometry.setIndex(
-    new BufferAttribute(Uint32Array.from([...bodyIndices, ...mouthTriangles.flat()]), 1),
-  );
-  geometry.addGroup(0, bodyIndices.length, TEXTURE_MATERIAL_SLOT);
-  geometry.addGroup(bodyIndices.length, mouthTriangles.length * 3, MOUTH_MATERIAL_SLOT);
+  // WHY: 全三角形をテクスチャで描いたうえに、口の中の三角形だけ黒を重ねる。
+  // 黒を重ねるのは、映像を暗くしながらフェードさせるため。口の中をテクスチャ側から外すと、
+  // 黒の不透明度が 1 未満の間、後ろにある頭の球が透けて見える。
+  const mouthIndices = extractMouthInteriorTriangles(indices).flat();
+  geometry.setIndex(new BufferAttribute(Uint32Array.from([...indices, ...mouthIndices]), 1));
+  geometry.addGroup(0, indices.length, TEXTURE_MATERIAL_SLOT);
+  geometry.addGroup(indices.length, mouthIndices.length, MOUTH_MATERIAL_SLOT);
   return geometry;
 }
 
@@ -91,6 +85,10 @@ export function createFaceMesh(
     side: DoubleSide,
     transparent: true,
     opacity: 0,
+    // WHY: 黒はテクスチャと同一平面に重なる。深度が同値でちらつく（z-fighting）のを防ぐため手前に寄せる
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   const mesh = new Mesh(createFaceGeometry(), [material, mouthMaterial]);
   mesh.name = 'FaceMesh';

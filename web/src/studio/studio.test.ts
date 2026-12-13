@@ -70,7 +70,7 @@ describe('face mesh', () => {
     const geometry = createFaceGeometry();
     expect(geometry.getAttribute('position').count).toBe(468);
     expect(geometry.getAttribute('uv').count).toBe(468);
-    expect(geometry.getIndex()?.count).toBe(canonicalFace.indices.length);
+    expect(geometry.groups[0]?.count).toBe(canonicalFace.indices.length);
   });
 
   it('applies texture with sRGB color space via setTexture', () => {
@@ -151,26 +151,27 @@ describe('face mesh mouth interior', () => {
   const groups = geometry.groups;
   const index = geometry.getIndex()!;
 
-  it('splits indices into non-overlapping texture and mouth groups covering all indices', () => {
+  const mouthTriangles = extractMouthInteriorTriangles(canonicalFace.indices);
+
+  it('covers all triangles with the texture group and only mouth triangles with the black group', () => {
     expect(groups).toHaveLength(2);
-    expect(groups[0]!.start).toBe(0);
-    expect(groups[0]!.start + groups[0]!.count).toBe(groups[1]!.start);
-    expect(groups[0]!.count + groups[1]!.count).toBe(canonicalFace.indices.length);
-    expect(groups[1]!.count).toBeGreaterThanOrEqual(3);
+    expect(groups[0]).toMatchObject({ start: 0, count: canonicalFace.indices.length });
+    expect(groups[1]!.start).toBe(canonicalFace.indices.length);
+    expect(groups[1]!.count).toBe(mouthTriangles.length * 3);
+    expect(groups[1]!.count).toBe(54);
+    expect(index.count).toBe(groups[1]!.start + groups[1]!.count);
   });
 
-  it('keeps mouth interior triangles out of the texture group', () => {
-    const mouthKeys = new Set(
-      extractMouthInteriorTriangles(canonicalFace.indices).map((t) => [...t].sort().join(',')),
-    );
-    const key = (start: number): string =>
-      [index.getX(start), index.getX(start + 1), index.getX(start + 2)].sort().join(',');
-    for (let i = groups[0]!.start; i < groups[0]!.count; i += 3) {
-      expect(mouthKeys.has(key(i))).toBe(false);
+  it('draws only mouth interior vertices in the black group', () => {
+    const mouthVertices = new Set(mouthTriangles.flat());
+    for (let i = groups[1]!.start; i < index.count; i++) {
+      expect(mouthVertices.has(index.getX(i))).toBe(true);
     }
-    for (let i = groups[1]!.start; i < groups[1]!.start + groups[1]!.count; i += 3) {
-      expect(mouthKeys.has(key(i))).toBe(true);
-    }
+  });
+
+  it('keeps the original index order in the texture group', () => {
+    const texturePart = Array.from({ length: groups[0]!.count }, (_, i) => index.getX(i));
+    expect(texturePart).toEqual([...canonicalFace.indices]);
   });
 
   it('renders the mouth group with a transparent black material that is invisible when closed', () => {
@@ -179,6 +180,7 @@ describe('face mesh mouth interior', () => {
     expect(face.mouthMaterial.transparent).toBe(true);
     expect(face.mouthMaterial.color.getHex()).toBe(0x000000);
     expect(face.mouthMaterial.opacity).toBe(0);
+    expect(face.mouthMaterial.polygonOffset).toBe(true);
   });
 
   it('sets the mouth opacity to 0 at setJawOpen(0) and 1 at setJawOpen(1)', () => {
