@@ -18,3 +18,4 @@
 | 2026-12-13 | T-008 | Sonnet | 1(2回目) | needs-human-review | 差し戻し修正を確認。テクスチャは全三角形、黒は口の中18枚(54 index)を別グループで重ね、polygonOffset(-1)。lint/typecheck/test(94)/build 成功。不透明度 smoothstep(jawOpen 0.05〜0.35)。見た目は人間確認待ち |
 | 2026-12-13 | T-009 | Sonnet | 1 | needs-human-review | 口の中の色を 0x2b0d10・最大の濃さ 0.85 に(仮)。?mouthColor=RRGGBB / ?mouthOpacity=0〜1 で調整可。lint/typecheck/test(107)/build 成功。見た目は人間確認待ち |
 | 2026-12-13 | T-010 | Sonnet | 1 | needs-human-review | mouthPucker/mouthSmile を jawOpen と同じ方式でメッシュ変形。影響半径 すぼめ3.5cm・笑顔2.5cm、デフォルト puckerX0.4/puckerZ1.0/smileUp0.8/smileX0.5、補間alpha0.5。SPEC/TECH 更新済み。lint/typecheck/test(125)/build 成功。見た目は人間確認待ち |
+| 2026-12-13 | T-004〜T-010 | 人間 | 3 | completed | 人間が実機で確認し「今のでOK」。顔の貼り付け・口の開閉・口の中の色・すぼめ・笑顔まで含めて承認。M0 完了 |

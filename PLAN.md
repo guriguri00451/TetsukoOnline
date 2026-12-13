@@ -28,7 +28,7 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 触ってよいファイル：ルート直下の設定ファイル類、`CLAUDE.md`、`web/**`、`shared/**`
 - 完成の条件：`npm ci && npm run lint && npm run typecheck && npm test && npm run build` がすべて成功
 - 依存：なし
-- 状態：pending
+- 状態：completed
 
 ### T-002 canonical face model を JSON 化
 - 種類：logic
@@ -39,7 +39,7 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 触ってよいファイル：`web/assets/face/**`、`web/scripts/**`、`web/src/face/canonical-face.json`、`web/src/face/canonicalFace.ts`、`web/src/face/*.test.ts`、`web/package.json`（scripts のみ）
 - 完成の条件：`npm test -- canonicalFace` が通る。テスト内容：頂点 468 個、UV 468 個で全て [0,1]、indices の長さが 3 の倍数で全て 468 未満
 - 依存：T-001
-- 状態：pending
+- 状態：completed
 
 ### T-003 頭部姿勢の計算（純粋関数）
 - 種類：logic
@@ -51,7 +51,7 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 触ってよいファイル：`web/src/face/pose.ts`、`web/src/face/pose.test.ts`
 - 完成の条件：`npm test -- pose` が通る。最低限：単位行列 → 回転なし、yaw 45° → skip true / 30° → false、pitch の境界値、3:7 分配で首×頭の合成が元の回転に一致
 - 依存：T-001
-- 状態：pending
+- 状態：completed
 
 ### T-004 顔トラッキング + UV 展開
 - 種類：ui
@@ -64,7 +64,7 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 完成の条件：`npm test -- landmarks` と `npm run typecheck && npm run build` が通る
 - 見た目の条件：`/debug-unwrap.html` を 1280px で。展開画像が正面向きの顔として UV 配置に並ぶ（人間がカメラで確認）
 - 依存：T-002、T-003
-- 状態：pending
+- 状態：completed
 
 ### T-005 仮アバターと顔メッシュ
 - 種類：ui
@@ -77,7 +77,7 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 完成の条件：`npm test -- studio` が通る（仮アバターに 3 ノードがある／欠けたときのエラーメッセージ）。`npm run typecheck` が通る
 - 見た目の条件：T-006 でまとめて確認
 - 依存：T-002、T-003
-- 状態：pending
+- 状態：completed
 
 ### T-006 M0 統合（自分の顔がアバターに乗る）
 - 種類：ui
@@ -86,7 +86,7 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る
 - 見た目の条件：`/` を 1280px と 375px で。人間がカメラで「顔が貼られる・頭の向きに追従・横を向きすぎると前回フレーム保持・顔の上下が正しい・30fps 前後」を確認
 - 依存：T-004、T-005
-- 状態：pending
+- 状態：completed
 
 ### T-007 口の開閉（jawOpen だけ使う・M0 追加）
 - 種類：ui
@@ -101,7 +101,7 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。追加テスト：`extractJawOpen`（jawOpen が無い入力はエラー）、あごの重み（上唇側 0・あご先 1・左右対称・全て [0,1]）、`setJawOpen(0)` で元の頂点位置、`setJawOpen(1)` で重み付きの頂点だけが下がる
 - 見た目の条件：`/` で口を開閉して、メッシュのあごが下がり、口の中が見える（人間が確認。下降量は `?jawDrop=` で調整）
 - 依存：T-006
-- 状態：dispatched
+- 状態：completed
 
 ### T-008 口の中を暗くする
 - 種類：ui
@@ -111,7 +111,7 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る
 - 見た目の条件：`/` で口を開けると、口の中が黒く、閉じると元の唇に戻る（人間が確認）
 - 依存：T-007
-- 状態：dispatched
+- 状態：completed
 
 ### T-010 口の表情を増やす（mouthPucker・mouthSmile）
 - 種類：ui
@@ -126,7 +126,7 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る
 - 見た目の条件：`/` で「う」の口をすると口がすぼまって前に出る、笑うと口角が上がる、「あ」は今までどおり（人間が確認。調整は URL パラメータ）
 - 依存：T-009
-- 状態：dispatched
+- 状態：completed
 
 ---
 
