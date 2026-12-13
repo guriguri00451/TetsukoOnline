@@ -1,8 +1,15 @@
 import { Group, type Mesh, Quaternion, type SphereGeometry, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { canonicalFace } from '../face/canonicalFace';
 import { createPlaceholderAvatar } from './avatar';
-import { createCheckerTexture, createFaceGeometry, createFaceMesh } from './faceMesh';
+import { computeJawWeights } from '../face/jaw';
+import {
+  createCheckerTexture,
+  createFaceGeometry,
+  createFaceMesh,
+  DEFAULT_MAX_JAW_DROP_CM,
+  resolveMaxJawDropCm,
+} from './faceMesh';
 import { setHeadPose } from './headPose';
 import { findRequiredNodes } from './nodes';
 
@@ -106,4 +113,52 @@ describe('setHeadPose', () => {
     setHeadPose(nodes, pose);
     expect(nodes.faceAnchor.position.x).toBeCloseTo(rest.x + 0.01);
   });
+});
+
+describe('face mesh jaw', () => {
+  const MAX_DROP_CM = 2;
+  const weights = computeJawWeights(canonicalFace.positions);
+  const readY = (face: ReturnType<typeof createFaceMesh>, index: number): number =>
+    face.mesh.geometry.getAttribute('position').getY(index);
+
+  it('matches the canonical positions at setJawOpen(0)', () => {
+    const face = createFaceMesh(undefined, MAX_DROP_CM);
+    face.setJawOpen(1);
+    face.setJawOpen(0);
+    const expected = canonicalFace.positions.flat();
+    const array = face.mesh.geometry.getAttribute('position').array;
+    expected.forEach((value, i) => expect(array[i]).toBeCloseTo(value, 5));
+  });
+
+  it('lowers only weighted vertices at setJawOpen(1) and leaves UV untouched', () => {
+    const face = createFaceMesh(undefined, MAX_DROP_CM);
+    const uvBefore = [...face.mesh.geometry.getAttribute('uv').array];
+    face.setJawOpen(1);
+    canonicalFace.positions.forEach(([, y], index) => {
+      const expected = y - MAX_DROP_CM * weights[index]!;
+      expect(readY(face, index)).toBeCloseTo(expected, 4);
+    });
+    expect(weights.some((weight) => weight === 0)).toBe(true);
+    expect(weights.some((weight) => weight > 0)).toBe(true);
+    expect([...face.mesh.geometry.getAttribute('uv').array]).toEqual(uvBefore);
+    expect(face.getJawDropCm()).toBe(MAX_DROP_CM);
+  });
+});
+
+describe('resolveMaxJawDropCm', () => {
+  it('uses the default when the parameter is absent', () => {
+    expect(resolveMaxJawDropCm('')).toBe(DEFAULT_MAX_JAW_DROP_CM);
+  });
+  it('reads a valid value in cm', () => {
+    expect(resolveMaxJawDropCm('?jawDrop=1.5')).toBe(1.5);
+  });
+  it.each(['?jawDrop=abc', '?jawDrop=-1', '?jawDrop=', '?jawDrop=999'])(
+    'falls back to the default with a warning for %s',
+    (search) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      expect(resolveMaxJawDropCm(search)).toBe(DEFAULT_MAX_JAW_DROP_CM);
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    },
+  );
 });

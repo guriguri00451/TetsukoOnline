@@ -11,11 +11,36 @@ import {
   type Texture,
 } from 'three';
 import { canonicalFace } from '../face/canonicalFace';
+import { computeJawWeights } from '../face/jaw';
 
 export interface FaceMesh {
   mesh: Mesh<BufferGeometry, MeshBasicMaterial>;
   setTexture(texture: Texture | null): void;
+  /** jawOpen（0〜1）に応じてあごの頂点だけ下げる。UV は変えない */
+  setJawOpen(value: number): void;
+  /** 現在のあごの下降量（cm）。デバッグ表示用 */
+  getJawDropCm(): number;
   dispose(): void;
+}
+
+/** 最大下降量（cm）の仮のデフォルト。実測で決め直す（?jawDrop= で上書き） */
+export const DEFAULT_MAX_JAW_DROP_CM = 3;
+/** ?jawDrop= に許す上限（cm）。顔の高さ（約 18cm）を超えるような値は誤入力として弾く */
+const MAX_ALLOWED_JAW_DROP_CM = 10;
+const JAW_DROP_PARAM = 'jawDrop';
+
+/** URL の ?jawDrop=<cm> を解釈する。不正（数値でない・負・上限超え）なら警告してデフォルトを使う */
+export function resolveMaxJawDropCm(search: string): number {
+  const raw = new URLSearchParams(search).get(JAW_DROP_PARAM);
+  if (raw === null) return DEFAULT_MAX_JAW_DROP_CM;
+  const parsed = raw.trim() === '' ? Number.NaN : Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_ALLOWED_JAW_DROP_CM) {
+    console.warn(
+      `?${JAW_DROP_PARAM}=${raw} は無効です（0〜${MAX_ALLOWED_JAW_DROP_CM} の数値 cm）。デフォルトの ${DEFAULT_MAX_JAW_DROP_CM}cm を使います`,
+    );
+    return DEFAULT_MAX_JAW_DROP_CM;
+  }
+  return parsed;
 }
 
 export function createFaceGeometry(): BufferGeometry {
@@ -35,7 +60,10 @@ export function createFaceGeometry(): BufferGeometry {
  * WHY MeshBasicMaterial: 映像には本人側の照明が乗っているため、スタジオのライトを重ねない（TECH 8.2）。
  * WHY DoubleSide: 姿勢の符号違いで裏側が見えたときに、顔が消えず原因を目視で気づけるようにする。
  */
-export function createFaceMesh(texture?: Texture): FaceMesh {
+export function createFaceMesh(
+  texture?: Texture,
+  maxJawDropCm = DEFAULT_MAX_JAW_DROP_CM,
+): FaceMesh {
   const material = new MeshBasicMaterial({ side: DoubleSide });
   const mesh = new Mesh(createFaceGeometry(), material);
   mesh.name = 'FaceMesh';
@@ -47,9 +75,30 @@ export function createFaceMesh(texture?: Texture): FaceMesh {
   };
   setTexture(texture ?? null);
 
+  const geometry = mesh.geometry;
+  const positionAttribute = geometry.getAttribute('position') as BufferAttribute;
+  const restPositions = Float32Array.from(positionAttribute.array);
+  const jawWeights = computeJawWeights(canonicalFace.positions);
+  let jawDropCm = 0;
+
+  const setJawOpen = (value: number): void => {
+    const clamped = Math.min(1, Math.max(0, value));
+    jawDropCm = clamped * maxJawDropCm;
+    const positions = positionAttribute.array as Float32Array;
+    jawWeights.forEach((weight, vertexIndex) => {
+      const yOffset = vertexIndex * 3 + 1;
+      positions[yOffset] = restPositions[yOffset]! - jawDropCm * weight;
+    });
+    positionAttribute.needsUpdate = true;
+    // WHY: あごが下がると元の境界球から外れうる。frustumCulled で顔が消えないよう作り直す（468 頂点で軽い）
+    geometry.computeBoundingSphere();
+  };
+
   return {
     mesh,
     setTexture,
+    setJawOpen,
+    getJawDropCm: () => jawDropCm,
     dispose() {
       mesh.geometry.dispose();
       material.dispose();
