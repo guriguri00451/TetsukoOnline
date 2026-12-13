@@ -4,8 +4,12 @@ export {
   createFaceGeometry,
   createFaceMesh,
   DEFAULT_MAX_JAW_DROP_CM,
+  DEFAULT_MOUTH_COLOR,
+  DEFAULT_MOUTH_MAX_OPACITY,
   resolveMaxJawDropCm,
+  resolveMouthStyle,
   type FaceMesh,
+  type MouthStyle,
 } from './faceMesh';
 export { setHeadPose, type HeadPoseInput } from './headPose';
 export { findRequiredNodes, REQUIRED_NODE_NAMES, type StudioNodes } from './nodes';

@@ -9,7 +9,10 @@ import {
   createFaceGeometry,
   createFaceMesh,
   DEFAULT_MAX_JAW_DROP_CM,
+  DEFAULT_MOUTH_COLOR,
+  DEFAULT_MOUTH_MAX_OPACITY,
   resolveMaxJawDropCm,
+  resolveMouthStyle,
 } from './faceMesh';
 import { setHeadPose } from './headPose';
 import { findRequiredNodes } from './nodes';
@@ -174,21 +177,32 @@ describe('face mesh mouth interior', () => {
     expect(texturePart).toEqual([...canonicalFace.indices]);
   });
 
-  it('renders the mouth group with a transparent black material that is invisible when closed', () => {
+  it('renders the mouth group with a transparent default-colored material that is invisible when closed', () => {
     const face = createFaceMesh();
     expect(face.mesh.material[1]).toBe(face.mouthMaterial);
     expect(face.mouthMaterial.transparent).toBe(true);
-    expect(face.mouthMaterial.color.getHex()).toBe(0x000000);
+    expect(face.mouthMaterial.color.getHex()).toBe(DEFAULT_MOUTH_COLOR);
     expect(face.mouthMaterial.opacity).toBe(0);
     expect(face.mouthMaterial.polygonOffset).toBe(true);
   });
 
-  it('sets the mouth opacity to 0 at setJawOpen(0) and 1 at setJawOpen(1)', () => {
-    const face = createFaceMesh();
+  it('sets the mouth opacity to 0 at setJawOpen(0) and the max opacity at setJawOpen(1)', () => {
+    const face = createFaceMesh(undefined, undefined, { color: 0x112233, maxOpacity: 0.5 });
     face.setJawOpen(1);
-    expect(face.mouthMaterial.opacity).toBe(1);
+    expect(face.mouthMaterial.opacity).toBe(0.5);
     face.setJawOpen(0);
     expect(face.mouthMaterial.opacity).toBe(0);
+  });
+
+  it('applies the given mouth color to the material', () => {
+    const face = createFaceMesh(undefined, undefined, { color: 0x112233, maxOpacity: 0.5 });
+    expect(face.mouthMaterial.color.getHex()).toBe(0x112233);
+  });
+
+  it('uses the default max opacity when no style is given', () => {
+    const face = createFaceMesh();
+    face.setJawOpen(1);
+    expect(face.mouthMaterial.opacity).toBe(DEFAULT_MOUTH_MAX_OPACITY);
   });
 
   it('disposes the mouth material', () => {
@@ -212,6 +226,44 @@ describe('resolveMaxJawDropCm', () => {
     (search) => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       expect(resolveMaxJawDropCm(search)).toBe(DEFAULT_MAX_JAW_DROP_CM);
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    },
+  );
+});
+
+describe('resolveMouthStyle', () => {
+  const defaults = { color: DEFAULT_MOUTH_COLOR, maxOpacity: DEFAULT_MOUTH_MAX_OPACITY };
+
+  it('uses the defaults when no parameter is given', () => {
+    expect(resolveMouthStyle('')).toEqual(defaults);
+  });
+  it('reads valid color and opacity', () => {
+    expect(resolveMouthStyle('?mouthColor=FF8800&mouthOpacity=0.4')).toEqual({
+      color: 0xff8800,
+      maxOpacity: 0.4,
+    });
+  });
+  it('accepts the boundary opacities 0 and 1', () => {
+    expect(resolveMouthStyle('?mouthOpacity=0').maxOpacity).toBe(0);
+    expect(resolveMouthStyle('?mouthOpacity=1').maxOpacity).toBe(1);
+  });
+  it.each([
+    '?mouthColor=fff',
+    '?mouthColor=1234567',
+    '?mouthColor=gggggg',
+    '?mouthColor=%23ff0000',
+  ])('falls back to the default color with a warning for %s', (search) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    expect(resolveMouthStyle(search)).toEqual(defaults);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+  it.each(['?mouthOpacity=-0.1', '?mouthOpacity=1.5', '?mouthOpacity=abc', '?mouthOpacity='])(
+    'falls back to the default opacity with a warning for %s',
+    (search) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      expect(resolveMouthStyle(search)).toEqual(defaults);
       expect(warn).toHaveBeenCalledOnce();
       warn.mockRestore();
     },
