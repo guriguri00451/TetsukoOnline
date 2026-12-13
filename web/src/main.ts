@@ -9,6 +9,7 @@ import {
   type HeadTarget,
   type TranslationBaseline,
 } from './app/headTarget';
+import { JAW_SMOOTHING_ALPHA, LOST_JAW_OPEN, stepJawOpen } from './app/jawOpen';
 import { FaceTracker } from './face/tracker';
 import { FaceUnwrapper } from './face/unwrap';
 import {
@@ -16,6 +17,7 @@ import {
   createPlaceholderAvatar,
   createStudioScene,
   findRequiredNodes,
+  resolveMaxJawDropCm,
   setHeadPose,
 } from './studio';
 import { FpsCounter, formatDebugText } from './ui/debugOverlay';
@@ -61,7 +63,7 @@ async function main(): Promise<void> {
   studio.scene.add(avatar);
   const nodes = findRequiredNodes(avatar);
   const faceTexture = new CanvasTexture(unwrapper.canvas);
-  const faceMesh = createFaceMesh(faceTexture);
+  const faceMesh = createFaceMesh(faceTexture, resolveMaxJawDropCm(window.location.search));
   nodes.faceAnchor.add(faceMesh.mesh);
 
   const resize = (): void => studio.resize(window.innerWidth, window.innerHeight);
@@ -81,6 +83,8 @@ async function main(): Promise<void> {
   let target: HeadTarget = createRestTarget();
   let current: HeadTarget = createRestTarget();
   let baseline: TranslationBaseline = null;
+  let targetJawOpen = LOST_JAW_OPEN;
+  let currentJawOpen = LOST_JAW_OPEN;
   let status: FaceStatus = 'LOST';
   let yawDeg: number | null = null;
   let pitchDeg: number | null = null;
@@ -91,6 +95,7 @@ async function main(): Promise<void> {
     inferenceFps.tick(performance.now());
     if (result.kind === 'lost') {
       target = createLostTarget();
+      targetJawOpen = LOST_JAW_OPEN;
       // 再検出時に基準を取り直す（ロスト中の移動でアバターが跳ねないように）
       baseline = null;
       status = determineFaceStatus(false, false);
@@ -102,6 +107,7 @@ async function main(): Promise<void> {
     baseline = computed.baseline;
     // unwrap() の戻り値に関わらず、顔が見えている間は姿勢を更新する
     target = computed.target;
+    targetJawOpen = result.jawOpen;
     yawDeg = computed.yawDeg;
     pitchDeg = computed.pitchDeg;
     const isDrawn = unwrapper.unwrap(sourceVideo, result.landmarks, {
@@ -126,12 +132,16 @@ async function main(): Promise<void> {
     renderFps.tick(nowMs);
     current = stepTowardTarget(current, target);
     setHeadPose(nodes, current);
+    currentJawOpen = stepJawOpen(currentJawOpen, targetJawOpen, JAW_SMOOTHING_ALPHA);
+    faceMesh.setJawOpen(currentJawOpen);
     studio.render();
     debugElement.textContent = formatDebugText({
       inferenceFps: inferenceFps.fps,
       renderFps: renderFps.fps,
       yawDeg,
       pitchDeg,
+      jawOpen: currentJawOpen,
+      jawDropCm: faceMesh.getJawDropCm(),
       status,
       isMirrored,
     });

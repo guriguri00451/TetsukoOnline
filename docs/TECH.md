@@ -30,7 +30,7 @@ shared/     protocol.ts（WebSocket と DataChannel のメッセージ型）
 
 | 用途 | ライブラリ | メモ |
 |---|---|---|
-| 顔トラッキング | `@mediapipe/tasks-vision` の `FaceLandmarker` | `delegate: "GPU"`、`runningMode: "VIDEO"`、`outputFacialTransformationMatrixes: true`。blendshape は `false` |
+| 顔トラッキング | `@mediapipe/tasks-vision` の `FaceLandmarker` | `delegate: "GPU"`、`runningMode: "VIDEO"`、`outputFacialTransformationMatrixes: true`、`outputFaceBlendshapes: true`（`jawOpen` だけ使う。展開が口の開きで縮むのをメッシュのあご変形で補うため。SPEC 5 章） |
 | 3D | `three` + `GLTFLoader` | |
 | サーバ | `wrangler`、Durable Objects | |
 | テスト | `vitest` | マッチングのロジックは純粋関数に切り出してテストする |
@@ -109,7 +109,7 @@ DataChannel は 1 本、reliable・ordered で開く。姿勢は小さいので 
 
 | type | 向き | 内容 |
 |---|---|---|
-| `pose` | 双方 | クォータニオン、平行移動、送信時刻 |
+| `pose` | 双方 | クォータニオン、平行移動、送信時刻。M1 で `jawOpen`（0〜1 の数値 1 つ）を加える。受信側がメッシュのあごを下げるのに使う（SPEC 5 章） |
 | `face:lost` | 双方 | 顔を見失った |
 | `profile` | ゲスト→司会 | カンペ用プロフィール（SPEC 6.2）。接続直後に 1 回送る |
 | `show:segment` | 司会→ゲスト | コーナー番号、そのコーナーの残り ms |

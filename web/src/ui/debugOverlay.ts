@@ -30,6 +30,8 @@ export interface DebugInfo {
   renderFps: number;
   yawDeg: number | null;
   pitchDeg: number | null;
+  jawOpen: number;
+  jawDropCm: number;
   status: FaceStatus;
   isMirrored: boolean;
 }
@@ -49,6 +51,7 @@ export function formatDebugText(info: DebugInfo): string {
     `inference fps: ${info.inferenceFps.toFixed(1)}`,
     `render fps: ${info.renderFps.toFixed(1)}`,
     `yaw: ${formatAngle(info.yawDeg)}  pitch: ${formatAngle(info.pitchDeg)}`,
+    `jawOpen: ${info.jawOpen.toFixed(2)}  jawDrop: ${info.jawDropCm.toFixed(2)}cm`,
     `face: ${STATUS_LABELS[info.status]}`,
     `mirror: ${info.isMirrored ? 'ON' : 'OFF'} (M)`,
   ].join('\n');

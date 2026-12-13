@@ -3,6 +3,8 @@ export {
   createCheckerTexture,
   createFaceGeometry,
   createFaceMesh,
+  DEFAULT_MAX_JAW_DROP_CM,
+  resolveMaxJawDropCm,
   type FaceMesh,
 } from './faceMesh';
 export { setHeadPose, type HeadPoseInput } from './headPose';
