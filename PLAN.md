@@ -113,6 +113,21 @@ T-002/T-003 と T-004/T-005 はそれぞれ並列可（触るファイルが重�
 - 依存：T-007
 - 状態：dispatched
 
+### T-010 口の表情を増やす（mouthPucker・mouthSmile）
+- 種類：ui
+- 背景：展開は口を閉じた配置に貼り直すので、口の形が変わる表情（「う」の口・笑顔）は、メッシュが動かないと映像が引き伸ばされて平べったく見える。人間の要望で、`jawOpen` に加えて `mouthPucker`（すぼめる）と `mouthSmile`（笑顔）をメッシュ変形で表す（「ある程度表情」）。使う blendshape は口まわりの 3 つだけに限る
+- やること：
+  - blendshape の取得を `ExpressionWeights = { jawOpen, mouthPucker, mouthSmile }`（各 0〜1）にまとめる。`mouthSmile` は `mouthSmileLeft` と `mouthSmileRight` の平均。純粋関数 `extractExpression(categories)`（見つからない名前はエラー）
+  - 頂点ごとの重み：すぼめ（口の中心からの距離で近いほど強い）と笑顔（左右の口角からの距離で近いほど強い）を canonical の頂点番号（口角 61・291、唇の輪など）と座標から計算する純粋関数
+  - `faceMesh.ts`：`setExpression(weights)`。元の頂点位置に、あご（既存）・すぼめ（口の中心へ横に寄せて前に出す）・笑顔（口角を上に、外へ）を足す。UV は変えない。口の中の黒の濃さは引き続き `jawOpen` で決める
+  - 調整用の URL パラメータ（`jawDrop` と同じ流儀。不正値は warn してデフォルト）：`?puckerX=`（横に寄せる最大の割合 0〜0.8）、`?puckerZ=`（前に出す最大量 cm）、`?smileUp=`（口角を上げる最大量 cm）、`?smileX=`（口角を外へ出す最大量 cm）
+  - 補間・ロスト時に 0 へ戻す・デバッグ表示に 3 値を出す。SPEC 5 章・TECH 2 章・5.4 章を「`jawOpen` と口まわりの表情 2 つ」に更新（M1 で 3 つの数値を DataChannel に載せる）
+- 触ってよいファイル：`web/src/face/tracker.ts`、`web/src/face/jaw.ts`、`web/src/face/expression.ts`（新規）とそのテスト、`web/src/studio/faceMesh.ts`、`web/src/studio/index.ts`、`web/src/studio/studio.test.ts`、`web/src/app/**`、`web/src/main.ts`、`web/src/ui/debugOverlay*.ts`、`web/src/debug/debugUnwrap.ts`（型を合わせる最小限）、`docs/SPEC.md`、`docs/TECH.md`
+- 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る
+- 見た目の条件：`/` で「う」の口をすると口がすぼまって前に出る、笑うと口角が上がる、「あ」は今までどおり（人間が確認。調整は URL パラメータ）
+- 依存：T-009
+- 状態：dispatched
+
 ---
 
 ## 承認時に決めてほしいこと
