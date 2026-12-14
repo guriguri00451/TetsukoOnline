@@ -32,7 +32,7 @@ T-102〜T-105 は触るファイルが重ならないので並列可（ワーカ
 - 触ってよいファイル：`shared/**`、`web/package.json`（依存追加のみ）、`package-lock.json`
 - 完成の条件：`npm test -- protocol` と `npm run typecheck` が通る。テスト：各メッセージの正常系、未知の type・欠けたフィールド・範囲外の数値・不正な room 名・長すぎる SDP・JSON でない文字列がすべて拒否される
 - 依存：なし
-- 状態：pending
+- 状態：dispatched
 
 ### T-102 Worker と Lobby DO（固定ルームの中継）
 - 種類：logic
@@ -87,7 +87,7 @@ T-102〜T-105 は触るファイルが重ならないので並列可（ワーカ
 - 完成の条件：`npm test -- studio` と `npm run typecheck` が通る。テスト：スタジオに 2 席がある／欠けたときのエラーメッセージ、2 体のアバターがそれぞれ 3 ノードを持つ
 - 見た目の条件：T-106 でまとめて確認
 - 依存：なし
-- 状態：pending
+- 状態：dispatched
 
 ### T-106 M1 統合（2 タブで相手が見えて話せる）
 - 種類：ui
