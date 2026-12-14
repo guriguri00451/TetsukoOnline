@@ -30,3 +30,4 @@
 | 2026-12-14 | T-106 | - | - | 範囲拡張 | ワーカーの質問に回答：peer.ts に getStats() と onConnectionStateChange を後方互換で追加してよい（PLAN の接続状態・getStats 表示に必須のため）。他の net/** は不可 |
 | 2026-12-14 | T-106 | Sonnet | 1 | 差し戻し(1回目) | lint/typecheck/test(275)/build は通り /ws は 101 だったが、call.ts が joined のたびに onNotice(null) を呼ぶため、host 退出時に peer-left の直後の joined{host} で「相手が退出しました」が即消える。通知を消すのは peer-joined のときだけにする方針で差し戻し |
 | 2026-12-14 | T-106 | Sonnet | 1(2回目) | needs-human-review | 修正を確認（shouldClearNotice を callLogic.ts に切り出し、peer-left 後の joined では退出通知を消さない）。統合後 lint/typecheck/test(279)/build 成功。指示役が wrangler dev(8787) と vite(5176) を起動し /ws が両方 101、/ が 200 を確認、プロセスは停止。2 タブでの顔・口・声・退出表示・満室は人間確認待ち |
+| 2026-12-14 | T-105, T-106 | 人間 | 3 | completed | 人間が 2 タブで確認し「いけた」。M1 完了 |
