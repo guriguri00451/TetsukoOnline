@@ -102,7 +102,7 @@ T-102〜T-105 は触るファイルが重ならないので並列可（ワーカ
 - 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。`npm run dev:worker` と `npm run dev` を起動し、`/ws` が 101（WebSocket upgrade）を返す
 - 見た目の条件：同じ PC の Chrome 2 タブで `/?room=test` を 1280px で開く（ハウリング防止に片方のタブをミュートかイヤホン）。人間が確認：「相手のアバターに相手の顔が貼られる・頭の向きと口が動く・声が聞こえる・片方を閉じると退出表示・3 タブ目は満室」。`room` なしの `/` が M0 どおり動くこと
 - 依存：T-102、T-103、T-104、T-105
-- 状態：dispatched
+- 状態：needs-human-review
 
 ---
 
