@@ -1,0 +1,17 @@
+{
+  "name": "@tetsuko/worker",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tetsuko/shared": "*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "wrangler": "^4.173.1"
+  }
+}

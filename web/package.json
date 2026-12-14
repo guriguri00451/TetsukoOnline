@@ -1,0 +1,20 @@
+{
+  "name": "@tetsuko/web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "convert:face": "tsx scripts/convert-face-model.ts"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.3",
+    "@tetsuko/shared": "*",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  }
+}

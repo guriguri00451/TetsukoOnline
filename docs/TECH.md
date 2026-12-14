@@ -1,0 +1,227 @@
+# 徹子の部屋オンライン 技術設計（ドラフト v0.1）
+
+> [SPEC.md](./SPEC.md) の「何を作るか」を受けて、「どう作るか」を決める文書。仕様の繰り返しは書かず、章番号で参照する。
+
+## 1. リポジトリ構成
+
+npm workspaces のモノレポにする。クライアントとサーバで通信メッセージの型を共有したいのが理由。
+
+```
+web/        フロント（Vite + TypeScript + Three.js）
+  src/
+    face/       顔トラッキング・UV 展開（M0）
+    studio/     3D シーン・アバター・カメラワーク
+    net/        シグナリング・WebRTC・DataChannel
+    show/       番組進行（タイマー・コーナー・お題・カンペ）
+    record/     録画・音声ミックス
+    ui/         画面（トップ / 待機 / 本編 / 保存）
+  public/
+    models/     glTF（スタジオ・アバター）
+    audio/      BGM・ジングル
+    media.json  BGM などのファイル指定（6.2 章「コードに直接書かない」の実体）
+    topics.json お題リスト
+worker/     マッチング / シグナリング（Cloudflare Workers + Durable Objects）
+shared/     protocol.ts（WebSocket と DataChannel のメッセージ型）
+```
+
+フロントの静的ファイルも Worker の static assets で配信し、デプロイ先を 1 つにまとめる（`wrangler deploy` 1 回で済む）。
+
+## 2. 主要ライブラリ
+
+| 用途 | ライブラリ | メモ |
+|---|---|---|
+| 顔トラッキング | `@mediapipe/tasks-vision` の `FaceLandmarker` | `delegate: "GPU"`、`runningMode: "VIDEO"`、`outputFacialTransformationMatrixes: true`、`outputFaceBlendshapes: true`（`jawOpen` と口まわりの表情 2 つ（`mouthPucker`・`mouthSmile`）だけ使う。UV が口を閉じた配置のため、口の形が変わる表情をメッシュ変形で補うため。SPEC 5 章） |
+| 3D | `three` + `GLTFLoader` | |
+| サーバ | `wrangler`、Durable Objects | |
+| テスト | `vitest` | マッチングのロジックは純粋関数に切り出してテストする |
+| メッセージ検証 | `zod` | WebSocket で受けたメッセージは Worker 側で必ず検証する |
+
+## 3. 顔の UV 展開（SPEC 5 章の実装）
+
+### 3.1 使うデータ
+
+MediaPipe の `canonical_face_model.obj`（468 頂点、UV 付き、三角形インデックス付き）をビルド時に JSON に変換して同梱する。**Face Landmarker の出力 i 番目と obj の頂点 i 番目が対応している**ので、これだけで「どの三角形をカメラ映像のどこから取ってくるか」が決まる。出力は 478 点だが、468〜477 は虹彩でメッシュに含まれないので捨てる。
+
+### 3.2 展開の描画
+
+512×512 の専用 canvas（Three.js とは別の素の WebGL コンテキスト）に、次のシェーダで描く。
+
+- 頂点位置 ＝ その頂点の **UV 座標**（`uv * 2.0 - 1.0` でクリップ空間へ）
+- テクスチャ座標 ＝ その頂点の **ランドマーク座標**（カメラ映像上の正規化座標。y は反転）
+- フラグメント ＝ カメラ映像テクスチャをサンプル
+
+つまり「カメラ映像上の三角形を、UV 空間の決まった位置に貼り直す」処理。ランドマークは毎フレーム `bufferSubData` で更新する。インデックスと UV は固定。
+
+- 推論は `requestVideoFrameCallback` で回し、同じカメラフレームを推論と描画の両方に使う（ずれ防止）
+- 自分のプレビューを鏡像にするのは表示側の話で、送るテクスチャは反転しない
+- obj の UV は v が上向きなので、Three.js 側で `flipY` と合わせる。M0 で最初に確認する
+
+### 3.3 横を向きすぎたとき・顔を見失ったとき
+
+変換行列から yaw / pitch を出し、**|yaw| > 40° または |pitch| > 30°（仮）なら展開の描画をスキップ**する。canvas は前回の絵を保持するので、`captureStream` からは前回フレームが送られ続ける。顔が検出されないときも同様にスキップし、DataChannel で `face:lost` を送る（受信側は首を正面に戻す）。
+
+### 3.4 送信
+
+- `canvas.captureStream(30)` の映像トラックを `addTrack`
+- `RTCRtpSender.setParameters` で `maxBitrate` を 1Mbps 前後に絞る（512×512 の顔だけなので十分。実測で調整）
+- `track.contentHint = "detail"`（表情の細部を優先。カクつくなら `"motion"` に変える）
+
+## 4. 頭部姿勢
+
+- `facialTransformationMatrixes[0]` から回転（クォータニオン）と平行移動を取り出す。MediaPipe の座標系（cm 単位・右手系）から Three.js へ変換する関数を 1 か所に置く
+- アバターは座っているので、**回転は首と頭のボーンに 3:7 程度で分配**、平行移動は小さくクランプして頭の揺れ程度にだけ使う
+- 受信側は届いた最新値に向けて slerp で補間する（30Hz の階段状の動きを消すため）
+- 映像は jitter buffer の分だけ DataChannel より遅れて届く。顔と首の向きがずれて見えたら、受信側で姿勢を固定時間（例：100ms）遅らせて適用する。設定値として持っておき、M1 で調整する
+
+## 5. 通信
+
+### 5.1 シグナリング / マッチング（Worker + DO）
+
+- 全員が 1 つの DO（`Lobby`）に WebSocket でつながる。DO がそのまま SDP / ICE の中継もする（相手のソケットが同じ DO にいるので転送するだけ）
+- WebSocket はハイバネーションを使わない普通の `accept()` にする。ハイバネーションを使うとメモリ上の待機キューが消えうるので、復元処理（`serializeAttachment` から再構築）が必要になる。ハッカソンではそこまでやらない
+- **固定ルームは廃止**：クライアントは接続したら `queue`（役割 `host` / `guest`）を送るだけで、ルーム名は無い。旧 `join` / `joined` / `peer-joined` / `room-full` と `?room=` は M2 で削除した。組はサーバが `matched` で通知し、相手が抜けると `peer-left` が来る（クライアントは自動で `queue` を送り直す）
+- TURN の認証情報は Worker が Cloudflare TURN の API で**マッチ成立のたびに短命のものを発行**し、`matched` メッセージに `iceServers` として載せる。API トークンは `wrangler secret` に置く
+
+### 5.2 マッチングのロジック
+
+司会とゲストをそれぞれ待機の早い順に並べ、先頭から組む。役割は本人が選んだものから変えないので、司会同士・ゲスト同士は何秒待っても組まない（相手がいなければ待ち続ける）。
+
+**直前の相手の除外**：各待機者は `lastPeerId`（直前の相手）を持ち、その相手とは組まない（スキップ直後の再マッチ防止）。待機が 10 秒を超えた人を含む組では解禁し、再び組める。
+
+`matchPairs(waiting, now) => Pair[]` を DO から切り離した純粋関数にして vitest でテストする。
+
+### 5.3 WebRTC
+
+- **司会側が offer を出す**（番組進行・カメラの決定権も司会にあるので、主導側を揃えておく）
+- 映像 1・音声 1・DataChannel 1（SPEC 4 章）。音声は `echoCancellation / noiseSuppression` を有効にする
+- 接続が `failed` になったら番組を終了して待機に戻す（ICE restart はやらない）
+
+### 5.4 DataChannel のメッセージ
+
+DataChannel は 1 本、reliable・ordered で開く。姿勢は小さいので 30Hz でも問題にならない想定。パケットロス時に姿勢が詰まる（head-of-line blocking）のが目立ったら、姿勢専用に `ordered: false, maxRetransmits: 0` のチャネルを足す。
+
+メッセージは JSON で、型は `shared/protocol.ts` に置く。
+
+| type | 向き | 内容 |
+|---|---|---|
+| `pose` | 双方 | クォータニオン、平行移動、送信時刻。M1 で `jawOpen`・`mouthPucker`・`mouthSmile`（各 0〜1 の数値）を加える。受信側が口まわりの頂点を動かすのに使う（SPEC 5 章） |
+| `face:lost` | 双方 | 顔を見失った |
+| `show:segment` | 司会→ゲスト | コーナー番号、そのコーナーの残り ms |
+| `show:topic` | 司会→ゲスト | お題 ID（引き直し時も同じ） |
+| `camera` | 司会→ゲスト | `wide` / `host` / `guest` |
+| `rec:state` | 双方 | 録画の開始・停止（相手にも「収録中」を出すため） |
+
+- 相手から受け取った文字列を表示するときは `textContent` を使う（`innerHTML` 禁止）
+
+## 6. 番組進行とカメラ
+
+### 6.1 進行
+
+- 司会側が `show/timeline.ts` の構成表（SPEC 6.1 の表をそのままデータにしたもの）に沿ってタイマーを回し、コーナーが変わるたびに `show:segment` を送る
+- ゲスト側は受け取った「残り ms」から自分の時計で残り時間を表示する。5 分ならずれは気にならないので、時計の同期はしない
+- 秒数は構成表のデータを書き換えるだけで調整できるようにする（SPEC 6.1「テストプレイで調整」）
+
+### 6.2 自動カメラワーク
+
+- 司会側で、自分のマイクと相手の受信音声をそれぞれ `AnalyserNode` に通して音量（RMS）を取る
+- 片方が 0.8 秒以上優勢なら寄り、両方が同程度に話している・両方黙っているが続いたら引き。**1 カットは最低 3 秒**保持してチカチカを防ぐ
+- 決めたら `camera` を送り、両方の画面で同じカットにする
+- 注意：Chrome では、受信した WebRTC の音声を Web Audio に流すとき、そのストリームを `<audio>` 要素にも付けておかないと音が流れてこないことがある。受信音声は常に `<audio>`（ミュートしない再生用）にも付ける
+
+## 7. 音声と録画（SPEC 6.3 の実装）
+
+BGM・ジングルは**相手に音声で送らず、両端でローカル再生**する。開始タイミングは `show:segment` で揃う。こうすると相手のマイク越しに BGM を聞かずに済み、録画にもきれいな音で入る。
+
+```
+自分のマイク ──────────────────────────────┐
+相手の音声 ──┬──> スピーカー（destination）  ├──> MediaStreamDestination ──┐
+BGM/ジングル ─┘                             │                             ├──> MediaRecorder
+                                            ┘   3D canvas.captureStream(30) ┘
+```
+
+- 自分のマイクはスピーカーにつながない（ハウリング防止）
+- `MediaRecorder` は `video/webm;codecs=vp9,opus`、未対応なら `vp8,opus` にフォールバック。`start(1000)` で 1 秒ごとにチャンクを受け取って配列に貯め、最後に Blob にする
+- MediaRecorder の WebM は長さ情報（duration）が入らず、プレーヤーによってシークできない。YouTube には問題なく上がるので MVP ではそのまま。気になれば `fix-webm-duration` 等で後処理する
+- 録画は双方が同意したときだけ。トップでの収録可否の入力は廃止したので、録画開始前にその場で確認する（M3.5 で設計）
+- 自分のマイクに BGM が回り込むと、相手には BGM が二重に聞こえる。エコーキャンセルで消えない場合に備えて、トップ画面で「イヤホン推奨」と出す
+
+## 8. 3D スタジオとアバター
+
+### 8.1 モデルとの約束（ノード名）
+
+Blender で作る人とコードの間の取り決め。**この名前さえ守れば、仮モデルから本番モデルへファイル差し替えだけで移行できる。**
+
+| ノード名 | 種類 | 用途 |
+|---|---|---|
+| `Neck` | ボーン | 首の回転 |
+| `Head` | ボーン | 頭の回転 |
+| `FaceAnchor` | `Head` の子の空ノード | 顔メッシュを付ける位置・向き・大きさ |
+| `CamWide` / `CamHost` / `CamGuest` | スタジオ側の空ノード | カメラワークの 3 カット |
+| `SeatHost` / `SeatGuest` | スタジオ側の空ノード | アバターを置く位置 |
+
+仮モデルも同じ名前のノードを持たせ、コード側は常にこの名前で探す。
+
+### 8.2 顔メッシュの描画
+
+- canonical face model のジオメトリに、相手の `<video>` から作った `VideoTexture` を貼る。`colorSpace = SRGBColorSpace`
+- マテリアルは `MeshBasicMaterial`（ライティングなし）。映像にはすでに本人側の照明が乗っているので、スタジオのライトを重ねると不自然に暗くなる
+- 自分のアバターには、送信用の 512×512 canvas を `CanvasTexture` で直接貼る（自分の顔は遅延なし。SPEC 6.3「どちらが録るか」）
+
+## 9. インフラ・デプロイ
+
+構成図は [architecture/architecture.md](./architecture/architecture.md)。サーバが持つのは「マッチングと SDP の中継」だけで、映像・音声・録画ファイルは一切通らない（TURN 経由時を除く）。DB もストレージも持たない。
+
+### 9.1 Cloudflare のリソース
+
+すべて `wrangler.jsonc` 1 ファイルで管理する。ダッシュボードで手作業するのは TURN キーの発行だけ。
+
+| リソース | 設定 | メモ |
+|---|---|---|
+| Worker `tetsuko-online` | `/ws` を DO へ転送、それ以外は static assets | |
+| Durable Object `Lobby` | `migrations` で **`new_sqlite_classes`** として登録 | 無料プランで使えるのは SQLite 版の DO だけ。ストレージは使わないが登録方法はこちらに合わせる |
+| Static assets | `web/dist` | vite のビルド結果 |
+| TURN キー | ダッシュボードで発行 | Worker から認証情報を発行する API を呼ぶ（5.1） |
+| Secrets | `TURN_KEY_ID`、`TURN_KEY_API_TOKEN` | 本番は `wrangler secret put`、ローカルは `.dev.vars`（`.gitignore` に入れる） |
+
+- ドメインはハッカソン中は `*.workers.dev` のまま。独自ドメインは M4（公開準備）で決める
+- 環境は「ローカル」と「本番」の 2 つだけ。ステージングは作らない（`wrangler versions upload` でプレビュー URL を出せば足りる）
+
+### 9.2 ローカル開発
+
+- `wrangler dev`（Worker）と `vite`（フロント）を同時に起動し、vite の proxy で `/ws` を wrangler に流す。同じ PC の Chrome 2〜3 タブで M2（マッチ・スキップ）を確認する
+- スマホ実機：`getUserMedia` は HTTPS が必須なので、`cloudflared tunnel` で手元の vite を HTTPS 公開して試す
+- 同じ LAN 内なら TURN なしでもつながるので、**TURN の動作確認は回線を分けて（片方をスマホのテザリングにする等）やる**。ここを飛ばすと本番で「会場では動いたのに家同士だとつながらない」になる
+
+### 9.3 CI/CD（GitHub Actions）
+
+| トリガー | やること |
+|---|---|
+| PR | `npm run lint`、`npm test`、`npm run build` |
+| main への push | 上記 + `cloudflare/wrangler-action` で `wrangler deploy` |
+
+GitHub の Secrets には `CLOUDFLARE_API_TOKEN`（Workers の編集権限だけ）と `CLOUDFLARE_ACCOUNT_ID` を置く。TURN のトークンは Cloudflare 側の secret なので GitHub には置かない。
+
+### 9.4 規模と費用の見積もり
+
+ハッカソン〜小規模公開なら無料枠の範囲で収まる見込み。数字は公開前に Cloudflare の料金ページで確認し直すこと。
+
+- **Lobby DO が 1 つなのがボトルネック**：DO 1 つは 1 スレッドで動き、目安で毎秒 1,000 リクエスト程度が上限。シグナリングは 1 組あたり数十メッセージで終わるので、同時待機が数百人までは問題ない。超えたら DO を役割別・地域別に分ける
+- **DO の置き場所**：DO は最初にアクセスした人の近くのデータセンターに作られる。遠い地域の人はシグナリングだけ遅くなるが、通話そのものは P2P なので影響しない
+- **TURN の通信量**：TURN を経由するのは P2P で直接つながらなかった組だけ（一般に 1〜2 割程度と言われる）。1 組 5 分・映像 1Mbps + 音声で、片方向あたり 40MB 前後。無料枠に対して十分小さい
+
+### 9.5 ログ・監視
+
+- Worker は Workers Logs（`wrangler tail`）で見る。ログに出すのは接続数・マッチ数・エラーだけで、**IP アドレスは出さない**
+- クライアント側のエラー収集はやらない。問題は手元のテストプレイで見つける
+
+## 10. 性能の見積もりと測り方
+
+SPEC 7 章の目標（30fps / 300ms）に対して、端末の負荷は「推論 1 回 + UV 展開 1 回 + 3D 描画 1 回 + 映像エンコード・デコード各 1 本 + 録画時はエンコードもう 1 本」になる。録画中が一番重い。
+
+- 推論が重い端末では、推論だけ 15fps に落として展開は毎フレーム（前回のランドマークで）描く、という逃げ道を用意しておく
+- 遅延は `RTCPeerConnection.getStats()` の `roundTripTime` と `jitterBufferDelay` で測り、デバッグ用のオーバーレイに出す
+
+## 11. 技術的な未決事項
+
+- yaw / pitch のしきい値、姿勢の遅延量、ビットレート（いずれも実測で決める）
+- DataChannel を 1 本のままでいけるか（5.4）

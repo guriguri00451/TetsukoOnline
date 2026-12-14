@@ -1,0 +1,35 @@
+export {
+  createPlaceholderAvatar,
+  FACE_ANCHOR_SCALE,
+  GUEST_TORSO_COLOR,
+  HOST_TORSO_COLOR,
+  type PlaceholderAvatarOptions,
+} from './avatar';
+export {
+  createSeats,
+  findSeatNodes,
+  SEAT_NODE_NAMES,
+  seatAvatars,
+  type SeatedAvatars,
+  type SeatNodes,
+} from './seats';
+export { createVideoFaceTexture } from './videoTexture';
+export {
+  createCheckerTexture,
+  createFaceGeometry,
+  createFaceMesh,
+  DEFAULT_EXPRESSION_STRENGTH,
+  DEFAULT_MAX_JAW_DROP_CM,
+  DEFAULT_MOUTH_COLOR,
+  DEFAULT_MOUTH_MAX_OPACITY,
+  resolveExpressionStrength,
+  resolveMaxJawDropCm,
+  resolveMouthStyle,
+  type ExpressionStrength,
+  type FaceMesh,
+  type FaceMeshOptions,
+  type MouthStyle,
+} from './faceMesh';
+export { setHeadPose, type HeadPoseInput } from './headPose';
+export { findRequiredNodes, REQUIRED_NODE_NAMES, type StudioNodes } from './nodes';
+export { createStudioScene, WIDE_SHOT, type StudioScene, type StudioSceneOptions } from './scene';

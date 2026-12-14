@@ -1,0 +1,41 @@
+# PROGRESS
+
+| 日時 | タスク | 担当 | 段階 | 結果 | メモ |
+|---|---|---|---|---|---|
+| 2026-12-12 | T-001 | Sonnet | 1 | completed | ci/lint/typecheck/test/build を指示役が再実行して成功。orch/m0 にマージ済み |
+| 2026-12-12 | T-003 | Sonnet | 1 | completed | pose.ts を読んで確認。全条件を再実行して成功。MediaPipe 行列は軸反転せず cm→m のみ（OpenGL 流で Three.js と同じ向き）。ミラーは表示側の責務 |
+| 2026-12-12 | T-002 | Sonnet | 1 | completed | v/vt は別系列（2694 コーナーで相違）だが、同一頂点への別 UV 割当は 0 件で頂点単位に変換可能と独立検証。全条件を再実行して成功 |
+| 2026-12-12 | (指示役) | - | - | - | PROGRESS.md が Prettier に引っかかり lint が落ちた → .prettierignore に追加（指示役の起票ミス） |
+| 2026-12-12 | T-005 | Sonnet | 1 | completed | studio/** のみ変更。lint/typecheck/test(36)/build を再実行して成功。見た目（チェッカーの上下・FaceAnchor 位置/スケール）は T-006 で人間確認 |
+| 2026-12-12 | T-004 | Sonnet | 1 | 差し戻し(1回目) | 全条件は通ったが、landmarks.ts が y を 1-y に反転するのに unwrap.ts が UNPACK_FLIP_Y_WEBGL 未設定で、顔が上下逆にサンプルされる論理バグ。テストでは検出できない。UNPACK_FLIP_Y_WEBGL=true を足す方針で差し戻し |
+| 2026-12-12 | T-004 | Sonnet | 1(2回目) | needs-human-review | 差し戻し修正を確認。lint/typecheck/test(44)/build 成功、CDN の wasm・モデルは 200。orch/m0 にマージ済み。カメラでの見た目（/debug-unwrap.html で顔の上下・向き）は人間確認待ち |
+| 2026-12-12 | T-006 | Sonnet | 1 | 差し戻し(1回目) | 全条件は通ったが、translation（カメラ座標の絶対位置・z≈-0.5m）をそのまま 3cm にクランプしており、顔が常に頭の奥へ押し込まれる。基準位置からの相対移動にクランプする方針で差し戻し |
+| 2026-12-12 | T-006 | Sonnet | 1(2回目) | needs-human-review | 差し戻し修正を確認。lint/typecheck/test(59)/build 成功、dev で / が 200。orch/m0 にマージ済み。カメラでの見た目は人間確認待ち |
+| 2026-12-13 | T-005 | 人間 | 3 | NG | / で顔メッシュが頭の球に埋まり、あごだけ見える。T-005-fix1 を起票（avatar.ts の Skull を顔の後ろへ） |
+| 2026-12-13 | T-005-fix1 | Sonnet | 1 | needs-human-review | 境界ボックス(cm) x±7.743 y-9.403〜8.262 z-2.436〜7.587 を根拠に Skull を後ろへ(z -0.045→-0.08)、FaceAnchor.y を顔の縦中心に合わせた。球内頂点は独立計算で 6/468(1.3%・最大6mm・耳側の縁)。lint/typecheck/test(61)/build 成功。見た目は再確認待ち |
+| 2026-12-13 | T-007 | Sonnet | 1 | needs-human-review | lint/typecheck/test(80)/build 成功。重み: 縦=頂点13(内唇上)y→0, 頂点14(内唇下)y→1 の smoothstep、横=口角|x|+0.5cmまで1,|x|=7.0cmで0。下降量デフォルト3cm(?jawDrop=)、補間alpha0.5。SPEC/TECH 更新済み。残課題: jawOpen が取れない場合 tracker の rVFC 内で例外→トラッキングが止まり、エラーはコンソールのみ(画面表示なし)。通常のモデルでは起きない |
+| 2026-12-13 | T-008 | Sonnet | 1 | 差し戻し(1回目) | 全条件は通ったが、口の中の18枚をテクスチャ側から外したため、黒が半透明の間(jawOpen 0.05〜0.35=会話中)は後ろの頭の球が透けて青灰色にちらつく設計。テクスチャは全三角形に残し、黒を重ねる方針で差し戻し |
+| 2026-12-13 | T-008 | Sonnet | 1(2回目) | needs-human-review | 差し戻し修正を確認。テクスチャは全三角形、黒は口の中18枚(54 index)を別グループで重ね、polygonOffset(-1)。lint/typecheck/test(94)/build 成功。不透明度 smoothstep(jawOpen 0.05〜0.35)。見た目は人間確認待ち |
+| 2026-12-13 | T-009 | Sonnet | 1 | needs-human-review | 口の中の色を 0x2b0d10・最大の濃さ 0.85 に(仮)。?mouthColor=RRGGBB / ?mouthOpacity=0〜1 で調整可。lint/typecheck/test(107)/build 成功。見た目は人間確認待ち |
+| 2026-12-13 | T-010 | Sonnet | 1 | needs-human-review | mouthPucker/mouthSmile を jawOpen と同じ方式でメッシュ変形。影響半径 すぼめ3.5cm・笑顔2.5cm、デフォルト puckerX0.4/puckerZ1.0/smileUp0.8/smileX0.5、補間alpha0.5。SPEC/TECH 更新済み。lint/typecheck/test(125)/build 成功。見た目は人間確認待ち |
+| 2026-12-13 | T-004〜T-010 | 人間 | 3 | completed | 人間が実機で確認し「今のでOK」。顔の貼り付け・口の開閉・口の中の色・すぼめ・笑顔まで含めて承認。M0 完了 |
+| 2026-12-14 | T-105 | Sonnet | 1 | completed | studio/** のみ変更。lint/typecheck/test(135)/build を再実行して成功、orch/m1 にマージ済み。seated オプション省略時は従来動作。見た目は T-106 で人間確認 |
+| 2026-12-14 | T-101 | Sonnet | 1 | 差し戻し(1回目) | typecheck/test(62)は通ったが lint が protocol.test.ts:186 の未使用変数 _jawOpen で失敗。ルールをゆるめず直す方針で差し戻し |
+| 2026-12-14 | T-101 | Sonnet | 1(2回目) | completed | lint 修正を確認。lint/typecheck/test(統合後197)/build 成功、orch/m1 にマージ済み |
+| 2026-12-14 | (指示役) | - | - | - | new-child の土台が初期コミットだった（既知）。指示文冒頭の git merge orch/m1 で取り込ませ、報告時に再確認する |
+| 2026-12-14 | T-104 | Sonnet | 1 | completed | remotePose.ts を読んで確認（take は返した姿勢より古いものを捨てる・delay 0 は最新）。lint/typecheck/test(220)/build を統合後に再実行して成功、orch/m1 にマージ済み |
+| 2026-12-14 | T-103 | Sonnet | 1 | 差し戻し(1回目) | 全条件は通ったが peer-left で role を保持しており、host 退出後に guest が host に昇格する PLAN/rooms.ts の規則と食い違う（次の相手が来ると双方が offer 待ちで接続不能）。peer-left で guest→host に更新する方針で差し戻し |
+| 2026-12-14 | T-103 | Sonnet | 1(2回目) | completed | peer-left で guest→host に更新（テスト3件追加）。ただしサーバ(T-102 lobby.ts)が peer-left 後に joined{host} を再送するので、差し戻しは結果的に冗長（害なし・同じ結果）。lint/typecheck/test/build 成功、orch/m1 にマージ済み |
+| 2026-12-14 | T-102 | Sonnet | 1 | completed | rooms.ts/lobby.ts/wrangler.jsonc/vite proxy を読んで確認。deploy は未実行。統合後 lint/typecheck/test(251)/build 成功、orch/m1 にマージ済み。wrangler dev の実起動は T-106 で確認 |
+| 2026-12-14 | T-106 | - | - | 範囲拡張 | ワーカーの質問に回答：peer.ts に getStats() と onConnectionStateChange を後方互換で追加してよい（PLAN の接続状態・getStats 表示に必須のため）。他の net/** は不可 |
+| 2026-12-14 | T-106 | Sonnet | 1 | 差し戻し(1回目) | lint/typecheck/test(275)/build は通り /ws は 101 だったが、call.ts が joined のたびに onNotice(null) を呼ぶため、host 退出時に peer-left の直後の joined{host} で「相手が退出しました」が即消える。通知を消すのは peer-joined のときだけにする方針で差し戻し |
+| 2026-12-14 | T-106 | Sonnet | 1(2回目) | needs-human-review | 修正を確認（shouldClearNotice を callLogic.ts に切り出し、peer-left 後の joined では退出通知を消さない）。統合後 lint/typecheck/test(279)/build 成功。指示役が wrangler dev(8787) と vite(5176) を起動し /ws が両方 101、/ が 200 を確認、プロセスは停止。2 タブでの顔・口・声・退出表示・満室は人間確認待ち |
+| 2026-12-14 | T-105, T-106 | 人間 | 3 | completed | 人間が 2 タブで確認し「いけた」。M1 完了 |
+| 2026-12-14 | T-201 | Sonnet | 1 | completed | 範囲外の signalingState.ts / lobby.ts に「未対応は無視/invalid-message」だけの最小修正を許可（各タスクで typecheck を通す PLAN 方針のため）。統合後 lint/typecheck/test(319)/build 成功、orch/m2 にマージ済み。protocol の preference は `any`、T-202 の matching は `either` で名前が違う → T-203 で変換させる |
+| 2026-12-14 | T-202 | Sonnet | 1 | completed | matching.ts を読んで確認（assignRoles の全組み合わせ・10 秒は「超えたら」・直前の相手除外）。orch/m2 にマージ済み |
+| 2026-12-14 | T-206 | Sonnet | 1 | completed | lobbyForm/lobbyScreen/index.html のみ。main.ts には未結線なので見た目は T-207 でまとめて人間確認 |
+| 2026-12-14 | T-203 | Sonnet | 1 | completed | lobbyState.ts / lobby.ts を読んで確認（skip で両者 idle・lastPeerId 記録・待機者がいる間 1 秒タイマー）。any→either 変換あり。統合後 lint/typecheck/test(315)/build 成功、orch/m2 にマージ済み。getIceServers() は worker/src/iceServers.ts（T-204 で差し替え） |
+| 2026-12-14 | T-205 | Sonnet | 1 | completed | callQueue.ts（skip/stop/自動 requeue）・signalingState の matched/peer-left を読んで確認。call.ts は typecheck 維持のため残し、T-207 で置換。ワーカーが `npx prettier` を実行し一度キャッシュへ取得したが、リポジトリの package.json/lockfile に差分なし。統合後 lint/typecheck/test(331)/build 成功、orch/m2 にマージ済み |
+| 2026-12-14 | T-204 | Opus | 9(最終レビュー) | マージ可（MUST なし） | SHOULD1: await 中の leave→別 preference で再 queue すると古い組が適用され希望と違う役割になる。SHOULD2: queue/leave のレート制限なし（ハッカソン規模は許容、TURN 発行は通信量課金のみ）。SHOULD3: 発行が直列で遅い API だと他の組が止まる。NIT: :53 の URL 除外、iceServers.ts 削除。1・3・NIT を Sonnet に修正依頼（同タスクの追加ラウンド）、2 は許容 |
+| 2026-12-14 | T-204 | Sonnet | 1(+レビュー修正) | completed | 修正差分（enqueuedAtMs 照合・発行の使い回し・:53 除外・iceServers.ts 削除）を読んで確認。統合後 lint/typecheck/test(353)/build 成功、orch/m2 にマージ済み。`.dev.vars` は .gitignore 済み。TURN の実疎通は未確認（キー設定後に人間が回線を分けて確認） |
+| 2026-12-14 | T-207 | Sonnet | 1 | needs-human-review | main.ts のセッション管理・call.ts 一本化・旧 join/?room= 削除・SPEC/TECH 更新を読んで確認。統合後 lint/typecheck/test(321)/build 成功、ワーカーが dev:worker と dev の /ws=101 を確認しプロセス停止済み。旧メッセージの残りを grep して TECH の説明以外に無いことを確認。指示役は内蔵ブラウザのスクショは未実施（カメラ・マイクが要るため）。見た目と 5 項目の動作は人間確認待ち。TURN の実疎通は人間がキー設定後に確認 |
