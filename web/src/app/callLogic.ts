@@ -104,3 +104,80 @@ export class PoseSender {
     this.isLostSent = false;
   }
 }
+
+export type CallPhase = 'waiting' | 'in-call' | 'stopped';
+
+export interface CallState {
+  phase: CallPhase;
+  role: Role | null;
+  /** 双方が録画 OK のときだけ true（matched で Worker が判定した値）。 */
+  isRecordingAllowed: boolean;
+}
+
+export type CallEvent =
+  | { type: 'server'; message: ServerMessage }
+  | { type: 'connection-failed' }
+  | { type: 'skip' }
+  | { type: 'stop' };
+
+/** 配列の順に実行すること（skip は leave → queue の順）。 */
+export type CallEffect = 'send-leave' | 'send-queue' | 'release-peer';
+
+export interface CallTransition {
+  state: CallState;
+  effects: CallEffect[];
+}
+
+/** 接続直後（queue はソケット open 時に signaling が送る）。 */
+export const INITIAL_CALL_STATE: CallState = {
+  phase: 'waiting',
+  role: null,
+  isRecordingAllowed: false,
+};
+
+const WAITING_STATE: CallState = INITIAL_CALL_STATE;
+
+/**
+ * 通話フローの判断。stopped は終端で、以後のイベントでは queue を送らない。
+ * WHY: waiting 中の peer-left は無視する。skip 直後にサーバが送った peer-left が遅れて届いても、
+ * 二重に queue を送らないため。
+ */
+export function transitionCall(state: CallState, event: CallEvent): CallTransition {
+  if (state.phase === 'stopped') return { state, effects: [] };
+  const hasPeer = state.phase === 'in-call';
+
+  switch (event.type) {
+    case 'stop':
+      return {
+        state: { ...WAITING_STATE, phase: 'stopped' },
+        effects: hasPeer ? ['send-leave', 'release-peer'] : ['send-leave'],
+      };
+    case 'skip':
+      return { state: WAITING_STATE, effects: ['send-leave', 'release-peer', 'send-queue'] };
+    case 'connection-failed':
+      // サーバ上はまだ組のままなので、leave で解消してから並び直す。
+      if (!hasPeer) return { state, effects: [] };
+      return { state: WAITING_STATE, effects: ['send-leave', 'release-peer', 'send-queue'] };
+    case 'server':
+      return transitionByServerMessage(state, event.message);
+  }
+}
+
+function transitionByServerMessage(state: CallState, message: ServerMessage): CallTransition {
+  switch (message.type) {
+    case 'matched':
+      return {
+        state: {
+          phase: 'in-call',
+          role: message.role,
+          isRecordingAllowed: message.isRecordingAllowed,
+        },
+        effects: state.phase === 'in-call' ? ['release-peer'] : [],
+      };
+    case 'peer-left':
+      if (state.phase !== 'in-call') return { state, effects: [] };
+      return { state: WAITING_STATE, effects: ['release-peer', 'send-queue'] };
+    default:
+      return { state, effects: [] };
+  }
+}

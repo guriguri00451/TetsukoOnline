@@ -1,5 +1,6 @@
 import {
   parsePeerMessage,
+  type IceServer,
   type PeerMessage,
   type ServerMessage,
   type SignalPayload,
@@ -47,6 +48,8 @@ export interface Peer {
 
 export function createPeer(options: PeerOptions): Peer {
   let signalingState: SignalingState = INITIAL_SIGNALING_STATE;
+  // matched ごとに差し替わる。次の接続生成から使われる。
+  let iceServers: IceServer[] = [{ urls: STUN_SERVER_URL }];
   let connection: RTCPeerConnection | null = null;
   let channel: RTCDataChannel | null = null;
   // description 適用は非同期なので、後続の candidate が追い越さないよう直列化する。
@@ -79,7 +82,7 @@ export function createPeer(options: PeerOptions): Peer {
 
   const ensureConnection = (): RTCPeerConnection => {
     if (connection) return connection;
-    const created = new RTCPeerConnection({ iceServers: [{ urls: STUN_SERVER_URL }] });
+    const created = new RTCPeerConnection({ iceServers });
     options.videoTrack.contentHint = VIDEO_CONTENT_HINT;
     created.addTrack(options.videoTrack);
     created.addTrack(options.audioTrack);
@@ -112,6 +115,9 @@ export function createPeer(options: PeerOptions): Peer {
     switch (action.type) {
       case 'reset-peer':
         resetConnection();
+        return;
+      case 'set-ice-servers':
+        iceServers = action.iceServers;
         return;
       case 'create-offer': {
         const target = ensureConnection();
