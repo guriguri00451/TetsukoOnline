@@ -88,7 +88,7 @@ describe('transitionSignaling', () => {
     expect(actions).toEqual([{ type: 'fail', reason: 'duplicate remote description' }]);
   });
 
-  it('peer-left で交渉状態が初期化され、役割は保持される', () => {
+  it('host が peer-left を受けると交渉状態が初期化され、host のままになる', () => {
     const busy: SignalingState = {
       role: 'host',
       isRemoteDescriptionSet: true,
@@ -97,6 +97,17 @@ describe('transitionSignaling', () => {
     const { state, actions } = transitionSignaling(busy, { type: 'peer-left' });
     expect(state).toEqual({ ...INITIAL_SIGNALING_STATE, role: 'host' });
     expect(actions).toEqual([{ type: 'reset-peer' }]);
+  });
+
+  it('guest が peer-left を受けると host に昇格する', () => {
+    const { state } = transitionSignaling(guestState, { type: 'peer-left' });
+    expect(state.role).toBe('host');
+  });
+
+  it('昇格した元 guest は次の peer-joined で offer を作る', () => {
+    const promoted = transitionSignaling(guestState, { type: 'peer-left' }).state;
+    const { actions } = transitionSignaling(promoted, { type: 'peer-joined' });
+    expect(actions).toEqual([{ type: 'reset-peer' }, { type: 'create-offer' }]);
   });
 
   it('joined 前の signal はエラーになり candidate も貯めない', () => {

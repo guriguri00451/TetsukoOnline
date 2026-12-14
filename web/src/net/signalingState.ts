@@ -3,7 +3,7 @@ import type { ServerMessage } from '@tetsuko/shared';
 export type Role = 'host' | 'guest';
 
 export interface SignalingState {
-  /** `joined` を受けるまで null。peer-left でも保持する（ルームでの役割は相手が抜けても変わらないため）。 */
+  /** `joined` を受けるまで null。peer-left で guest は host に昇格する（サーバが役割変更を通知しないため、クライアントが追従する）。 */
   role: Role | null;
   /** remote description 適用済みか。false の間に届いた candidate は pendingCandidates に貯める。 */
   isRemoteDescriptionSet: boolean;
@@ -90,7 +90,11 @@ export function transitionSignaling(
     case 'signal':
       return onSignal(state, message.payload);
     case 'peer-left':
-      return { state: negotiationReset(state.role), actions: [{ type: 'reset-peer' }] };
+      // host が抜けたら残った guest が次の相手に対する host になる（サーバ rooms.ts と同じ規則）。
+      return {
+        state: negotiationReset(state.role === null ? null : 'host'),
+        actions: [{ type: 'reset-peer' }],
+      };
     case 'error':
       return fail(state, `server error: ${message.code}`);
   }
