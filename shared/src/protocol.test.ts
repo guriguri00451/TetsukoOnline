@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GUEST_INTRO_MAX_LENGTH,
+  GUEST_NAME_MAX_LENGTH,
+  GUEST_TITLE_MAX_LENGTH,
   ICE_CANDIDATE_MAX_LENGTH,
   ICE_SERVERS_MAX_COUNT,
   MESSAGE_MAX_LENGTH,
   SDP_MAX_LENGTH,
+  peerMessageSchema,
   parseClientMessage,
   parsePeerMessage,
   parseServerMessage,
@@ -248,5 +252,55 @@ describe('matching messages', () => {
     const rest: Record<string, unknown> = { ...matched };
     delete rest.role;
     expect(parseServerMessage(json(rest)).ok).toBe(false);
+  });
+});
+
+describe('show messages in parsePeerMessage', () => {
+  const segment = { type: 'show:segment', index: 2, remainingMs: 1500, sentAt: 1 };
+  const topic = { type: 'show:topic', topicId: 'food-01', sentAt: 1 };
+  const camera = { type: 'camera', cut: 'host', sentAt: 1 };
+  const profile = { type: 'guest:profile', name: '山田', title: '会社員', intro: 'よろしく' };
+  const ok = (value: unknown): boolean => parsePeerMessage(json(value)).ok;
+
+  it('accepts the four valid messages', () => {
+    expect([segment, topic, camera, profile].map(ok)).toEqual([true, true, true, true]);
+  });
+
+  it.each([
+    ['negative index', { ...segment, index: -1 }],
+    ['fractional index', { ...segment, index: 1.5 }],
+    ['negative remainingMs', { ...segment, remainingMs: -1 }],
+    ['null remainingMs (Infinity serialized)', { ...segment, remainingMs: null }],
+    ['unknown cut', { ...camera, cut: 'closeup' }],
+    ['empty topicId', { ...topic, topicId: '' }],
+    ['65-char topicId', { ...topic, topicId: 'a'.repeat(65) }],
+    ['empty name', { ...profile, name: '' }],
+    ['21-char name', { ...profile, name: 'a'.repeat(GUEST_NAME_MAX_LENGTH + 1) }],
+    ['21-char title', { ...profile, title: 'a'.repeat(GUEST_TITLE_MAX_LENGTH + 1) }],
+    ['61-char intro', { ...profile, intro: 'a'.repeat(GUEST_INTRO_MAX_LENGTH + 1) }],
+    ['unknown field on segment', { ...segment, extra: 1 }],
+    ['unknown field on topic', { ...topic, extra: 1 }],
+    ['unknown field on camera', { ...camera, extra: 1 }],
+    ['unknown field on profile', { ...profile, extra: 1 }],
+  ])('rejects %s', (_label, value) => {
+    expect(ok(value)).toBe(false);
+  });
+
+  it('rejects Infinity remainingMs at the schema level', () => {
+    expect(peerMessageSchema.safeParse({ ...segment, remainingMs: Infinity }).success).toBe(false);
+  });
+
+  it('accepts 20 emoji as name and 0-length title and intro', () => {
+    expect(ok({ ...profile, name: '😀'.repeat(GUEST_NAME_MAX_LENGTH), title: '', intro: '' })).toBe(
+      true,
+    );
+  });
+
+  it('rejects 21 emoji as name', () => {
+    expect(ok({ ...profile, name: '😀'.repeat(GUEST_NAME_MAX_LENGTH + 1) })).toBe(false);
+  });
+
+  it('accepts remainingMs 0 and index 0', () => {
+    expect(ok({ ...segment, index: 0, remainingMs: 0 })).toBe(true);
   });
 });

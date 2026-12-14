@@ -13,10 +13,27 @@ export const ICE_SERVER_URL_MAX_LENGTH = 256;
 // 短命 TURN 認証情報（username/credential）の文字列長上限。
 export const ICE_SERVER_CREDENTIAL_MAX_LENGTH = 512;
 
+// ゲスト紹介の文字数上限。web の入力検証も同じ定数を使う。
+export const GUEST_NAME_MAX_LENGTH = 20;
+export const GUEST_TITLE_MAX_LENGTH = 20;
+export const GUEST_INTRO_MAX_LENGTH = 60;
+// お題本文は送らず ID だけ送る（両者が同じ topics.json を持つ）。
+export const TOPIC_ID_MAX_LENGTH = 64;
+
 const finiteNumber = z.number().finite();
 const expressionWeight = z.number().min(0).max(1);
 const quaternion = z.tuple([finiteNumber, finiteNumber, finiteNumber, finiteNumber]);
 const vector3 = z.tuple([finiteNumber, finiteNumber, finiteNumber]);
+
+// サロゲートペア（絵文字など）を 1 文字と数える。z.string().max() は UTF-16 単位で数えるため使わない。
+const codePointString = (min: number, max: number) =>
+  z.string().refine(
+    (value) => {
+      const length = Array.from(value).length;
+      return length >= min && length <= max;
+    },
+    { message: `must be ${min} to ${max} characters` },
+  );
 
 const roleSchema = z.enum(['host', 'guest']);
 
@@ -64,6 +81,29 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
     sentAt: finiteNumber,
   }),
   z.strictObject({ type: z.literal('face:lost'), sentAt: finiteNumber }),
+  // 以下 4 種の向き（司会→ゲスト / ゲスト→司会）は受信側で検査する。スキーマは向きを問わない。
+  z.strictObject({
+    type: z.literal('show:segment'),
+    index: z.number().int().min(0),
+    remainingMs: finiteNumber.min(0),
+    sentAt: finiteNumber,
+  }),
+  z.strictObject({
+    type: z.literal('show:topic'),
+    topicId: z.string().min(1).max(TOPIC_ID_MAX_LENGTH),
+    sentAt: finiteNumber,
+  }),
+  z.strictObject({
+    type: z.literal('camera'),
+    cut: z.enum(['wide', 'host', 'guest']),
+    sentAt: finiteNumber,
+  }),
+  z.strictObject({
+    type: z.literal('guest:profile'),
+    name: codePointString(1, GUEST_NAME_MAX_LENGTH),
+    title: codePointString(0, GUEST_TITLE_MAX_LENGTH),
+    intro: codePointString(0, GUEST_INTRO_MAX_LENGTH),
+  }),
 ]);
 
 export type Role = z.infer<typeof roleSchema>;
