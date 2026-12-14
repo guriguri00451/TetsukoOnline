@@ -51,3 +51,4 @@
 | 2026-12-14 | T-309 | Sonnet | - | dispatched | 依存 T-301〜T-304 統合済みの orch/m3 から起動 |
 | 2026-12-15 | T-306 | Sonnet | 1 | completed | media.ts を読んで確認（同一オリジンの絶対パスだけ許可・失敗は warn して無音続行）。generate:audio を再実行して WAV の差分なし（再現性 OK）、長さ 25/5/10 秒。統合後 lint/typecheck/test(413)/build 成功。MediaPlayer の実機再生は T-310 で確認 |
 | 2026-12-15 | T-308 | Sonnet | 1 | needs-human-review | showOverlay.ts を読んで確認（textContent のみ・カンペは司会だけ・m:ss は切り上げ）。統合後 lint/typecheck/test(424)/build 成功。見た目は T-310 でまとめて人間確認 |
+| 2026-12-15 | T-303-zod | Sonnet | - | dispatched | web/package.json に zod 宣言を追加する小タスク（T-303 のワーカーへ追加依頼、ctx 新規）。T-310 より前に統合する |
