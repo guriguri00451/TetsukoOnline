@@ -33,3 +33,10 @@ export {
 export { setHeadPose, type HeadPoseInput } from './headPose';
 export { findRequiredNodes, REQUIRED_NODE_NAMES, type StudioNodes } from './nodes';
 export { createStudioScene, WIDE_SHOT, type StudioScene, type StudioSceneOptions } from './scene';
+export {
+  CAMERA_NODE_NAMES,
+  createCameraNodes,
+  findCameraNodes,
+  type CameraCut,
+  type CameraNodes,
+} from './cameras';

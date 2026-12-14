@@ -7,13 +7,14 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
+import { createCameraNodes, findCameraNodes, type CameraCut } from './cameras';
 import { createSeats, seatAvatars, type SeatedAvatars } from './seats';
+import { WIDE_SHOT } from './wide';
 
 const CAMERA_FOV_DEG = 30;
 const MAX_PIXEL_RATIO = 2;
 
-/** 2 人が収まる引きの固定カット。カメラワーク（CamWide など）は M3 */
-export const WIDE_SHOT = { position: [0, 1.0, 2.8], target: [0, 0.7, 0] } as const;
+export { WIDE_SHOT };
 
 export interface StudioSceneOptions {
   /** true なら 2 席とアバター 2 体を置き、カメラを引きの 1 カットにする。省略時は従来どおり空のスタジオ */
@@ -28,6 +29,8 @@ export interface StudioScene {
   camera: PerspectiveCamera;
   /** seated: true のときだけ使える。false で席を隠してカメラを 1 体用に戻す（トップのプレビュー） */
   setSeatsVisible(isVisible: boolean): void;
+  /** seated: true のときだけ使える。テレビのカットなので補間せず、ノードのワールド位置・向きへ即座に切り替える */
+  setCameraCut(cut: CameraCut): void;
   resize(width: number, height: number): void;
   render(): void;
   dispose(): void;
@@ -68,6 +71,20 @@ export function createStudioScene(
     scene.add(seats);
     seatedAvatars = seatAvatars(seats);
   }
+  let cameraNodes: ReturnType<typeof findCameraNodes> | undefined;
+  if (options.seated) {
+    const rig = createCameraNodes();
+    scene.add(rig);
+    cameraNodes = findCameraNodes(rig);
+  }
+  const setCameraCut = (cut: CameraCut): void => {
+    if (cameraNodes === undefined)
+      throw new Error('seated: true で作ったスタジオでだけカットを切り替えられます');
+    const node = cameraNodes[cut];
+    node.updateWorldMatrix(true, false);
+    node.getWorldPosition(camera.position);
+    node.getWorldQuaternion(camera.quaternion);
+  };
   const setSeatsVisible = (isVisible: boolean): void => {
     if (seats === undefined)
       throw new Error('seated: true で作ったスタジオでだけ席を切り替えられます');
@@ -87,6 +104,7 @@ export function createStudioScene(
     scene,
     camera,
     setSeatsVisible,
+    setCameraCut,
     resize,
     render: () => renderer.render(scene, camera),
     dispose: () => renderer.dispose(),
