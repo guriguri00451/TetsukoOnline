@@ -1,15 +1,18 @@
 import { DurableObject } from 'cloudflare:workers';
 import { parseClientMessage, type ServerMessage } from '@tetsuko/shared';
-import { getIceServers } from './iceServers';
+import type { Env } from './index';
+import { matchPairs } from './matching';
+import { getIceServers } from './turn';
 import {
+  applyMatches,
   connect,
   createLobbyState,
   disconnect,
   forwardSignal,
   getStats,
   leave,
+  listWaiting,
   queue,
-  runMatching,
   type LobbyState,
   type Transition,
 } from './lobbyState';
@@ -18,12 +21,15 @@ import {
 // 待機者がいる間はこの間隔でマッチングを回す（待ち時間で条件が緩むため、イベントが無くても再評価が要る）
 const MATCH_INTERVAL_MS = 1_000;
 
-export class Lobby extends DurableObject {
+export class Lobby extends DurableObject<Env> {
   // ハイバネーションを使わないのでメモリ上の状態が消えない前提（TECH 5.1）
   private sockets = new Map<string, WebSocket>();
   private state: LobbyState = createLobbyState();
   private matchTimer: ReturnType<typeof setInterval> | null = null;
   private matchCount = 0;
+  // TURN 発行の await 中に別の matchNow が走ると同じ組へ二重に発行してしまうため直列化する
+  private isMatching = false;
+  private shouldRematch = false;
 
   override async fetch(): Promise<Response> {
     const pair = new WebSocketPair();
@@ -85,14 +91,42 @@ export class Lobby extends DurableObject {
   }
 
   private matchNow(): void {
-    const result = runMatching(this.state, Date.now(), getIceServers());
-    this.apply(result);
-    const matched = result.outgoing.length / 2;
-    if (matched > 0) {
-      this.matchCount += matched;
-      this.logStats('matched');
+    void this.runMatchingLoop();
+  }
+
+  private async runMatchingLoop(): Promise<void> {
+    if (this.isMatching) {
+      this.shouldRematch = true;
+      return;
     }
-    this.syncMatchTimer();
+    this.isMatching = true;
+    try {
+      do {
+        this.shouldRematch = false;
+        await this.matchOnce();
+      } while (this.shouldRematch);
+    } catch {
+      console.error('matching failed');
+    } finally {
+      this.isMatching = false;
+      this.syncMatchTimer();
+    }
+  }
+
+  private async matchOnce(): Promise<void> {
+    const pairs = matchPairs(listWaiting(this.state), Date.now());
+    for (const pair of pairs) {
+      // 認証情報はマッチ成立のたびに発行する（TECH 5.1）。await 中に切断されうるので、
+      // 適用時に applyMatches が両者の待機状態を再確認する
+      const iceServers = await getIceServers(this.env);
+      const result = applyMatches(this.state, [pair], iceServers);
+      this.apply(result);
+      const matched = result.outgoing.length / 2;
+      if (matched > 0) {
+        this.matchCount += matched;
+        this.logStats('matched');
+      }
+    }
   }
 
   private syncMatchTimer(): void {
