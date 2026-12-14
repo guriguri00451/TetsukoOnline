@@ -94,7 +94,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`scripts/generate-placeholder-audio.mjs`、`web/public/audio/**`、`web/public/media.json`、`web/src/show/media*.ts`、ルート `package.json` の `scripts` のみ
 - 完成の条件：`npm run generate:audio` で 3 ファイルができ、長さが 25 / 5 / 10 秒（ヘッダから計算して確認）。2 回実行してもファイルのハッシュが変わらない。`npm test -- media` と `npm run lint && npm run typecheck` が通る。テスト：config の正常系・キー欠け・外部 URL 拒否。`package-lock.json` に差分が出ないこと
 - 依存：なし
-- 状態：dispatched（ctx_4cc58c5bc316）
+- 状態：completed
 
 ### T-307 ゲストのプロフィール入力を戻す
 - 種類：ui
@@ -121,7 +121,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 完成の条件：`npm test -- showOverlay` と `npm run lint && npm run typecheck && npm run build` が通る。テスト：`m:ss`（0 / 59 999 / 60 000 / 300 000ms）、カンペ文（全項目・肩書き無し・紹介無し・呼び名だけ）
 - 見た目の条件：T-310 でまとめて確認
 - 依存：T-307（`index.html` が重なるため）
-- 状態：dispatched（ctx_71f97763bee4）
+- 状態：needs-human-review（見た目は T-310 でまとめて確認）
 
 ### T-309 番組進行の制御（純粋な状態機械）
 - 種類：logic
