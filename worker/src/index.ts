@@ -1,8 +1,9 @@
 import { Lobby } from './lobby';
+import type { TurnSecrets } from './turn';
 
 export { Lobby };
 
-export interface Env {
+export interface Env extends TurnSecrets {
   LOBBY: DurableObjectNamespace<Lobby>;
 }
 
