@@ -8,7 +8,19 @@ import {
   Vector3,
   VideoTexture,
 } from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+// jsdom には WebGL が無いので、描画しない範囲（カメラ・シーン構築）だけ検証する
+vi.mock('three', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('three')>();
+  class FakeRenderer {
+    setPixelRatio = vi.fn();
+    setSize = vi.fn();
+    render = vi.fn();
+    dispose = vi.fn();
+  }
+  return { ...actual, WebGLRenderer: FakeRenderer };
+});
 import { canonicalFace } from '../face/canonicalFace';
 import {
   createPlaceholderAvatar,
@@ -16,6 +28,8 @@ import {
   GUEST_TORSO_COLOR,
   HOST_TORSO_COLOR,
 } from './avatar';
+import { createCameraNodes, findCameraNodes } from './cameras';
+import { createStudioScene, WIDE_SHOT, type StudioScene } from './scene';
 import { createSeats, findSeatNodes, seatAvatars } from './seats';
 import { createVideoFaceTexture } from './videoTexture';
 import {
@@ -443,5 +457,79 @@ describe('video face texture', () => {
     const face = createFaceMesh(texture);
     expect(face.mesh.material[0]!.map).toBe(texture);
     expect(texture.colorSpace).toBe('srgb');
+  });
+});
+
+describe('camera nodes', () => {
+  it('finds CamWide, CamHost and CamGuest in the studio', () => {
+    const cams = findCameraNodes(createCameraNodes());
+    expect([cams.wide.name, cams.host.name, cams.guest.name]).toEqual([
+      'CamWide',
+      'CamHost',
+      'CamGuest',
+    ]);
+  });
+
+  it('lists every missing camera name in the error', () => {
+    expect(() => findCameraNodes(new Group())).toThrow(/CamWide.*CamHost.*CamGuest/);
+  });
+
+  it('lists only the missing camera', () => {
+    const rig = createCameraNodes();
+    rig.getObjectByName('CamGuest')?.removeFromParent();
+    expect(() => findCameraNodes(rig)).toThrow(/CamGuest/);
+    expect(() => findCameraNodes(rig)).not.toThrow(/CamWide|CamHost/);
+  });
+
+  it('puts CamWide at the WIDE_SHOT position', () => {
+    const { wide } = findCameraNodes(createCameraNodes());
+    expect(wide.position.toArray()).toEqual([...WIDE_SHOT.position]);
+  });
+});
+
+describe('camera cuts', () => {
+  beforeAll(() => vi.stubGlobal('window', { devicePixelRatio: 1 }));
+  afterAll(() => vi.unstubAllGlobals());
+
+  const createStudio = (): StudioScene =>
+    createStudioScene({} as HTMLCanvasElement, { seated: true });
+
+  it('copies the node world position to the camera on setCameraCut', () => {
+    const studio = createStudio();
+    const nodes = findCameraNodes(studio.scene);
+    (['wide', 'host', 'guest'] as const).forEach((cut) => {
+      studio.setCameraCut(cut);
+      const expected = nodes[cut].getWorldPosition(new Vector3());
+      expect(studio.camera.position.distanceTo(expected)).toBeLessThan(1e-6);
+    });
+  });
+
+  it('keeps the wide cut identical to the seated default camera', () => {
+    const studio = createStudio();
+    const before = studio.camera.quaternion.clone();
+    studio.setCameraCut('wide');
+    expect(studio.camera.quaternion.angleTo(before)).toBeLessThan(1e-6);
+  });
+
+  it.each([
+    ['host', 'host'],
+    ['guest', 'guest'],
+  ] as const)('keeps the %s FaceAnchor near the center of the %s cut', (cut, who) => {
+    const studio = createStudio();
+    const avatars = studio.seatedAvatars!;
+    studio.scene.updateMatrixWorld(true);
+    studio.setCameraCut(cut);
+    studio.camera.updateMatrixWorld(true);
+    const ndc = avatars[who]
+      .getObjectByName('FaceAnchor')!
+      .getWorldPosition(new Vector3())
+      .project(studio.camera);
+    expect(Math.abs(ndc.x)).toBeLessThan(0.3);
+    expect(Math.abs(ndc.y)).toBeLessThan(0.3);
+  });
+
+  it('throws on setCameraCut for a non-seated studio', () => {
+    const studio = createStudioScene({} as HTMLCanvasElement);
+    expect(() => studio.setCameraCut('host')).toThrow(/seated/);
   });
 });
