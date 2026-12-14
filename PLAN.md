@@ -53,7 +53,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`web/src/show/timeline*.ts`、`web/src/show/showClock*.ts`
 - 完成の条件：`npm test -- timeline showClock` と `npm run lint && npm run typecheck` が通る。テスト：構成表の合計 300 000ms と順序、境界（0 / 24 999 / 25 000 / 299 999 / 300 000ms）、司会はパートが変わったときだけ返す、ゲストは受信から時間が進むと残りが減る・0 で止まる・最後で finished
 - 依存：なし
-- 状態：dispatched（差し戻し1回目 ctx_7a50fedaf34e）
+- 状態：completed
 
 ### T-303 お題リスト（読み込みと抽選）
 - 種類：logic
@@ -63,7 +63,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`web/public/topics.json`、`web/src/show/topics*.ts`
 - 完成の条件：`npm test -- topics` と `npm run lint && npm run typecheck` が通る（`random` は引数で注入してテストする）。テスト：上記の拒否ケース、引き直しで前と違う、1 件のとき、引き直し回数の上限、未知の id で null、fetch 失敗・不正 JSON でエラー
 - 依存：なし
-- 状態：pending
+- 状態：completed
 
 ### T-304 自動カメラの判断（純粋関数）と音量の取得
 - 種類：logic
@@ -73,7 +73,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`web/src/show/cameraDirector*.ts`、`web/src/show/audioLevel*.ts`
 - 完成の条件：`npm test -- cameraDirector audioLevel` と `npm run lint && npm run typecheck` が通る。テスト：0.8 秒の境界（799 / 800ms）で寄る、3 秒未満は切り替えない（2 999 / 3 000ms）、同程度・無音が続くと wide、短い割り込みでは切り替わらない、computeRms（無音 0・既知の波形）
 - 依存：なし
-- 状態：pending
+- 状態：dispatched（ctx_9579e8491420。ネットワーク断から再開依頼）
 
 ### T-305 スタジオのカメラノードとカット切り替え
 - 種類：logic
@@ -83,7 +83,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`web/src/studio/**`
 - 完成の条件：`npm test -- studio` と `npm run lint && npm run typecheck` が通る。テスト：3 ノードが存在する、欠けたらエラー、`setCameraCut` でカメラの位置がノードのワールド位置になる、`CamHost` から司会の FaceAnchor が視野の中央付近に入る（投影して x,y が ±0.3 以内）
 - 依存：なし
-- 状態：pending
+- 状態：completed
 
 ### T-306 仮の BGM・ジングルと再生
 - 種類：logic
@@ -94,7 +94,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`scripts/generate-placeholder-audio.mjs`、`web/public/audio/**`、`web/public/media.json`、`web/src/show/media*.ts`、ルート `package.json` の `scripts` のみ
 - 完成の条件：`npm run generate:audio` で 3 ファイルができ、長さが 25 / 5 / 10 秒（ヘッダから計算して確認）。2 回実行してもファイルのハッシュが変わらない。`npm test -- media` と `npm run lint && npm run typecheck` が通る。テスト：config の正常系・キー欠け・外部 URL 拒否。`package-lock.json` に差分が出ないこと
 - 依存：なし
-- 状態：pending
+- 状態：dispatched（ctx_4cc58c5bc316）
 
 ### T-307 ゲストのプロフィール入力を戻す
 - 種類：ui
@@ -106,7 +106,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 完成の条件：`npm test -- lobbyForm lobbyScreen` と `npm run lint && npm run typecheck && npm run build` が通る。テスト：呼び名が空・空白だけ・21 文字で拒否、20 文字で通る、紹介 61 文字で拒否、肩書きと紹介は省略可、前後の空白が除かれる
 - 見た目の条件：`/` を 1280px で、入力欄・2 つのボタン・エラー表示がプレビューの上に収まり重ならない（指示役がスクショ）
 - 依存：なし
-- 状態：dispatched（ctx_96fe1d13864b）
+- 状態：needs-human-review（見た目：/ を 1280px。プレビューとの重なりはカメラ無しで未確認）
 
 ### T-308 番組のオーバーレイ表示
 - 種類：ui
@@ -121,7 +121,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 完成の条件：`npm test -- showOverlay` と `npm run lint && npm run typecheck && npm run build` が通る。テスト：`m:ss`（0 / 59 999 / 60 000 / 300 000ms）、カンペ文（全項目・肩書き無し・紹介無し・呼び名だけ）
 - 見た目の条件：T-310 でまとめて確認
 - 依存：T-307（`index.html` が重なるため）
-- 状態：pending
+- 状態：dispatched（ctx_71f97763bee4）
 
 ### T-309 番組進行の制御（純粋な状態機械）
 - 種類：logic

@@ -42,3 +42,8 @@
 | 2026-12-14 | M3 開始 | 指示役(Sonnet) | - | - | PLAN.md は人間の回答（決まったこと 1〜5）込みで確定済みと解釈して実行ループへ。Run=run_2b3fdaabb84d。T-301・T-302・T-307 を Sonnet ワーカーで同時起動（new-child、指示文冒頭で orch/m3 をマージさせる） |
 | 2026-12-14 | T-301 | Sonnet | 1 | completed | protocol.ts の diff を読んで確認（strictObject・codePoint 数え・定数 export。TOPIC_ID_MAX_LENGTH も追加）。shared/src/index.ts は無く package main が protocol.ts のため import 可。orch/m3 にマージ済み。統合後 lint/test(350) 成功 |
 | 2026-12-14 | T-302 | Sonnet | 1 | 差し戻し(1回目) | 報告は『typecheck 通る』だったが noUncheckedIndexedAccess で showClock.ts:14 が TS2532（ワーカー側でも再現）。orch/m3 にはマージ済みで typecheck が一時的に赤。修正が入るまで新規ワーカーは起動しない |
+| 2026-12-14 | T-302 | Sonnet | 1(2回目) | completed | entries() に変更して typecheck 解消。統合後 lint/typecheck/test/build 成功 |
+| 2026-12-14 | T-307 | Sonnet | 1(+追加ラウンド) | needs-human-review | ローカル定数を shared の GUEST_*_MAX_LENGTH に差し替え済み。統合後 lint/typecheck/test(362)/build 成功。1280px でスクショ：入力欄 3 つ・2 ボタン・見出しは重ならず収まる。この環境にカメラが無く「起動に失敗しました」の赤いエラー表示が出るため、プレビューとの重なりは未確認 → 人間が確認 |
+| 2026-12-14 | T-303 | Sonnet | 1 | completed | topics.ts を読んで確認（zod 検証・重複 id 拒否・引き直し）。統合後 lint/typecheck/test(388)/build 成功。**web/package.json に zod が未宣言**（shared 経由で hoist されて動く）→ 後で宣言を足す小タスクが必要 |
+| 2026-12-14 | T-305 | Sonnet | 1 | completed | studio/** のみ。WIDE_SHOT は循環 import 回避で wide.ts に移動し scene.ts から再エクスポート。統合後 lint/typecheck/test(388)/build 成功 |
+| 2026-12-14 | (指示役) | - | - | - | ネットワーク断で T-304・T-306・T-308 が ENOTFOUND で停止（T-304 は API リトライ 1 時間超）。接続復旧後、3 体に再開を send。T-306・T-308 は起動直後で土台が 7ef3557 のまま（指示文冒頭の git merge orch/m3 で取り込ませる）。報告時に土台を確認する |
