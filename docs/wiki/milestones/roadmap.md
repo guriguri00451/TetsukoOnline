@@ -1,0 +1,54 @@
+---
+type: Roadmap
+title: ロードマップ
+description: M0〜M4 のマイルストーンと完了条件、M0 の依存関係と承認時の確認事項。
+tags: [milestones, plan]
+sources:
+  - resource: docs/SPEC.md
+    id: spec8
+    title: SPEC 8 章
+  - resource: PLAN.md
+    id: plan
+    title: PLAN（M0）
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-14T00:00:00Z }
+---
+
+| # | 内容 | 完了条件 |
+|---|---|---|
+| M0 | ローカル顔メッシュ | 自分の顔が UV 展開されて 3D 顔メッシュに貼られ、頭の向きに追従する |
+| M1 | 固定ルームで P2P | 2 ブラウザで相手の顔付きアバターがスタジオに表示され、会話できる |
+| M2 | ランダムマッチング | 役割希望付きの待機キューで自動的に組まれる。スキップで次へ |
+| M3 | 番組演出 | 5 分 3 コーナー、OP のカンペ紹介、お題カード、自動カメラ、エンディング |
+| M3.5 | 収録 | 双方 OK のときだけ録画でき、WebM を YouTube に上げられる |
+| M4 | 公開準備 | 名称・セットのオリジナル化、OP BGM を本番曲に、自作の体モデルに差し替え |
+
+# M0（統合ブランチ `orch/m0`）
+
+M0 の範囲は `web/` と `shared/`（空の `protocol.ts`）だけ。`worker/` と WebRTC は M1。カメラ・WebGL・MediaPipe が絡む部分は自動テストできないので、純粋関数に切り出してテストし、見た目は人間が確認する。
+
+```
+T-001 ─┬─ T-002 ─┬─ T-004 ─┐
+       └─ T-003 ─┴─ T-005 ─┴─ T-006 → T-007 → T-008 → (T-009) → T-010
+```
+
+| タスク | 内容 | 状態 |
+|---|---|---|
+| [T-001](/milestones/m0/t-001.md) | モノレポ雛形 | completed |
+| [T-002](/milestones/m0/t-002.md) | canonical face model を JSON 化 | completed |
+| [T-003](/milestones/m0/t-003.md) | 頭部姿勢（純粋関数） | completed |
+| [T-004](/milestones/m0/t-004.md) | 顔トラッキング + UV 展開 | completed |
+| [T-005](/milestones/m0/t-005.md) | 仮アバターと顔メッシュ | completed |
+| [T-006](/milestones/m0/t-006.md) | M0 統合 | completed |
+| [T-007](/milestones/m0/t-007.md) | 口の開閉（jawOpen） | completed |
+| [T-008](/milestones/m0/t-008.md) | 口の中を暗くする | completed |
+| [T-010](/milestones/m0/t-010.md) | 口の表情（pucker・smile） | completed |
+
+T-009 は `PLAN.md` に記載がない。
+
+# 承認時に決めてほしいこと（PLAN より）
+
+1. 未コミットの `docs/TECH.md` と `docs/architecture/` を `orch/m0` の最初のコミットに入れてよいか（ワーカーの worktree はコミット済みの内容しか見えないため）
+2. MediaPipe の wasm・モデルの置き場所：CDN からバージョン固定（推奨）／`web/public/` に同梱
+3. 見た目の確認はカメラが要るので、指示役のスクショ判定はビルド成功とページが開くことまで。実質の確認は人間
+
+現時点の `git status` は clean で、1 は反映済みとみなせる。2・3 の最終決定は `PLAN.md` からは読み取れない（[未決事項](/open-questions.md)）。
