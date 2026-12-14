@@ -28,3 +28,4 @@
 | 2026-12-14 | T-103 | Sonnet | 1(2回目) | completed | peer-left で guest→host に更新（テスト3件追加）。ただしサーバ(T-102 lobby.ts)が peer-left 後に joined{host} を再送するので、差し戻しは結果的に冗長（害なし・同じ結果）。lint/typecheck/test/build 成功、orch/m1 にマージ済み |
 | 2026-12-14 | T-102 | Sonnet | 1 | completed | rooms.ts/lobby.ts/wrangler.jsonc/vite proxy を読んで確認。deploy は未実行。統合後 lint/typecheck/test(251)/build 成功、orch/m1 にマージ済み。wrangler dev の実起動は T-106 で確認 |
 | 2026-12-14 | T-106 | - | - | 範囲拡張 | ワーカーの質問に回答：peer.ts に getStats() と onConnectionStateChange を後方互換で追加してよい（PLAN の接続状態・getStats 表示に必須のため）。他の net/** は不可 |
+| 2026-12-14 | T-106 | Sonnet | 1 | 差し戻し(1回目) | lint/typecheck/test(275)/build は通り /ws は 101 だったが、call.ts が joined のたびに onNotice(null) を呼ぶため、host 退出時に peer-left の直後の joined{host} で「相手が退出しました」が即消える。通知を消すのは peer-joined のときだけにする方針で差し戻し |
