@@ -19,3 +19,5 @@
 | 2026-12-13 | T-009 | Sonnet | 1 | needs-human-review | 口の中の色を 0x2b0d10・最大の濃さ 0.85 に(仮)。?mouthColor=RRGGBB / ?mouthOpacity=0〜1 で調整可。lint/typecheck/test(107)/build 成功。見た目は人間確認待ち |
 | 2026-12-13 | T-010 | Sonnet | 1 | needs-human-review | mouthPucker/mouthSmile を jawOpen と同じ方式でメッシュ変形。影響半径 すぼめ3.5cm・笑顔2.5cm、デフォルト puckerX0.4/puckerZ1.0/smileUp0.8/smileX0.5、補間alpha0.5。SPEC/TECH 更新済み。lint/typecheck/test(125)/build 成功。見た目は人間確認待ち |
 | 2026-12-13 | T-004〜T-010 | 人間 | 3 | completed | 人間が実機で確認し「今のでOK」。顔の貼り付け・口の開閉・口の中の色・すぼめ・笑顔まで含めて承認。M0 完了 |
+| 2026-12-14 | T-105 | Sonnet | 1 | completed | studio/** のみ変更。lint/typecheck/test(135)/build を再実行して成功、orch/m1 にマージ済み。seated オプション省略時は従来動作。見た目は T-106 で人間確認 |
+| 2026-12-14 | T-101 | Sonnet | 1 | 差し戻し(1回目) | typecheck/test(62)は通ったが lint が protocol.test.ts:186 の未使用変数 _jawOpen で失敗。ルールをゆるめず直す方針で差し戻し |
