@@ -21,3 +21,5 @@
 | 2026-12-13 | T-004〜T-010 | 人間 | 3 | completed | 人間が実機で確認し「今のでOK」。顔の貼り付け・口の開閉・口の中の色・すぼめ・笑顔まで含めて承認。M0 完了 |
 | 2026-12-14 | T-105 | Sonnet | 1 | completed | studio/** のみ変更。lint/typecheck/test(135)/build を再実行して成功、orch/m1 にマージ済み。seated オプション省略時は従来動作。見た目は T-106 で人間確認 |
 | 2026-12-14 | T-101 | Sonnet | 1 | 差し戻し(1回目) | typecheck/test(62)は通ったが lint が protocol.test.ts:186 の未使用変数 _jawOpen で失敗。ルールをゆるめず直す方針で差し戻し |
+| 2026-12-14 | T-101 | Sonnet | 1(2回目) | completed | lint 修正を確認。lint/typecheck/test(統合後197)/build 成功、orch/m1 にマージ済み |
+| 2026-12-14 | (指示役) | - | - | - | new-child の土台が初期コミットだった（既知）。指示文冒頭の git merge orch/m1 で取り込ませ、報告時に再確認する |
