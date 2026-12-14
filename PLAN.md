@@ -46,7 +46,7 @@ T-102〜T-105 は触るファイルが重ならないので並列可（ワーカ
 - 触ってよいファイル：`worker/**`、ルート `package.json`、`package-lock.json`、`web/vite.config.ts`、`CLAUDE.md`、`eslint.config.js`・`tsconfig.base.json`（worker を対象に含める最小限）
 - 完成の条件：`npm test -- rooms` と `npm run lint && npm run typecheck && npm run build` が通る。テスト：1 人目 host・2 人目 guest・3 人目 room-full、host 退出後の再入室、別ルーム同士は干渉しない
 - 依存：T-101
-- 状態：dispatched
+- 状態：completed
 
 ### T-103 シグナリングと PeerConnection（web/net）
 - 種類：logic
@@ -61,7 +61,7 @@ T-102〜T-105 は触るファイルが重ならないので並列可（ワーカ
 - 触ってよいファイル：`web/src/net/**`
 - 完成の条件：`npm test -- signalingState` と `npm run typecheck` が通る。テスト：host は `peer-joined` で offer、guest は offer 受信で answer、description 前の candidate はキュー→適用、`peer-left` で初期状態に戻る
 - 依存：T-101
-- 状態：dispatched
+- 状態：completed
 
 ### T-104 姿勢・表情の送受信（DataChannel の中身）
 - 種類：logic
@@ -102,7 +102,7 @@ T-102〜T-105 は触るファイルが重ならないので並列可（ワーカ
 - 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。`npm run dev:worker` と `npm run dev` を起動し、`/ws` が 101（WebSocket upgrade）を返す
 - 見た目の条件：同じ PC の Chrome 2 タブで `/?room=test` を 1280px で開く（ハウリング防止に片方のタブをミュートかイヤホン）。人間が確認：「相手のアバターに相手の顔が貼られる・頭の向きと口が動く・声が聞こえる・片方を閉じると退出表示・3 タブ目は満室」。`room` なしの `/` が M0 どおり動くこと
 - 依存：T-102、T-103、T-104、T-105
-- 状態：pending
+- 状態：dispatched
 
 ---
 

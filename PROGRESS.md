@@ -25,3 +25,5 @@
 | 2026-12-14 | (指示役) | - | - | - | new-child の土台が初期コミットだった（既知）。指示文冒頭の git merge orch/m1 で取り込ませ、報告時に再確認する |
 | 2026-12-14 | T-104 | Sonnet | 1 | completed | remotePose.ts を読んで確認（take は返した姿勢より古いものを捨てる・delay 0 は最新）。lint/typecheck/test(220)/build を統合後に再実行して成功、orch/m1 にマージ済み |
 | 2026-12-14 | T-103 | Sonnet | 1 | 差し戻し(1回目) | 全条件は通ったが peer-left で role を保持しており、host 退出後に guest が host に昇格する PLAN/rooms.ts の規則と食い違う（次の相手が来ると双方が offer 待ちで接続不能）。peer-left で guest→host に更新する方針で差し戻し |
+| 2026-12-14 | T-103 | Sonnet | 1(2回目) | completed | peer-left で guest→host に更新（テスト3件追加）。ただしサーバ(T-102 lobby.ts)が peer-left 後に joined{host} を再送するので、差し戻しは結果的に冗長（害なし・同じ結果）。lint/typecheck/test/build 成功、orch/m1 にマージ済み |
+| 2026-12-14 | T-102 | Sonnet | 1 | completed | rooms.ts/lobby.ts/wrangler.jsonc/vite proxy を読んで確認。deploy は未実行。統合後 lint/typecheck/test(251)/build 成功、orch/m1 にマージ済み。wrangler dev の実起動は T-106 で確認 |
