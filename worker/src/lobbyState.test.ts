@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { matchPairs } from './matching';
 import {
+  applyMatches,
   connect,
   createLobbyState,
   disconnect,
   forwardSignal,
   leave,
+  listWaiting,
   queue,
   runMatching,
   type LobbyState,
@@ -119,5 +122,30 @@ describe('signal', () => {
 
   it('is invalid-message when not paired', () => {
     expect(forwardSignal(connected('a'), 'a', payload).outgoing).toEqual([invalid('a')]);
+  });
+});
+
+describe('applyMatches with a planned snapshot', () => {
+  it('discards a pair when a member left and re-queued after the pair was planned', () => {
+    let state = queued(connected('a', 'b'), 'a', 'host');
+    state = queued(state, 'b', 'guest');
+    const planned = listWaiting(state);
+    const pairs = matchPairs(planned, NOW);
+    state = leave(state, 'b').state;
+    state = queue(state, 'b', 'host', true, NOW + 500).state;
+
+    const result = applyMatches(state, pairs, ICE, planned);
+
+    expect(result.outgoing).toEqual([]);
+  });
+
+  it('applies the pair when nobody changed since planning', () => {
+    let state = queued(connected('a', 'b'), 'a', 'host');
+    state = queued(state, 'b', 'guest');
+    const planned = listWaiting(state);
+
+    const result = applyMatches(state, matchPairs(planned, NOW), ICE, planned);
+
+    expect(result.outgoing).toHaveLength(2);
   });
 });

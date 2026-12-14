@@ -114,18 +114,18 @@ export class Lobby extends DurableObject<Env> {
   }
 
   private async matchOnce(): Promise<void> {
-    const pairs = matchPairs(listWaiting(this.state), Date.now());
-    for (const pair of pairs) {
-      // 認証情報はマッチ成立のたびに発行する（TECH 5.1）。await 中に切断されうるので、
-      // 適用時に applyMatches が両者の待機状態を再確認する
-      const iceServers = await getIceServers(this.env);
-      const result = applyMatches(this.state, [pair], iceServers);
-      this.apply(result);
-      const matched = result.outgoing.length / 2;
-      if (matched > 0) {
-        this.matchCount += matched;
-        this.logStats('matched');
-      }
+    const waiting = listWaiting(this.state);
+    const pairs = matchPairs(waiting, Date.now());
+    if (pairs.length === 0) return;
+    // 発行は 1 回だけ行い全ての組で使い回す（組ごとに直列で待つと API が遅いとき他の組が止まるため）。
+    // await 中に leave / 再 queue された接続を含む組は applyMatches が捨てる
+    const iceServers = await getIceServers(this.env);
+    const result = applyMatches(this.state, pairs, iceServers, waiting);
+    this.apply(result);
+    const matched = result.outgoing.length / 2;
+    if (matched > 0) {
+      this.matchCount += matched;
+      this.logStats('matched');
     }
   }
 

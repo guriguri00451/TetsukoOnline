@@ -131,18 +131,27 @@ export function listWaiting(state: LobbyState): Waiting[] {
   return waiting;
 }
 
-// matchPairs の結果を状態に反映し、両者へ matched を送る
+// matchPairs の結果を状態に反映し、両者へ matched を送る。
+// plannedWaiting は組を作ったときの待機一覧。await を挟んで leave → 再 queue された接続は
+// enqueuedAtMs が変わるので、古い希望のままの組を捨てられる（次のマッチングで組み直される）
 export function applyMatches(
   state: LobbyState,
   pairs: readonly Pair[],
   iceServers: IceServer[],
+  plannedWaiting?: readonly Waiting[],
 ): Transition {
   let next = state;
   const outgoing: Outgoing[] = [];
+  const plannedEnqueuedAt = new Map(plannedWaiting?.map((w) => [w.id, w.enqueuedAtMs]));
+  const isUnchanged = (id: string, enqueuedAtMs: number): boolean =>
+    plannedWaiting === undefined || plannedEnqueuedAt.get(id) === enqueuedAtMs;
   for (const { hostId, guestId } of pairs) {
     const host = next.get(hostId);
     const guest = next.get(guestId);
     if (host?.status !== 'waiting' || guest?.status !== 'waiting') continue;
+    if (!isUnchanged(hostId, host.enqueuedAtMs) || !isUnchanged(guestId, guest.enqueuedAtMs)) {
+      continue;
+    }
     const isRecordingAllowed = host.isRecordingOk && guest.isRecordingOk;
     next = withConnection(next, hostId, {
       status: 'paired',

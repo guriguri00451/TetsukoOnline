@@ -86,6 +86,49 @@ describe('getIceServers', () => {
     expect(await getIceServers(SECRETS, fetchMock)).toEqual(STUN_ONLY);
   });
 
+  it('drops urls ending in :53 and keeps the rest', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        iceServers: [
+          { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.cloudflare.com:53'] },
+          {
+            urls: ['turn:turn.cloudflare.com:53?transport=udp', 'turn:turn.cloudflare.com:5349'],
+            username: 'user',
+            credential: 'pass',
+          },
+        ],
+      }),
+    );
+
+    expect(await getIceServers(SECRETS, fetchMock)).toEqual([
+      { urls: ['stun:stun.cloudflare.com:3478'] },
+      { urls: ['turn:turn.cloudflare.com:5349'], username: 'user', credential: 'pass' },
+    ]);
+  });
+
+  it('drops an entry whose urls are all :53', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse({
+        iceServers: [
+          { urls: 'stun:stun.cloudflare.com:53' },
+          { urls: ['turn:turn.cloudflare.com:3478'], username: 'u', credential: 'c' },
+        ],
+      }),
+    );
+
+    expect(await getIceServers(SECRETS, fetchMock)).toEqual([
+      { urls: ['turn:turn.cloudflare.com:3478'], username: 'u', credential: 'c' },
+    ]);
+  });
+
+  it('returns STUN only when every url is :53', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ iceServers: [{ urls: ['stun:stun.cloudflare.com:53'] }] }));
+
+    expect(await getIceServers(SECRETS, fetchMock)).toEqual(STUN_ONLY);
+  });
+
   it('returns STUN only when fetch rejects', async () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError('network down'));
 

@@ -15,6 +15,23 @@ export type TurnSecrets = {
 
 const iceServersSchema = iceServerSchema.array().min(1).max(ICE_SERVERS_MAX_COUNT);
 
+// ブラウザがポート 53 をブロックしており、含まれていると ICE の収集待ちが延びる。
+// `?transport=udp` のようなクエリ付きも対象にするため、クエリを外してから判定する
+function isBlockedPortUrl(url: string): boolean {
+  return (url.split('?')[0] ?? url).endsWith(':53');
+}
+
+function removeBlockedPortUrls(servers: IceServer[]): IceServer[] {
+  const result: IceServer[] = [];
+  for (const server of servers) {
+    const urls = (Array.isArray(server.urls) ? server.urls : [server.urls]).filter(
+      (url) => !isBlockedPortUrl(url),
+    );
+    if (urls.length > 0) result.push({ ...server, urls });
+  }
+  return result;
+}
+
 function stunOnly(): IceServer[] {
   return [{ urls: STUN_URL }];
 }
@@ -60,7 +77,12 @@ export async function getIceServers(
       console.error('turn: unexpected credentials response, using STUN only');
       return stunOnly();
     }
-    return parsed.data;
+    const usable = removeBlockedPortUrls(parsed.data);
+    if (usable.length === 0) {
+      console.error('turn: no usable urls in credentials response, using STUN only');
+      return stunOnly();
+    }
+    return usable;
   } catch (error) {
     const reason = error instanceof SyntaxError ? 'invalid json' : 'request error or timeout';
     console.error(`turn: credentials request failed (${reason}), using STUN only`);
