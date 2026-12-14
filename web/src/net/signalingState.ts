@@ -97,5 +97,9 @@ export function transitionSignaling(
       };
     case 'error':
       return fail(state, `server error: ${message.code}`);
+    case 'queued':
+    case 'matched':
+      // TODO(T-205): マッチング用メッセージは未対応（T-205 で実装する）
+      return { state, actions: [] };
   }
 }

@@ -53,6 +53,12 @@ export class Lobby extends DurableObject {
       return;
     }
 
+    // TODO(T-203): queue / leave は未対応。T-203 で実装するまでは不正扱い
+    if (message.type !== 'signal') {
+      this.send(connectionId, { type: 'error', code: 'invalid-message' });
+      return;
+    }
+
     // join 前の signal は相手がいないので不正扱い。相手が未着のときも黙って捨てる
     const peerId = getPeerId(this.rooms, connectionId);
     if (peerId === null) {

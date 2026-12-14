@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ICE_CANDIDATE_MAX_LENGTH,
+  ICE_SERVERS_MAX_COUNT,
   MESSAGE_MAX_LENGTH,
   SDP_MAX_LENGTH,
   parseClientMessage,
@@ -201,5 +202,77 @@ describe('parsePeerMessage', () => {
 
   it('rejects non-JSON text', () => {
     expect(parsePeerMessage('pose').ok).toBe(false);
+  });
+});
+
+describe('matching messages', () => {
+  const matched = {
+    type: 'matched',
+    role: 'host',
+    isRecordingAllowed: true,
+    iceServers: [
+      { urls: 'stun:stun.example.com:3478' },
+      { urls: ['turn:turn.example.com:3478'], username: 'u', credential: 'c' },
+    ],
+  };
+
+  it('accepts queue with each preference', () => {
+    for (const preference of ['host', 'guest', 'any']) {
+      expect(parseClientMessage(json({ type: 'queue', preference, isRecordingOk: false })).ok).toBe(
+        true,
+      );
+    }
+  });
+
+  it('accepts leave', () => {
+    expect(parseClientMessage(json({ type: 'leave' })).ok).toBe(true);
+  });
+
+  it('rejects queue with an unknown preference', () => {
+    expect(
+      parseClientMessage(json({ type: 'queue', preference: 'x', isRecordingOk: true })).ok,
+    ).toBe(false);
+  });
+
+  it('rejects queue without isRecordingOk', () => {
+    expect(parseClientMessage(json({ type: 'queue', preference: 'any' })).ok).toBe(false);
+  });
+
+  it('rejects queue with an unknown field such as a profile', () => {
+    expect(
+      parseClientMessage(
+        json({ type: 'queue', preference: 'any', isRecordingOk: true, profile: {} }),
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('accepts queued and matched', () => {
+    expect(parseServerMessage(json({ type: 'queued' })).ok).toBe(true);
+    expect(parseServerMessage(json(matched)).ok).toBe(true);
+  });
+
+  it('rejects matched with more iceServers than the limit', () => {
+    const iceServers = Array.from({ length: ICE_SERVERS_MAX_COUNT + 1 }, () => ({
+      urls: 'stun:a',
+    }));
+    expect(parseServerMessage(json({ ...matched, iceServers })).ok).toBe(false);
+  });
+
+  it('rejects matched with empty urls', () => {
+    expect(parseServerMessage(json({ ...matched, iceServers: [{ urls: [] }] })).ok).toBe(false);
+    expect(parseServerMessage(json({ ...matched, iceServers: [{ urls: '' }] })).ok).toBe(false);
+  });
+
+  it('rejects matched with an unknown field', () => {
+    expect(parseServerMessage(json({ ...matched, profile: {} })).ok).toBe(false);
+    expect(
+      parseServerMessage(json({ ...matched, iceServers: [{ urls: 'stun:a', extra: 1 }] })).ok,
+    ).toBe(false);
+  });
+
+  it('rejects matched without isRecordingAllowed', () => {
+    const rest: Record<string, unknown> = { ...matched };
+    delete rest.isRecordingAllowed;
+    expect(parseServerMessage(json(rest)).ok).toBe(false);
   });
 });
