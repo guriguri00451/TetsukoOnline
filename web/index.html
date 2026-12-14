@@ -66,11 +66,12 @@
         border: 1px solid #fff;
         cursor: pointer;
       }
+      /* アバターのプレビューは画面中央に出るので、フォームは上寄せにして重ならないようにする */
       #lobby {
         position: fixed;
         inset: 0;
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         justify-content: center;
         background: rgba(0, 0, 0, 0.45);
         font: 14px/1.5 sans-serif;
@@ -80,7 +81,8 @@
       #lobby-waiting {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
+        margin-top: 12px;
         width: 360px;
         max-width: calc(100% - 32px);
         padding: 20px;
@@ -89,6 +91,31 @@
       }
       #lobby p {
         margin: 0;
+      }
+      #lobby fieldset {
+        margin: 0;
+        padding: 8px 12px;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+      }
+      #lobby label {
+        display: block;
+      }
+      #lobby input[type='text'] {
+        box-sizing: border-box;
+        width: 100%;
+      }
+      #lobby-errors {
+        margin-top: 6px;
+        color: #ffb4b4;
+        font-size: 12px;
+        white-space: pre-line;
+      }
+      #lobby-buttons {
+        display: flex;
+        gap: 8px;
+      }
+      #lobby-buttons button {
+        flex: 1;
       }
       #lobby-skip {
         position: fixed;
@@ -125,8 +152,17 @@
       <form id="lobby-form">
         <p>イヤホン推奨（BGM がマイクに回り込むのを防ぐため）</p>
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>
-        <button type="submit" name="role" value="host">徹子（司会）で待機</button>
-        <button type="submit" name="role" value="guest">ゲストで待機</button>
+        <fieldset>
+          <legend>ゲストで待機する場合だけ入力</legend>
+          <label>呼び名（必須・20文字まで）<input type="text" id="lobby-name" /></label>
+          <label>肩書き（20文字まで）<input type="text" id="lobby-title" /></label>
+          <label>紹介してほしいこと（60文字まで）<input type="text" id="lobby-intro" /></label>
+          <div id="lobby-errors" hidden></div>
+        </fieldset>
+        <div id="lobby-buttons">
+          <button type="submit" id="lobby-host" name="role" value="host">徹子（司会）で待機</button>
+          <button type="submit" id="lobby-guest" name="role" value="guest">ゲストで待機</button>
+        </div>
       </form>
       <div id="lobby-waiting" hidden>
         <p id="lobby-waiting-text"></p>

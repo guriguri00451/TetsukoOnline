@@ -1,4 +1,5 @@
 import type { Role } from '@tetsuko/shared';
+import { validateGuestProfile, type GuestProfileResult } from './lobbyForm';
 
 export type LobbyState = 'form' | 'waiting' | 'in-call';
 
@@ -8,6 +9,12 @@ export const HOST_NAME = '徹子';
 export interface LobbyScreen {
   root: HTMLElement;
   form: HTMLFormElement;
+  nameInput: HTMLInputElement;
+  titleInput: HTMLInputElement;
+  introInput: HTMLInputElement;
+  errors: HTMLElement;
+  hostButton: HTMLButtonElement;
+  guestButton: HTMLButtonElement;
   waiting: HTMLElement;
   waitingText: HTMLElement;
   cancelButton: HTMLButtonElement;
@@ -24,6 +31,12 @@ export function getLobbyScreen(): LobbyScreen {
   return {
     root: requireElement('lobby'),
     form: requireElement<HTMLFormElement>('lobby-form'),
+    nameInput: requireElement<HTMLInputElement>('lobby-name'),
+    titleInput: requireElement<HTMLInputElement>('lobby-title'),
+    introInput: requireElement<HTMLInputElement>('lobby-intro'),
+    errors: requireElement('lobby-errors'),
+    hostButton: requireElement<HTMLButtonElement>('lobby-host'),
+    guestButton: requireElement<HTMLButtonElement>('lobby-guest'),
     waiting: requireElement('lobby-waiting'),
     waitingText: requireElement('lobby-waiting-text'),
     cancelButton: requireElement<HTMLButtonElement>('lobby-cancel'),
@@ -47,4 +60,22 @@ export function setLobbyState(screen: LobbyScreen, state: LobbyState): void {
   screen.form.hidden = state !== 'form';
   screen.waiting.hidden = state !== 'waiting';
   screen.skipButton.hidden = state !== 'in-call';
+}
+
+/**
+ * 入力欄を検証し、結果をエラー表示とボタンの有効/無効に反映する。
+ * 司会ボタンは入力に関係なく押せる（busy のときだけ止める）。
+ */
+export function syncLobbyForm(screen: LobbyScreen, isBusy: boolean): GuestProfileResult {
+  const result = validateGuestProfile({
+    name: screen.nameInput.value,
+    title: screen.titleInput.value,
+    intro: screen.introInput.value,
+  });
+  // 表示は textContent のみ（入力由来ではない固定文だが、innerHTML は使わない方針）
+  screen.errors.textContent = result.ok ? '' : result.errors.join('\n');
+  screen.errors.hidden = result.ok;
+  screen.hostButton.disabled = isBusy;
+  screen.guestButton.disabled = isBusy || !result.ok;
+  return result;
 }

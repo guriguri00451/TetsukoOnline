@@ -32,7 +32,14 @@ import { MIC_CONSTRAINTS } from './net/peer';
 import { FpsCounter, formatDebugText } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
 import type { Role } from '@tetsuko/shared';
-import { getLobbyScreen, parseLobbyRole, setLobbyState, waitingMessage } from './ui/lobbyScreen';
+import type { GuestProfile } from './ui/lobbyForm';
+import {
+  getLobbyScreen,
+  parseLobbyRole,
+  setLobbyState,
+  syncLobbyForm,
+  waitingMessage,
+} from './ui/lobbyScreen';
 
 const MIRROR_KEY = 'm';
 
@@ -242,6 +249,8 @@ interface SessionOptions {
 
 interface Session {
   getCall: () => Call | null;
+  /** ゲストで待機中の検証済みプロフィール（司会は null）。送信は T-310 */
+  getGuestProfile: () => GuestProfile | null;
   dispose: () => void;
 }
 
@@ -260,9 +269,12 @@ function createSession(options: SessionOptions): Session {
   let microphone: MediaStream | null = null;
   let isStarting = false;
 
-  // マイク許可待ちの間に二重に押されないようにする
+  // ゲストで待機するときの検証済みプロフィール。送信は T-310
+  let guestProfile: GuestProfile | null = null;
+
+  // マイク許可待ちの間に二重に押されないようにする（ゲストボタンは入力が不正でも止まる）
   const setButtonsDisabled = (isDisabled: boolean): void => {
-    for (const button of lobby.form.querySelectorAll('button')) button.disabled = isDisabled;
+    syncLobbyForm(lobby, isDisabled);
   };
 
   const showTop = (): void => {
@@ -331,9 +343,17 @@ function createSession(options: SessionOptions): Session {
     const submitter = event.submitter;
     const role = parseLobbyRole(submitter instanceof HTMLButtonElement ? submitter.value : null);
     if (role === null || isStarting || call !== null) return;
+    if (role === 'guest') {
+      const result = syncLobbyForm(lobby, false);
+      if (!result.ok) return;
+      guestProfile = result.value;
+    } else {
+      guestProfile = null;
+    }
     errorElement.hidden = true;
     void begin(role);
   });
+  lobby.form.addEventListener('input', () => syncLobbyForm(lobby, isStarting));
   lobby.cancelButton.addEventListener('click', () => {
     call?.stop();
     endCall();
@@ -348,6 +368,7 @@ function createSession(options: SessionOptions): Session {
   showTop();
   return {
     getCall: () => call,
+    getGuestProfile: () => guestProfile,
     dispose: () => {
       endCall();
     },
