@@ -73,7 +73,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`web/src/show/cameraDirector*.ts`、`web/src/show/audioLevel*.ts`
 - 完成の条件：`npm test -- cameraDirector audioLevel` と `npm run lint && npm run typecheck` が通る。テスト：0.8 秒の境界（799 / 800ms）で寄る、3 秒未満は切り替えない（2 999 / 3 000ms）、同程度・無音が続くと wide、短い割り込みでは切り替わらない、computeRms（無音 0・既知の波形）
 - 依存：なし
-- 状態：dispatched（ctx_9579e8491420。ネットワーク断から再開依頼）
+- 状態：completed
 
 ### T-305 スタジオのカメラノードとカット切り替え
 - 種類：logic
@@ -136,7 +136,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`web/src/show/showController*.ts`（T-301〜T-304 の成果は読むだけ。変更が必要なら質問）
 - 完成の条件：`npm test -- showController` と `npm run lint && npm run typecheck` が通る。テスト：司会の開始で show:segment(0) と play-media(opening)、パートが変わるたびに 1 回だけ送る、お題トーク開始で show:topic、引き直しは 1 回だけ、ゲストは開始で guest:profile を送り受信に従う、向き違いを無視、最後のパートが終わると両者 finished、reset で stop-media
 - 依存：T-301、T-302、T-303、T-304
-- 状態：pending
+- 状態：dispatched（ctx_260136ccb0b0）
 
 ### T-310 M3 統合（マッチ → 番組 5 分 → トップ）
 - 種類：ui

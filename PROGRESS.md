@@ -47,3 +47,5 @@
 | 2026-12-14 | T-303 | Sonnet | 1 | completed | topics.ts を読んで確認（zod 検証・重複 id 拒否・引き直し）。統合後 lint/typecheck/test(388)/build 成功。**web/package.json に zod が未宣言**（shared 経由で hoist されて動く）→ 後で宣言を足す小タスクが必要 |
 | 2026-12-14 | T-305 | Sonnet | 1 | completed | studio/** のみ。WIDE_SHOT は循環 import 回避で wide.ts に移動し scene.ts から再エクスポート。統合後 lint/typecheck/test(388)/build 成功 |
 | 2026-12-14 | (指示役) | - | - | - | ネットワーク断で T-304・T-306・T-308 が ENOTFOUND で停止（T-304 は API リトライ 1 時間超）。接続復旧後、3 体に再開を send。T-306・T-308 は起動直後で土台が 7ef3557 のまま（指示文冒頭の git merge orch/m3 で取り込ませる）。報告時に土台を確認する |
+| 2026-12-14 | T-304 | Sonnet | 1 | completed | cameraDirector.ts を読んで確認（0.8 秒持続・3 秒保持・初期 wide、しきい値は仮の名前付き定数）。統合後 lint/typecheck/test(402)/build 成功 |
+| 2026-12-14 | T-309 | Sonnet | - | dispatched | 依存 T-301〜T-304 統合済みの orch/m3 から起動 |
