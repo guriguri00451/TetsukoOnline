@@ -1,16 +1,17 @@
 import type { PeerMessage, ServerMessage } from '@tetsuko/shared';
-import { connectSignaling, type Signaling } from '../net/signaling';
+import { connectQueueSignaling, type QueueRequest, type QueueSignaling } from '../net/signaling';
 import { createPeer, VIDEO_CAPTURE_FPS, type Peer } from '../net/peer';
-import type { Role } from '../net/signalingState';
 import { extractCallStats, type CallDebugInfo, type StatsEntry } from '../ui/debugOverlay';
 import {
   AUDIO_PLAY_PROMPT,
   describeServerError,
   describeSignalingClose,
-  nextRole,
-  PEER_LEFT_NOTICE,
-  shouldClearNotice,
+  INITIAL_CALL_STATE,
   PoseSender,
+  transitionCall,
+  type CallEffect,
+  type CallEvent,
+  type CallState,
 } from './callLogic';
 import type { ExpressionWeights } from '../face/expression';
 import type { HeadTarget } from './headTarget';
@@ -19,8 +20,7 @@ import { createLostPoseSample, decodePose, PoseDelayBuffer, type PoseSample } fr
 const STATS_INTERVAL_MS = 1000;
 const SIGNALING_PATH = '/ws';
 
-export interface CallOptions {
-  room: string;
+export interface CallOptions extends QueueRequest {
   /** 送信する顔の展開 canvas（captureStream で映像トラックにする） */
   faceCanvas: HTMLCanvasElement;
   microphoneTrack: MediaStreamTrack;
@@ -29,12 +29,10 @@ export interface CallOptions {
   remoteVideo: HTMLVideoElement;
   /** 相手の音声用（ミュートしない） */
   remoteAudio: HTMLAudioElement;
-  onRoleChange: (role: Role | null) => void;
+  /** 待機中 / 通話中、役割、録画可否が変わるたびに呼ばれる */
+  onStateChange: (state: CallState) => void;
   /** 相手の映像が有効かどうか。false のとき相手のアバターから顔を外す */
   onRemoteVideoActive: (isActive: boolean) => void;
-  /** 状態の通知（相手の退出など）。null で消す */
-  onNotice: (text: string | null) => void;
-  /** 再入室を待たない種類のエラー（満室・切断など） */
   onError: (context: string, detail: string) => void;
   /** 自動再生がブロックされ、クリックが要る間 true */
   onAudioBlocked: (isBlocked: boolean) => void;
@@ -45,11 +43,13 @@ export interface Call {
     face: { target: HeadTarget; expression: ExpressionWeights } | null,
     nowMs: number,
   ) => void;
-  /** 遅延バッファから取り出した最新の相手の姿勢。新しいものが無ければ null */
   takeRemotePose: (nowMs: number) => PoseSample | null;
-  /** 音声の自動再生がブロックされたあと、ユーザー操作の中で呼ぶ */
   resumeAudio: () => void;
   getDebugInfo: () => CallDebugInfo;
+  /** 今の相手を外して待機キューに並び直す */
+  skip: () => void;
+  /** 待機をやめる（以後 queue は送らない）。ソケットは dispose まで開いたまま */
+  stop: () => void;
   dispose: () => void;
 }
 
@@ -59,9 +59,9 @@ function toStatsEntries(report: RTCStatsReport): StatsEntry[] {
   return entries;
 }
 
-/** シグナリング + WebRTC + 相手の映像/音声/姿勢の受信までをまとめる。シーン側のことは知らない */
+/** 待機キュー方式の通話。シグナリング + WebRTC + 相手の映像/音声/姿勢の受信までをまとめる */
 export function startCall(options: CallOptions): Call {
-  let role: Role | null = null;
+  let callState: CallState = INITIAL_CALL_STATE;
   let connectionState: string = 'new';
   let roundTripTimeMs: number | null = null;
   let jitterBufferDelayMs: number | null = null;
@@ -69,7 +69,6 @@ export function startCall(options: CallOptions): Call {
   let isDisposed = false;
   let isErrorShown = false;
 
-  // 送信映像は展開 canvas から取る。canvas 自体は呼び出し側のもの
   const videoTrack = options.faceCanvas.captureStream(VIDEO_CAPTURE_FPS).getVideoTracks()[0];
   if (videoTrack === undefined) throw new Error('顔の映像トラックを作れませんでした');
 
@@ -84,7 +83,6 @@ export function startCall(options: CallOptions): Call {
     options.remoteAudio.play().then(
       () => options.onAudioBlocked(false),
       (error: unknown) => {
-        // 自動再生ブロックはクリックで再開できる。それ以外は握りつぶさず出す
         if (error instanceof DOMException && error.name === 'NotAllowedError') {
           options.onAudioBlocked(true);
           console.warn(AUDIO_PLAY_PROMPT);
@@ -109,7 +107,8 @@ export function startCall(options: CallOptions): Call {
     playRemoteAudio();
   };
 
-  const releaseRemote = (): void => {
+  const releasePeer = (): void => {
+    peer.close();
     options.remoteVideo.srcObject = null;
     options.remoteAudio.srcObject = null;
     options.onRemoteVideoActive(false);
@@ -117,16 +116,35 @@ export function startCall(options: CallOptions): Call {
     // 相手の首・口を rest に戻す。溜まっていた古い姿勢は捨てる
     poseBuffer = new PoseDelayBuffer(options.poseDelayMs);
     poseBuffer.push(createLostPoseSample(), performance.now());
-  };
-
-  const handlePeerGone = (): void => {
-    peer.close();
-    releaseRemote();
     connectionState = 'closed';
     roundTripTimeMs = null;
     jitterBufferDelayMs = null;
     sender.reset();
-    options.onNotice(PEER_LEFT_NOTICE);
+  };
+
+  const runEffect = (effect: CallEffect): void => {
+    switch (effect) {
+      case 'send-leave':
+        signaling.leave();
+        return;
+      case 'send-queue':
+        signaling.requeue();
+        return;
+      case 'release-peer':
+        releasePeer();
+        return;
+    }
+  };
+
+  const dispatch = (event: CallEvent): void => {
+    const transition = transitionCall(callState, event);
+    const hasChanged =
+      transition.state.phase !== callState.phase ||
+      transition.state.role !== callState.role ||
+      transition.state.isRecordingAllowed !== callState.isRecordingAllowed;
+    callState = transition.state;
+    for (const effect of transition.effects) runEffect(effect);
+    if (hasChanged) options.onStateChange(callState);
   };
 
   const handlePeerMessage = (message: PeerMessage): void => {
@@ -144,33 +162,33 @@ export function startCall(options: CallOptions): Call {
     onConnectionStateChange: (state) => {
       connectionState = state;
     },
-    onConnectionFailed: handlePeerGone,
+    onConnectionFailed: () => dispatch({ type: 'connection-failed' }),
     onError: (reason) => reportError('通話の接続でエラーが起きました', reason),
   });
 
   const handleServerMessage = (message: ServerMessage): void => {
     if (message.type === 'error') {
       isErrorShown = true;
-      reportError('入室できません', describeServerError(message.code));
+      reportError('待機できません', describeServerError(message.code));
       return;
     }
-    const previousRole = role;
-    role = nextRole(role, message);
-    if (role !== previousRole) options.onRoleChange(role);
-    if (shouldClearNotice(previousRole, message)) options.onNotice(null);
-    peer.handleServerMessage(message);
-    if (message.type === 'peer-left') handlePeerGone();
+    // 状態遷移（release-peer で peer を閉じる）→ peer の順。matched の offer は閉じたあとに作られる
+    dispatch({ type: 'server', message });
+    if (callState.phase !== 'stopped') peer.handleServerMessage(message);
   };
 
-  const signaling: Signaling = connectSignaling(buildSignalingUrl(), options.room, {
-    onMessage: handleServerMessage,
-    onError: (reason) => reportError('シグナリングでエラーが起きました', reason),
-    onClose: (info) => {
-      // 満室などサーバのエラーを先に出している場合は、その理由を上書きしない
-      if (isDisposed || isErrorShown) return;
-      reportError('切断されました', describeSignalingClose(info));
+  const signaling: QueueSignaling = connectQueueSignaling(
+    buildSignalingUrl(),
+    { preference: options.preference, isRecordingOk: options.isRecordingOk },
+    {
+      onMessage: handleServerMessage,
+      onError: (reason) => reportError('シグナリングでエラーが起きました', reason),
+      onClose: (info) => {
+        if (isDisposed || isErrorShown) return;
+        reportError('切断されました', describeSignalingClose(info));
+      },
     },
-  });
+  );
 
   const statsTimer = setInterval(() => {
     void peer
@@ -188,7 +206,16 @@ export function startCall(options: CallOptions): Call {
     sendLocalFace: (face, nowMs) => sender.tick(face, nowMs),
     takeRemotePose: (nowMs) => poseBuffer.take(nowMs),
     resumeAudio: playRemoteAudio,
-    getDebugInfo: () => ({ role, connectionState, roundTripTimeMs, jitterBufferDelayMs }),
+    getDebugInfo: () => ({
+      isInCall: callState.phase === 'in-call',
+      isRecordingAllowed: callState.isRecordingAllowed,
+      role: callState.role,
+      connectionState,
+      roundTripTimeMs,
+      jitterBufferDelayMs,
+    }),
+    skip: () => dispatch({ type: 'skip' }),
+    stop: () => dispatch({ type: 'stop' }),
     dispose: () => {
       isDisposed = true;
       clearInterval(statsTimer);

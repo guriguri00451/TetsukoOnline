@@ -2,6 +2,7 @@ import {
   AmbientLight,
   Color,
   DirectionalLight,
+  type Group,
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
@@ -25,6 +26,8 @@ export interface StudioScene {
   renderer: WebGLRenderer;
   scene: Scene;
   camera: PerspectiveCamera;
+  /** seated: true のときだけ使える。false で席を隠してカメラを 1 体用に戻す（トップのプレビュー） */
+  setSeatsVisible(isVisible: boolean): void;
   resize(width: number, height: number): void;
   render(): void;
   dispose(): void;
@@ -42,13 +45,16 @@ export function createStudioScene(
   scene.background = new Color(0x202733);
 
   const camera = new PerspectiveCamera(CAMERA_FOV_DEG, 1, 0.1, 50);
-  if (options.seated) {
-    camera.position.set(...WIDE_SHOT.position);
-    camera.lookAt(...WIDE_SHOT.target);
-  } else {
-    camera.position.set(0, 0.95, 1.6);
-    camera.lookAt(0, 0.7, 0);
-  }
+  const aimCamera = (isWide: boolean): void => {
+    if (isWide) {
+      camera.position.set(...WIDE_SHOT.position);
+      camera.lookAt(...WIDE_SHOT.target);
+    } else {
+      camera.position.set(0, 0.95, 1.6);
+      camera.lookAt(0, 0.7, 0);
+    }
+  };
+  aimCamera(options.seated === true);
 
   scene.add(new AmbientLight(0xffffff, 1.2));
   const key = new DirectionalLight(0xffffff, 2);
@@ -56,11 +62,18 @@ export function createStudioScene(
   scene.add(key);
 
   let seatedAvatars: SeatedAvatars | undefined;
+  let seats: Group | undefined;
   if (options.seated) {
-    const seats = createSeats();
+    seats = createSeats();
     scene.add(seats);
     seatedAvatars = seatAvatars(seats);
   }
+  const setSeatsVisible = (isVisible: boolean): void => {
+    if (seats === undefined)
+      throw new Error('seated: true で作ったスタジオでだけ席を切り替えられます');
+    seats.visible = isVisible;
+    aimCamera(isVisible);
+  };
 
   const resize = (width: number, height: number): void => {
     renderer.setSize(width, height, false);
@@ -73,6 +86,7 @@ export function createStudioScene(
     renderer,
     scene,
     camera,
+    setSeatsVisible,
     resize,
     render: () => renderer.render(scene, camera),
     dispose: () => renderer.dispose(),

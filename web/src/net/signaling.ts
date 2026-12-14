@@ -26,16 +26,7 @@ export interface QueueSignaling extends Signaling {
   leave: () => void;
 }
 
-/** 再接続はしない。切れたら onClose で上位に任せる。 */
-export function connectSignaling(
-  url: string,
-  room: string,
-  handlers: SignalingHandlers,
-): Signaling {
-  return openSocket(url, { type: 'join', room }, handlers);
-}
-
-/** 接続したら `join` ではなく `queue` を送る。再接続はしない。 */
+/** 接続したら `queue` を送る。再接続はしない。切れたら onClose で上位に任せる。 */
 export function connectQueueSignaling(
   url: string,
   request: QueueRequest,

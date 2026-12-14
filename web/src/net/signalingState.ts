@@ -3,7 +3,7 @@ import type { IceServer, ServerMessage } from '@tetsuko/shared';
 export type Role = 'host' | 'guest';
 
 export interface SignalingState {
-  /** `matched`（旧 `joined`）を受けるまで null。peer-left で初期状態（null）に戻り、次の `matched` で役割が決まり直す。 */
+  /** `matched` を受けるまで null。peer-left で初期状態（null）に戻り、次の `matched` で役割が決まり直す。 */
   role: Role | null;
   /** remote description 適用済みか。false の間に届いた candidate は pendingCandidates に貯める。 */
   isRemoteDescriptionSet: boolean;
@@ -78,27 +78,16 @@ export function transitionSignaling(
   message: ServerMessage,
 ): SignalingTransition {
   switch (message.type) {
-    case 'joined':
-      return { state: { ...negotiationReset(message.role) }, actions: [] };
     case 'matched': {
       // 相手ごとに接続を作り直す。ICE サーバは reset の後・offer の前に渡す（接続生成時にだけ使われる）。
       const actions: SignalingAction[] = [
         { type: 'reset-peer' },
         { type: 'set-ice-servers', iceServers: message.iceServers },
       ];
-      // host は peer-joined を待たず、その場で offer を出す。guest は相手の offer を待つ。
+      // host は相手の合図を待たず、その場で offer を出す。guest は相手の offer を待つ。
       if (message.role === 'host') actions.push({ type: 'create-offer' });
       return { state: negotiationReset(message.role), actions };
     }
-    case 'peer-joined':
-      // 旧 join フロー用。T-207 で join と一緒に削除する。
-      if (state.role === null) return fail(state, 'peer-joined received before joined');
-      // offer を出すのは host だけ。guest は相手の offer を待つ。
-      if (state.role === 'guest') return { state, actions: [] };
-      return {
-        state: negotiationReset(state.role),
-        actions: [{ type: 'reset-peer' }, { type: 'create-offer' }],
-      };
     case 'signal':
       return onSignal(state, message.payload);
     case 'peer-left':
