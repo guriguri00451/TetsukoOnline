@@ -7,6 +7,13 @@ export const ICE_CANDIDATE_MAX_LENGTH = 1_024;
 // シグナリング全体の受信サイズ上限。JSON.parse 前に弾いて無駄なパースを避ける。
 export const MESSAGE_MAX_LENGTH = 32_768;
 
+// TURN/STUN の候補数。Cloudflare は数件しか返さないので余裕を持たせた上限。
+export const ICE_SERVERS_MAX_COUNT = 8;
+export const ICE_SERVER_URLS_MAX_COUNT = 8;
+export const ICE_SERVER_URL_MAX_LENGTH = 256;
+// 短命 TURN 認証情報（username/credential）の文字列長上限。
+export const ICE_SERVER_CREDENTIAL_MAX_LENGTH = 512;
+
 const ROOM_NAME_PATTERN = /^[a-z0-9-]+$/;
 
 const finiteNumber = z.number().finite();
@@ -16,6 +23,14 @@ const vector3 = z.tuple([finiteNumber, finiteNumber, finiteNumber]);
 
 export const roomNameSchema = z.string().min(1).max(ROOM_NAME_MAX_LENGTH).regex(ROOM_NAME_PATTERN);
 
+const iceServerUrl = z.string().min(1).max(ICE_SERVER_URL_MAX_LENGTH);
+
+export const iceServerSchema = z.strictObject({
+  urls: z.union([iceServerUrl, z.array(iceServerUrl).min(1).max(ICE_SERVER_URLS_MAX_COUNT)]),
+  username: z.string().max(ICE_SERVER_CREDENTIAL_MAX_LENGTH).optional(),
+  credential: z.string().max(ICE_SERVER_CREDENTIAL_MAX_LENGTH).optional(),
+});
+
 export const signalPayloadSchema = z.union([
   z.strictObject({ sdp: z.string().min(1).max(SDP_MAX_LENGTH) }),
   z.strictObject({ candidate: z.string().max(ICE_CANDIDATE_MAX_LENGTH) }),
@@ -24,11 +39,25 @@ export const signalPayloadSchema = z.union([
 export const clientMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('join'), room: roomNameSchema }),
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
+  z.strictObject({
+    type: z.literal('queue'),
+    preference: z.enum(['host', 'guest', 'any']),
+    isRecordingOk: z.boolean(),
+  }),
+  z.strictObject({ type: z.literal('leave') }),
 ]);
 
 export const serverMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('joined'), role: z.enum(['host', 'guest']) }),
   z.strictObject({ type: z.literal('peer-joined') }),
+  z.strictObject({ type: z.literal('queued') }),
+  z.strictObject({
+    type: z.literal('matched'),
+    role: z.enum(['host', 'guest']),
+    // 双方が録画 OK のときだけ true（Worker が判定する）。
+    isRecordingAllowed: z.boolean(),
+    iceServers: z.array(iceServerSchema).max(ICE_SERVERS_MAX_COUNT),
+  }),
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
   z.strictObject({ type: z.literal('peer-left') }),
   z.strictObject({ type: z.literal('error'), code: z.enum(['room-full', 'invalid-message']) }),
@@ -48,6 +77,7 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('face:lost'), sentAt: finiteNumber }),
 ]);
 
+export type IceServer = z.infer<typeof iceServerSchema>;
 export type SignalPayload = z.infer<typeof signalPayloadSchema>;
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 export type ServerMessage = z.infer<typeof serverMessageSchema>;
