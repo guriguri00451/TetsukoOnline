@@ -34,9 +34,9 @@ describe('parseClientMessage', () => {
   });
 
   it('accepts signal with a candidate payload', () => {
-    expect(parseClientMessage(json({ type: 'signal', payload: { candidate: 'candidate:1' } })).ok).toBe(
-      true,
-    );
+    expect(
+      parseClientMessage(json({ type: 'signal', payload: { candidate: 'candidate:1' } })).ok,
+    ).toBe(true);
   });
 
   it.each([
@@ -59,7 +59,10 @@ describe('parseClientMessage', () => {
     ['join with numeric room', { type: 'join', room: 1 }],
     ['signal without payload', { type: 'signal' }],
     ['signal with empty payload', { type: 'signal', payload: {} }],
-    ['signal with both sdp and candidate', { type: 'signal', payload: { sdp: 'a', candidate: 'b' } }],
+    [
+      'signal with both sdp and candidate',
+      { type: 'signal', payload: { sdp: 'a', candidate: 'b' } },
+    ],
     ['server-only type', { type: 'peer-left' }],
     ['null', null],
     ['array', []],
@@ -183,7 +186,8 @@ describe('parsePeerMessage', () => {
   });
 
   it('rejects pose with a missing field', () => {
-    const { jawOpen: _jawOpen, ...withoutJaw } = validPose;
+    const withoutJaw: Partial<typeof validPose> = { ...validPose };
+    delete withoutJaw.jawOpen;
     expect(parsePeerMessage(json(withoutJaw)).ok).toBe(false);
   });
 
