@@ -34,3 +34,4 @@
 | 2026-12-14 | T-201 | Sonnet | 1 | completed | 範囲外の signalingState.ts / lobby.ts に「未対応は無視/invalid-message」だけの最小修正を許可（各タスクで typecheck を通す PLAN 方針のため）。統合後 lint/typecheck/test(319)/build 成功、orch/m2 にマージ済み。protocol の preference は `any`、T-202 の matching は `either` で名前が違う → T-203 で変換させる |
 | 2026-12-14 | T-202 | Sonnet | 1 | completed | matching.ts を読んで確認（assignRoles の全組み合わせ・10 秒は「超えたら」・直前の相手除外）。orch/m2 にマージ済み |
 | 2026-12-14 | T-206 | Sonnet | 1 | completed | lobbyForm/lobbyScreen/index.html のみ。main.ts には未結線なので見た目は T-207 でまとめて人間確認 |
+| 2026-12-14 | T-203 | Sonnet | 1 | completed | lobbyState.ts / lobby.ts を読んで確認（skip で両者 idle・lastPeerId 記録・待機者がいる間 1 秒タイマー）。any→either 変換あり。統合後 lint/typecheck/test(315)/build 成功、orch/m2 にマージ済み。getIceServers() は worker/src/iceServers.ts（T-204 で差し替え） |

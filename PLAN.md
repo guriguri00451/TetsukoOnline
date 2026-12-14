@@ -57,7 +57,7 @@ T-206 ────────────────────────�
 - 触ってよいファイル：`worker/src/**`（`matching.ts` は読むだけ。変更が必要なら質問）
 - 完成の条件：`npm test -- lobbyState` と `npm run lint && npm run typecheck && npm test && npm run build` が通る。テスト：queue→queued、マッチで両者に matched（role が逆・isRecordingAllowed）、leave で相手に peer-left・直前の相手が記録される、切断も同様、待機中の leave は誰にも通知しない、不正な順序のメッセージが invalid-message
 - 依存：T-201、T-202
-- 状態：dispatched
+- 状態：completed
 
 ### T-204 TURN の短命認証情報（Worker）
 - 種類：logic
@@ -68,7 +68,7 @@ T-206 ────────────────────────�
 - 触ってよいファイル：`worker/src/turn.ts`、`worker/src/turn.test.ts`、`worker/src/lobby.ts`、`worker/src/index.ts`、`worker/.dev.vars.example`
 - 完成の条件：`npm test -- turn` と `npm run lint && npm run typecheck && npm run build` が通る。テスト（fetch はモック）：正常応答から iceServers を作る、シークレット欠如で STUN のみ・fetch を呼ばない、API の 4xx/5xx・不正な JSON・タイムアウトで STUN のみ
 - 依存：T-203
-- 状態：pending
+- 状態：dispatched
 
 ### T-205 クライアントの通話フローを待機キューに置き換える
 - 種類：logic
