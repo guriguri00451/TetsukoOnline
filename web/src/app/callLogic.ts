@@ -45,6 +45,16 @@ export function nextRole(role: Role | null, message: ServerMessage): Role | null
   return role;
 }
 
+/**
+ * 通知（相手の退出など）を消すべきメッセージか。
+ * WHY: host が抜けるとサーバは peer-left の直後に joined を再送するので、joined で無条件に消すと
+ * 退出表示が一瞬で消える。joined で消すのは役割が初めて決まるとき（previousRole が null）だけにする。
+ */
+export function shouldClearNotice(previousRole: Role | null, message: ServerMessage): boolean {
+  if (message.type === 'peer-joined') return true;
+  return message.type === 'joined' && previousRole === null;
+}
+
 export function describeServerError(
   code: Extract<ServerMessage, { type: 'error' }>['code'],
 ): string {

@@ -9,6 +9,7 @@ import {
   describeSignalingClose,
   nextRole,
   PEER_LEFT_NOTICE,
+  shouldClearNotice,
   PoseSender,
 } from './callLogic';
 import type { ExpressionWeights } from '../face/expression';
@@ -156,7 +157,7 @@ export function startCall(options: CallOptions): Call {
     const previousRole = role;
     role = nextRole(role, message);
     if (role !== previousRole) options.onRoleChange(role);
-    if (message.type === 'peer-joined' || message.type === 'joined') options.onNotice(null);
+    if (shouldClearNotice(previousRole, message)) options.onNotice(null);
     peer.handleServerMessage(message);
     if (message.type === 'peer-left') handlePeerGone();
   };

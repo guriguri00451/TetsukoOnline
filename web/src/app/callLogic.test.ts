@@ -8,6 +8,7 @@ import {
   parseCallRequest,
   PoseSender,
   seatForRole,
+  shouldClearNotice,
 } from './callLogic';
 
 const expression = { jawOpen: 0.1, mouthPucker: 0, mouthSmile: 0 };
@@ -115,5 +116,21 @@ describe('PoseSender', () => {
     sender.reset();
     sender.tick(null, 10);
     expect(sent).toHaveLength(2);
+  });
+});
+
+describe('shouldClearNotice', () => {
+  it('clears on peer-joined', () => {
+    expect(shouldClearNotice('host', { type: 'peer-joined' })).toBe(true);
+  });
+  it('clears on the first joined, when the role was not decided yet', () => {
+    expect(shouldClearNotice(null, { type: 'joined', role: 'host' })).toBe(true);
+  });
+  it('keeps the notice on the joined that follows peer-left', () => {
+    const afterPeerLeft = nextRole('guest', { type: 'peer-left' });
+    expect(shouldClearNotice(afterPeerLeft, { type: 'joined', role: 'host' })).toBe(false);
+  });
+  it('keeps the notice on peer-left itself', () => {
+    expect(shouldClearNotice('host', { type: 'peer-left' })).toBe(false);
   });
 });
