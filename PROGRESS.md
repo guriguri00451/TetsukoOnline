@@ -40,3 +40,5 @@
 | 2026-12-14 | T-204 | Sonnet | 1(+レビュー修正) | completed | 修正差分（enqueuedAtMs 照合・発行の使い回し・:53 除外・iceServers.ts 削除）を読んで確認。統合後 lint/typecheck/test(353)/build 成功、orch/m2 にマージ済み。`.dev.vars` は .gitignore 済み。TURN の実疎通は未確認（キー設定後に人間が回線を分けて確認） |
 | 2026-12-14 | T-207 | Sonnet | 1 | needs-human-review | main.ts のセッション管理・call.ts 一本化・旧 join/?room= 削除・SPEC/TECH 更新を読んで確認。統合後 lint/typecheck/test(321)/build 成功、ワーカーが dev:worker と dev の /ws=101 を確認しプロセス停止済み。旧メッセージの残りを grep して TECH の説明以外に無いことを確認。指示役は内蔵ブラウザのスクショは未実施（カメラ・マイクが要るため）。見た目と 5 項目の動作は人間確認待ち。TURN の実疎通は人間がキー設定後に確認 |
 | 2026-12-14 | M3 開始 | 指示役(Sonnet) | - | - | PLAN.md は人間の回答（決まったこと 1〜5）込みで確定済みと解釈して実行ループへ。Run=run_2b3fdaabb84d。T-301・T-302・T-307 を Sonnet ワーカーで同時起動（new-child、指示文冒頭で orch/m3 をマージさせる） |
+| 2026-12-14 | T-301 | Sonnet | 1 | completed | protocol.ts の diff を読んで確認（strictObject・codePoint 数え・定数 export。TOPIC_ID_MAX_LENGTH も追加）。shared/src/index.ts は無く package main が protocol.ts のため import 可。orch/m3 にマージ済み。統合後 lint/test(350) 成功 |
+| 2026-12-14 | T-302 | Sonnet | 1 | 差し戻し(1回目) | 報告は『typecheck 通る』だったが noUncheckedIndexedAccess で showClock.ts:14 が TS2532（ワーカー側でも再現）。orch/m3 にはマージ済みで typecheck が一時的に赤。修正が入るまで新規ワーカーは起動しない |

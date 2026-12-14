@@ -39,7 +39,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`shared/**`
 - 完成の条件：`npm test -- protocol` と `npm run typecheck` が通る。テスト：4 種の正常系、`index` が負・小数、`remainingMs` が負・Infinity、未知の `cut`、`topicId` 空・65 文字、`name` 空・21 文字（絵文字 20 個は通る）、`intro` 61 文字、未知フィールドで拒否
 - 依存：なし
-- 状態：dispatched（ctx_5c95da09dae8）
+- 状態：completed
 
 ### T-302 番組の構成表と時計（純粋関数）
 - 種類：logic
@@ -53,7 +53,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`web/src/show/timeline*.ts`、`web/src/show/showClock*.ts`
 - 完成の条件：`npm test -- timeline showClock` と `npm run lint && npm run typecheck` が通る。テスト：構成表の合計 300 000ms と順序、境界（0 / 24 999 / 25 000 / 299 999 / 300 000ms）、司会はパートが変わったときだけ返す、ゲストは受信から時間が進むと残りが減る・0 で止まる・最後で finished
 - 依存：なし
-- 状態：dispatched（ctx_e2e737971b05）
+- 状態：dispatched（差し戻し1回目 ctx_7a50fedaf34e）
 
 ### T-303 お題リスト（読み込みと抽選）
 - 種類：logic
