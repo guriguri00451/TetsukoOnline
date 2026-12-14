@@ -35,3 +35,4 @@
 | 2026-12-14 | T-202 | Sonnet | 1 | completed | matching.ts を読んで確認（assignRoles の全組み合わせ・10 秒は「超えたら」・直前の相手除外）。orch/m2 にマージ済み |
 | 2026-12-14 | T-206 | Sonnet | 1 | completed | lobbyForm/lobbyScreen/index.html のみ。main.ts には未結線なので見た目は T-207 でまとめて人間確認 |
 | 2026-12-14 | T-203 | Sonnet | 1 | completed | lobbyState.ts / lobby.ts を読んで確認（skip で両者 idle・lastPeerId 記録・待機者がいる間 1 秒タイマー）。any→either 変換あり。統合後 lint/typecheck/test(315)/build 成功、orch/m2 にマージ済み。getIceServers() は worker/src/iceServers.ts（T-204 で差し替え） |
+| 2026-12-14 | T-205 | Sonnet | 1 | completed | callQueue.ts（skip/stop/自動 requeue）・signalingState の matched/peer-left を読んで確認。call.ts は typecheck 維持のため残し、T-207 で置換。ワーカーが `npx prettier` を実行し一度キャッシュへ取得したが、リポジトリの package.json/lockfile に差分なし。統合後 lint/typecheck/test(331)/build 成功、orch/m2 にマージ済み |

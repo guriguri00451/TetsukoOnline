@@ -81,7 +81,7 @@ T-206 ────────────────────────�
 - 触ってよいファイル：`web/src/net/**`、`web/src/app/call*.ts`
 - 完成の条件：`npm test -- signalingState callLogic` と `npm run lint && npm run typecheck` が通る。テスト：host は matched で offer・guest は offer 受信で answer、skip で leave→queue の順に送る、peer-left と failed で自動 queue、stop の後は queue を送らない、matched の iceServers が peer に渡る
 - 依存：T-201
-- 状態：dispatched
+- 状態：completed
 
 ### T-206 トップ画面と待機画面
 - 種類：ui
