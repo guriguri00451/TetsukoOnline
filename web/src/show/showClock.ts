@@ -10,8 +10,8 @@ export type SegmentState = SegmentPosition | 'finished';
 /** 境界ちょうどは次のパートに入る扱い。 */
 export function segmentAt(timeline: readonly TimelineSegment[], elapsedMs: number): SegmentState {
   let segmentStartMs = 0;
-  for (let index = 0; index < timeline.length; index += 1) {
-    const segmentEndMs = segmentStartMs + timeline[index].durationMs;
+  for (const [index, segment] of timeline.entries()) {
+    const segmentEndMs = segmentStartMs + segment.durationMs;
     if (elapsedMs < segmentEndMs) {
       return { index, remainingMs: segmentEndMs - elapsedMs };
     }
