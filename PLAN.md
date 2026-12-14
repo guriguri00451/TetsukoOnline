@@ -10,7 +10,7 @@
 1. **ゲストの入力欄を戻す**（M2 の仕様変更で消えたのは意図外）。「ゲストで待機」のときだけ 呼び名（必須 1〜20 字）・肩書き（0〜20）・紹介してほしいこと（0〜60）を入力。司会（徹子）は入力なし。収録 OK/NG は戻さない（M3.5 でその場で確認）
 2. プロフィールはサーバに載せず、マッチ後に DataChannel（`guest:profile`）でゲスト→司会へ送り、司会の画面にだけカンペとして出す
 3. お題リストは人間が用意する。それまでは 3 件のダミーで進める
-4. 仮の OP BGM・アイキャッチ・ED ジングルは Node スクリプトで合成した WAV を置き、`media.json` で指定する（差し替えはファイルと JSON だけ）
+4. 仮の OP BGM・アイキャッチ・ED ジングルは Node スクリプトで合成した MP3 を置き、`media.json` で指定する（差し替えはファイルと JSON だけ）。MP3 への変換はローカルの `ffmpeg` を使う（生成し直すときだけ必要）
 5. エンディングが終わったら両者ともトップへ戻る（待機には戻らない）
 
 ## 依存関係
@@ -88,11 +88,11 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 ### T-306 仮の BGM・ジングルと再生
 - 種類：logic
 - やること：
-  - `scripts/generate-placeholder-audio.mjs`：依存なしの Node スクリプトで、単純な音階の WAV（モノラル 16kHz 16bit）を `web/public/audio/` に生成。`op.wav`（25 秒、OP の尺）・`eyecatch.wav`（5 秒）・`ending.wav`（10 秒）。生成した WAV もコミットする。ルートの `package.json` に `"generate:audio"` を追加
-  - `web/public/media.json`：`{ "opening": "/audio/op.wav", "eyecatch": "/audio/eyecatch.wav", "ending": "/audio/ending.wav" }`（SPEC 6.2「コードに直接書かない」の実体）
+  - `scripts/generate-placeholder-audio.mjs`：npm の依存を増やさない Node スクリプト。単純な音階の WAV（モノラル 44.1kHz 16bit）を一時ディレクトリ（`os.tmpdir()` 配下）に合成し、`ffmpeg`（`-codec:a libmp3lame -b:a 64k -ac 1`）で MP3 にして `web/public/audio/` に置く。`op.mp3`（25 秒、OP の尺）・`eyecatch.mp3`（5 秒）・`ending.mp3`（10 秒）。`ffmpeg` が無ければ理由付きのエラーで終了。生成した MP3 もコミットする。ルートの `package.json` に `"generate:audio"` を追加
+  - `web/public/media.json`：`{ "opening": "/audio/op.mp3", "eyecatch": "/audio/eyecatch.mp3", "ending": "/audio/ending.mp3" }`（SPEC 6.2「コードに直接書かない」の実体）
   - `web/src/show/media.ts`：`parseMediaConfig`（zod。キー 3 つ、値は `/` 始まりの相対パスのみ。`http:` などの外部 URL は拒否）、`MediaPlayer`（`AudioContext` を受け取り、`load()` でデコード、`play(key)` で前の音を止めてから再生、`stopAll()`。読み込み失敗は `console.warn` して無音で続ける＝番組は止めない）
 - 触ってよいファイル：`scripts/generate-placeholder-audio.mjs`、`web/public/audio/**`、`web/public/media.json`、`web/src/show/media*.ts`、ルート `package.json` の `scripts` のみ
-- 完成の条件：`npm run generate:audio` で 3 ファイルができ、長さが 25 / 5 / 10 秒（ヘッダから計算して確認）。`npm test -- media` と `npm run lint && npm run typecheck` が通る。テスト：config の正常系・キー欠け・外部 URL 拒否。`package-lock.json` に差分が出ないこと
+- 完成の条件：`npm run generate:audio` で 3 ファイルができ、`ffprobe` で長さが 25 / 5 / 10 秒（±0.1 秒）、合計 500KB 以下。`npm test -- media` と `npm run lint && npm run typecheck` が通る。テスト：config の正常系・キー欠け・外部 URL 拒否。`package-lock.json` に差分が出ないこと
 - 依存：なし
 - 状態：pending
 
@@ -147,7 +147,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
   - デバッグ表示に 今のパート・カット を追加
   - `docs/SPEC.md`（3 章・6.2 章・9 章：ゲスト入力の復活、カンペの中身）・`docs/TECH.md`（5.4 の表に `guest:profile`、6 章に実装の要点）と `docs/wiki/` の該当ページを更新
 - 触ってよいファイル：`web/src/main.ts`、`web/src/app/**`、`web/src/net/peer.ts`（`onChannelOpen` の追加のみ）、`web/src/ui/**`、`web/index.html`、`docs/SPEC.md`、`docs/TECH.md`、`docs/wiki/**`
-- 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。`npm run dev:worker` と `npm run dev` を起動し `/ws` が 101、`/media.json`・`/topics.json`・`/audio/op.wav` が 200
+- 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。`npm run dev:worker` と `npm run dev` を起動し `/ws` が 101、`/media.json`・`/topics.json`・`/audio/op.mp3` が 200
 - 見た目の条件：同じ PC の Chrome で 1280px。人間が確認（確認しやすいよう、URL に `?showSpeed=10` を付けると時計が 10 倍速になる開発用の設定を入れる）：
   1. 司会とゲストで 1 タブずつ → OP でタイトルと OP BGM、司会の画面にだけゲストの入力どおりのカンペ
   2. ごあいさつ → アイキャッチ（ジングル・ロゴ）→ お題カードが両方に同じものが出る。司会が 1 回だけ引き直せ、ゲスト側も変わる
