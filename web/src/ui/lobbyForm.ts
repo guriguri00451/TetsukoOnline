@@ -1,7 +1,8 @@
-// TODO(T-301): shared の GUEST_*_MAX_LENGTH に差し替える（マージ時に指示役が判断）
-export const GUEST_NAME_MAX_LENGTH = 20;
-export const GUEST_TITLE_MAX_LENGTH = 20;
-export const GUEST_INTRO_MAX_LENGTH = 60;
+import {
+  GUEST_INTRO_MAX_LENGTH,
+  GUEST_NAME_MAX_LENGTH,
+  GUEST_TITLE_MAX_LENGTH,
+} from '@tetsuko/shared';
 
 export interface GuestProfileInput {
   name: string;
