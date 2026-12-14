@@ -32,12 +32,16 @@ export interface PeerOptions {
   onRemoteTrack: (track: MediaStreamTrack, streams: readonly MediaStream[]) => void;
   onPeerMessage: (message: PeerMessage) => void;
   onConnectionFailed: () => void;
+  /** デバッグ表示用。failed の検知は onConnectionFailed を使う。 */
+  onConnectionStateChange?: (state: RTCPeerConnectionState) => void;
   onError: (reason: string) => void;
 }
 
 export interface Peer {
   handleServerMessage: (message: ServerMessage) => void;
   sendPeerMessage: (message: PeerMessage) => boolean;
+  /** 接続が無いときは null。デバッグ表示（TECH 10 章）用。 */
+  getStats: () => Promise<RTCStatsReport | null>;
   close: () => void;
 }
 
@@ -85,6 +89,7 @@ export function createPeer(options: PeerOptions): Peer {
     created.addEventListener('track', (event) => options.onRemoteTrack(event.track, event.streams));
     created.addEventListener('datachannel', (event) => bindChannel(event.channel));
     created.addEventListener('connectionstatechange', () => {
+      options.onConnectionStateChange?.(created.connectionState);
       if (created.connectionState === 'failed') options.onConnectionFailed();
     });
     connection = created;
@@ -155,6 +160,7 @@ export function createPeer(options: PeerOptions): Peer {
       channel.send(JSON.stringify(message));
       return true;
     },
+    getStats: async () => (connection ? connection.getStats() : null),
     close: resetConnection,
   };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FpsCounter, formatDebugText } from './debugOverlay';
+import { extractCallStats, formatCallDebugText, FpsCounter, formatDebugText } from './debugOverlay';
 
 describe('formatDebugText', () => {
   it('formats a tracking state with angles and mirror off', () => {
@@ -49,5 +49,40 @@ describe('FpsCounter', () => {
     const counter = new FpsCounter();
     for (let t = 0; t <= 1000; t += 100) counter.tick(t);
     expect(counter.fps).toBeCloseTo(11, 5);
+  });
+});
+
+describe('extractCallStats', () => {
+  it('reads rtt from the nominated succeeded pair and per-frame jitter buffer delay', () => {
+    const stats = extractCallStats([
+      { type: 'candidate-pair', state: 'failed', nominated: false, currentRoundTripTime: 9 },
+      { type: 'candidate-pair', state: 'succeeded', nominated: true, currentRoundTripTime: 0.025 },
+      {
+        type: 'inbound-rtp',
+        kind: 'video',
+        jitterBufferDelay: 3,
+        jitterBufferEmittedCount: 30,
+      },
+    ]);
+    expect(stats).toEqual({ roundTripTimeMs: 25, jitterBufferDelayMs: 100 });
+  });
+  it('returns nulls when there is no usable stats yet', () => {
+    const stats = extractCallStats([
+      { type: 'inbound-rtp', kind: 'video', jitterBufferDelay: 0, jitterBufferEmittedCount: 0 },
+      { type: 'inbound-rtp', kind: 'audio', jitterBufferDelay: 1, jitterBufferEmittedCount: 10 },
+    ]);
+    expect(stats).toEqual({ roundTripTimeMs: null, jitterBufferDelayMs: null });
+  });
+});
+
+describe('formatCallDebugText', () => {
+  it('formats role, connection state and latencies', () => {
+    const text = formatCallDebugText({
+      role: 'host',
+      connectionState: 'connected',
+      roundTripTimeMs: 24.6,
+      jitterBufferDelayMs: null,
+    });
+    expect(text).toBe('role: host  conn: connected\nrtt: 25ms  jitterBuffer: -');
   });
 });

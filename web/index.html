@@ -38,6 +38,37 @@
         background: rgba(0, 0, 0, 0.5);
         pointer-events: none;
       }
+      /* display:none だと映像フレームが止まることがあるので、カメラと同様に見えなくするだけ */
+      #remote-video {
+        position: fixed;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+      }
+      #notice,
+      #audio-prompt {
+        position: fixed;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 8px 16px;
+        font: 14px/1.5 sans-serif;
+        color: #fff;
+        background: rgba(0, 0, 0, 0.65);
+        border-radius: 6px;
+      }
+      #notice {
+        top: 16px;
+        pointer-events: none;
+      }
+      #audio-prompt {
+        bottom: 24px;
+        border: 1px solid #fff;
+        cursor: pointer;
+      }
+      [hidden] {
+        display: none !important;
+      }
       #error {
         position: fixed;
         top: 50%;
@@ -56,7 +87,11 @@
   <body>
     <canvas id="stage"></canvas>
     <video id="camera" playsinline muted></video>
+    <video id="remote-video" playsinline muted autoplay></video>
+    <audio id="remote-audio" autoplay></audio>
     <pre id="debug"></pre>
+    <div id="notice" hidden></div>
+    <button id="audio-prompt" type="button" hidden>クリックで相手の声を再生</button>
     <div id="error" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
