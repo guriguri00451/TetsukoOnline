@@ -88,10 +88,8 @@ describe('parseClientMessage', () => {
   });
 
   it('reports the failing field in the reason', () => {
-    const result = parseClientMessage(
-      json({ type: 'queue', preference: 'x', isRecordingOk: true }),
-    );
-    expect(result.ok === false && result.reason).toContain('preference');
+    const result = parseClientMessage(json({ type: 'queue', role: 'x' }));
+    expect(result.ok === false && result.reason).toContain('role');
   });
 });
 
@@ -193,41 +191,33 @@ describe('matching messages', () => {
   const matched = {
     type: 'matched',
     role: 'host',
-    isRecordingAllowed: true,
     iceServers: [
       { urls: 'stun:stun.example.com:3478' },
       { urls: ['turn:turn.example.com:3478'], username: 'u', credential: 'c' },
     ],
   };
 
-  it('accepts queue with each preference', () => {
-    for (const preference of ['host', 'guest', 'any']) {
-      expect(parseClientMessage(json({ type: 'queue', preference, isRecordingOk: false })).ok).toBe(
-        true,
-      );
-    }
+  it.each(['host', 'guest'])('accepts queue with role %s', (role) => {
+    expect(parseClientMessage(json({ type: 'queue', role })).ok).toBe(true);
   });
 
   it('accepts leave', () => {
     expect(parseClientMessage(json({ type: 'leave' })).ok).toBe(true);
   });
 
-  it('rejects queue with an unknown preference', () => {
-    expect(
-      parseClientMessage(json({ type: 'queue', preference: 'x', isRecordingOk: true })).ok,
-    ).toBe(false);
+  // 「どちらでも」は廃止。もう一方の役割に回される入口を残さない
+  it('rejects queue with the removed role any', () => {
+    expect(parseClientMessage(json({ type: 'queue', role: 'any' })).ok).toBe(false);
   });
 
-  it('rejects queue without isRecordingOk', () => {
-    expect(parseClientMessage(json({ type: 'queue', preference: 'any' })).ok).toBe(false);
+  it('rejects queue without role', () => {
+    expect(parseClientMessage(json({ type: 'queue' })).ok).toBe(false);
   });
 
-  it('rejects queue with an unknown field such as a profile', () => {
-    expect(
-      parseClientMessage(
-        json({ type: 'queue', preference: 'any', isRecordingOk: true, profile: {} }),
-      ).ok,
-    ).toBe(false);
+  it('rejects queue with an unknown field such as isRecordingOk', () => {
+    expect(parseClientMessage(json({ type: 'queue', role: 'host', isRecordingOk: true })).ok).toBe(
+      false,
+    );
   });
 
   it('accepts queued and matched', () => {
@@ -254,9 +244,9 @@ describe('matching messages', () => {
     ).toBe(false);
   });
 
-  it('rejects matched without isRecordingAllowed', () => {
+  it('rejects matched without role', () => {
     const rest: Record<string, unknown> = { ...matched };
-    delete rest.isRecordingAllowed;
+    delete rest.role;
     expect(parseServerMessage(json(rest)).ok).toBe(false);
   });
 });

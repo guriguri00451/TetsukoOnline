@@ -31,8 +31,8 @@ import { parsePoseDelay } from './app/remotePose';
 import { MIC_CONSTRAINTS } from './net/peer';
 import { FpsCounter, formatDebugText } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
-import { validateLobbyForm, type LobbyFormValue } from './ui/lobbyForm';
-import { getLobbyScreen, setLobbyState, showLobbyErrors } from './ui/lobbyScreen';
+import type { Role } from '@tetsuko/shared';
+import { getLobbyScreen, parseLobbyRole, setLobbyState, waitingMessage } from './ui/lobbyScreen';
 
 const MIRROR_KEY = 'm';
 
@@ -60,7 +60,7 @@ async function startCamera(video: HTMLVideoElement): Promise<MediaStream> {
   return stream;
 }
 
-/** 「待機する」を押したときに初めて取る。拒否は理由付きで呼び出し側に伝える */
+/** 待機ボタンを押したときに初めて取る。拒否は理由付きで呼び出し側に伝える */
 async function startMicrophone(): Promise<MediaStream> {
   try {
     return await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS, video: false });
@@ -242,14 +242,12 @@ interface SessionOptions {
 
 interface Session {
   getCall: () => Call | null;
-  /** 検証済みのプロフィール。M3 で送る */
-  getProfile: () => LobbyFormValue | null;
   dispose: () => void;
 }
 
 /**
- * トップ（フォーム）→ 待機 → 通話 → スキップで待機、の画面遷移と通話の開始・終了。
- * プロフィールは検証済みの値を手元に持つだけで、送信は M3。
+ * トップ（役割ボタン）→ 待機 → 通話 → スキップで待機、の画面遷移と通話の開始・終了。
+ * 役割は選んだまま変わらない（相手の役割の人が来るまで待ち続ける）。
  */
 function createSession(options: SessionOptions): Session {
   const lobby = getLobbyScreen();
@@ -257,31 +255,14 @@ function createSession(options: SessionOptions): Session {
   const errorElement = requireElement('error', HTMLElement);
   const audioPrompt = requireElement('audio-prompt', HTMLButtonElement);
   const remoteAudio = requireElement('remote-audio', HTMLAudioElement);
-  const submitButton = requireElement('lobby-submit', HTMLButtonElement);
 
   let call: Call | null = null;
   let microphone: MediaStream | null = null;
   let isStarting = false;
-  // いまは保持するだけ（送信は M3）
-  let profile: LobbyFormValue | null = null;
 
-  const readForm = (): ReturnType<typeof validateLobbyForm> => {
-    const data = new FormData(lobby.form);
-    const text = (key: string): string => String(data.get(key) ?? '');
-    return validateLobbyForm({
-      role: data.get('role') === null ? null : text('role'),
-      recording: data.get('recording') === null ? null : text('recording'),
-      name: text('name'),
-      title: text('title'),
-      topic: text('topic'),
-    });
-  };
-
-  // 入力のたびに検証し、押せない理由を出す（呼び名が空のとき等）
-  const refreshForm = (): void => {
-    const result = readForm();
-    submitButton.disabled = !result.ok || isStarting;
-    showLobbyErrors(lobby, result.ok ? [] : result.errors);
+  // マイク許可待ちの間に二重に押されないようにする
+  const setButtonsDisabled = (isDisabled: boolean): void => {
+    for (const button of lobby.form.querySelectorAll('button')) button.disabled = isDisabled;
   };
 
   const showTop = (): void => {
@@ -289,7 +270,7 @@ function createSession(options: SessionOptions): Session {
     options.previewAvatar.visible = true;
     setLobbyState(lobby, 'form');
     setNotice(noticeElement, null);
-    refreshForm();
+    setButtonsDisabled(false);
   };
 
   const applyState = (state: CallState): void => {
@@ -311,20 +292,19 @@ function createSession(options: SessionOptions): Session {
     options.stage.setRemoteVideoActive(false);
   };
 
-  const begin = async (value: LobbyFormValue): Promise<void> => {
+  const begin = async (role: Role): Promise<void> => {
     isStarting = true;
-    refreshForm();
+    setButtonsDisabled(true);
     try {
       microphone = await startMicrophone();
       const microphoneTrack = microphone.getAudioTracks()[0];
       if (microphoneTrack === undefined) throw new Error('マイクのトラックを取得できませんでした');
-      profile = value;
       options.previewAvatar.visible = false;
       options.studio.setSeatsVisible(true);
+      lobby.waitingText.textContent = waitingMessage(role);
       setLobbyState(lobby, 'waiting');
       call = startCall({
-        preference: value.role,
-        isRecordingOk: value.isRecordingAllowed,
+        role,
         faceCanvas: options.faceCanvas,
         microphoneTrack,
         poseDelayMs: parsePoseDelay(new URLSearchParams(window.location.search).get('poseDelay')),
@@ -346,13 +326,13 @@ function createSession(options: SessionOptions): Session {
     }
   };
 
-  lobby.form.addEventListener('input', refreshForm);
   lobby.form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const result = readForm();
-    if (!result.ok || isStarting || call !== null) return;
+    const submitter = event.submitter;
+    const role = parseLobbyRole(submitter instanceof HTMLButtonElement ? submitter.value : null);
+    if (role === null || isStarting || call !== null) return;
     errorElement.hidden = true;
-    void begin(result.value);
+    void begin(role);
   });
   lobby.cancelButton.addEventListener('click', () => {
     call?.stop();
@@ -368,7 +348,6 @@ function createSession(options: SessionOptions): Session {
   showTop();
   return {
     getCall: () => call,
-    getProfile: () => profile,
     dispose: () => {
       endCall();
     },

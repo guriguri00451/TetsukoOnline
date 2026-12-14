@@ -29,7 +29,7 @@ export interface CallOptions extends QueueRequest {
   remoteVideo: HTMLVideoElement;
   /** 相手の音声用（ミュートしない） */
   remoteAudio: HTMLAudioElement;
-  /** 待機中 / 通話中、役割、録画可否が変わるたびに呼ばれる */
+  /** 待機中 / 通話中、役割が変わるたびに呼ばれる */
   onStateChange: (state: CallState) => void;
   /** 相手の映像が有効かどうか。false のとき相手のアバターから顔を外す */
   onRemoteVideoActive: (isActive: boolean) => void;
@@ -139,9 +139,7 @@ export function startCall(options: CallOptions): Call {
   const dispatch = (event: CallEvent): void => {
     const transition = transitionCall(callState, event);
     const hasChanged =
-      transition.state.phase !== callState.phase ||
-      transition.state.role !== callState.role ||
-      transition.state.isRecordingAllowed !== callState.isRecordingAllowed;
+      transition.state.phase !== callState.phase || transition.state.role !== callState.role;
     callState = transition.state;
     for (const effect of transition.effects) runEffect(effect);
     if (hasChanged) options.onStateChange(callState);
@@ -179,7 +177,7 @@ export function startCall(options: CallOptions): Call {
 
   const signaling: QueueSignaling = connectQueueSignaling(
     buildSignalingUrl(),
-    { preference: options.preference, isRecordingOk: options.isRecordingOk },
+    { role: options.role },
     {
       onMessage: handleServerMessage,
       onError: (reason) => reportError('シグナリングでエラーが起きました', reason),
@@ -208,7 +206,6 @@ export function startCall(options: CallOptions): Call {
     resumeAudio: playRemoteAudio,
     getDebugInfo: () => ({
       isInCall: callState.phase === 'in-call',
-      isRecordingAllowed: callState.isRecordingAllowed,
       role: callState.role,
       connectionState,
       roundTripTimeMs,

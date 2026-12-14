@@ -1,21 +1,17 @@
 import type { IceServer, ServerMessage, SignalPayload } from '@tetsuko/shared';
-import { matchPairs, type Pair, type Preference, type Waiting } from './matching';
-
-export type ClientPreference = 'host' | 'guest' | 'any';
+import { matchPairs, type Pair, type Role, type Waiting } from './matching';
 
 // lastPeerId は「直前の相手」。スキップ直後の再マッチ防止に matching.ts へ渡す
 type Idle = { status: 'idle'; lastPeerId: string | null };
 type Queued = {
   status: 'waiting';
-  preference: Preference;
-  isRecordingOk: boolean;
+  role: Role;
   enqueuedAtMs: number;
   lastPeerId: string | null;
 };
 type Paired = {
   status: 'paired';
   peerId: string;
-  isRecordingOk: boolean;
   lastPeerId: string | null;
 };
 export type Connection = Idle | Queued | Paired;
@@ -46,26 +42,14 @@ export function connect(state: LobbyState, id: string): LobbyState {
   return withConnection(state, id, { status: 'idle', lastPeerId: null });
 }
 
-function toMatchingPreference(preference: ClientPreference): Preference {
-  // shared は 'any'、matching.ts は 'either'
-  return preference === 'any' ? 'either' : preference;
-}
-
-export function queue(
-  state: LobbyState,
-  id: string,
-  preference: ClientPreference,
-  isRecordingOk: boolean,
-  nowMs: number,
-): Transition {
+export function queue(state: LobbyState, id: string, role: Role, nowMs: number): Transition {
   const current = state.get(id);
   // 待機中・組あり中の再 queue は不正。未知の接続も弾く
   if (current?.status !== 'idle') return reject(state, id);
   return {
     state: withConnection(state, id, {
       status: 'waiting',
-      preference: toMatchingPreference(preference),
-      isRecordingOk,
+      role,
       enqueuedAtMs: nowMs,
       lastPeerId: current.lastPeerId,
     }),
@@ -122,8 +106,7 @@ export function listWaiting(state: LobbyState): Waiting[] {
     if (connection.status !== 'waiting') continue;
     waiting.push({
       id,
-      preference: connection.preference,
-      isRecordingOk: connection.isRecordingOk,
+      role: connection.role,
       enqueuedAtMs: connection.enqueuedAtMs,
       lastPeerId: connection.lastPeerId,
     });
@@ -133,7 +116,7 @@ export function listWaiting(state: LobbyState): Waiting[] {
 
 // matchPairs の結果を状態に反映し、両者へ matched を送る。
 // plannedWaiting は組を作ったときの待機一覧。await を挟んで leave → 再 queue された接続は
-// enqueuedAtMs が変わるので、古い希望のままの組を捨てられる（次のマッチングで組み直される）
+// enqueuedAtMs が変わるので、古い役割のままの組を捨てられる（次のマッチングで組み直される）
 export function applyMatches(
   state: LobbyState,
   pairs: readonly Pair[],
@@ -152,22 +135,19 @@ export function applyMatches(
     if (!isUnchanged(hostId, host.enqueuedAtMs) || !isUnchanged(guestId, guest.enqueuedAtMs)) {
       continue;
     }
-    const isRecordingAllowed = host.isRecordingOk && guest.isRecordingOk;
     next = withConnection(next, hostId, {
       status: 'paired',
       peerId: guestId,
-      isRecordingOk: host.isRecordingOk,
       lastPeerId: host.lastPeerId,
     });
     next = withConnection(next, guestId, {
       status: 'paired',
       peerId: hostId,
-      isRecordingOk: guest.isRecordingOk,
       lastPeerId: guest.lastPeerId,
     });
     outgoing.push(
-      { to: hostId, message: { type: 'matched', role: 'host', isRecordingAllowed, iceServers } },
-      { to: guestId, message: { type: 'matched', role: 'guest', isRecordingAllowed, iceServers } },
+      { to: hostId, message: { type: 'matched', role: 'host', iceServers } },
+      { to: guestId, message: { type: 'matched', role: 'guest', iceServers } },
     );
   }
   return { state: next, outgoing };

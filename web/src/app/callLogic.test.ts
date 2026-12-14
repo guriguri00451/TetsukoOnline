@@ -90,18 +90,18 @@ describe('PoseSender', () => {
   });
 });
 
-const inCall: CallState = { phase: 'in-call', role: 'host', isRecordingAllowed: true };
+const inCall: CallState = { phase: 'in-call', role: 'host' };
 const stopped: CallState = { ...INITIAL_CALL_STATE, phase: 'stopped' };
 const matchedEvent: CallEvent = {
   type: 'server',
-  message: { type: 'matched', role: 'guest', isRecordingAllowed: true, iceServers: [] },
+  message: { type: 'matched', role: 'guest', iceServers: [] },
 };
 const peerLeftEvent: CallEvent = { type: 'server', message: { type: 'peer-left' } };
 
 describe('transitionCall', () => {
-  it('matched で通話中になり、役割と録画可否が入る', () => {
+  it('matched で通話中になり、役割が入る', () => {
     const { state, effects } = transitionCall(INITIAL_CALL_STATE, matchedEvent);
-    expect(state).toEqual({ phase: 'in-call', role: 'guest', isRecordingAllowed: true });
+    expect(state).toEqual({ phase: 'in-call', role: 'guest' });
     expect(effects).toEqual([]);
   });
 
@@ -118,8 +118,7 @@ describe('transitionCall', () => {
   it('peer-left で相手を外して自動で queue を送り直す', () => {
     const { state, effects } = transitionCall(inCall, peerLeftEvent);
     expect(effects).toEqual(['release-peer', 'send-queue']);
-    expect(state.phase).toBe('waiting');
-    expect(state.isRecordingAllowed).toBe(false);
+    expect(state).toEqual(INITIAL_CALL_STATE);
   });
 
   it('接続 failed で leave してから相手を外して queue を送り直す', () => {

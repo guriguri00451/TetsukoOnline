@@ -62,9 +62,7 @@ export class Lobby extends DurableObject<Env> {
 
     switch (message.type) {
       case 'queue':
-        this.apply(
-          queue(this.state, connectionId, message.preference, message.isRecordingOk, Date.now()),
-        );
+        this.apply(queue(this.state, connectionId, message.role, Date.now()));
         this.matchNow();
         return;
       case 'leave':

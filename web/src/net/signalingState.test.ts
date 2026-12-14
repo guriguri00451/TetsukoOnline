@@ -74,7 +74,6 @@ describe('transitionSignaling', () => {
     const { state, actions } = transitionSignaling(INITIAL_SIGNALING_STATE, {
       type: 'matched',
       role: 'host',
-      isRecordingAllowed: false,
       iceServers,
     });
     expect(state.role).toBe('host');
@@ -90,7 +89,6 @@ describe('transitionSignaling', () => {
     const { state, actions } = transitionSignaling(INITIAL_SIGNALING_STATE, {
       type: 'matched',
       role: 'guest',
-      isRecordingAllowed: true,
       iceServers,
     });
     expect(state.role).toBe('guest');
@@ -106,7 +104,6 @@ describe('transitionSignaling', () => {
     const { state } = transitionSignaling(busy, {
       type: 'matched',
       role: 'guest',
-      isRecordingAllowed: false,
       iceServers: [],
     });
     expect(state).toEqual({ ...INITIAL_SIGNALING_STATE, role: 'guest' });

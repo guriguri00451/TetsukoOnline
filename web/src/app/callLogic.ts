@@ -70,8 +70,6 @@ export type CallPhase = 'waiting' | 'in-call' | 'stopped';
 export interface CallState {
   phase: CallPhase;
   role: Role | null;
-  /** 双方が録画 OK のときだけ true（matched で Worker が判定した値）。 */
-  isRecordingAllowed: boolean;
 }
 
 export type CallEvent =
@@ -92,7 +90,6 @@ export interface CallTransition {
 export const INITIAL_CALL_STATE: CallState = {
   phase: 'waiting',
   role: null,
-  isRecordingAllowed: false,
 };
 
 const WAITING_STATE: CallState = INITIAL_CALL_STATE;
@@ -127,11 +124,7 @@ function transitionByServerMessage(state: CallState, message: ServerMessage): Ca
   switch (message.type) {
     case 'matched':
       return {
-        state: {
-          phase: 'in-call',
-          role: message.role,
-          isRecordingAllowed: message.isRecordingAllowed,
-        },
+        state: { phase: 'in-call', role: message.role },
         effects: state.phase === 'in-call' ? ['release-peer'] : [],
       };
     case 'peer-left':

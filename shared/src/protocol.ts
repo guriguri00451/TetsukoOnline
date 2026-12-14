@@ -18,6 +18,8 @@ const expressionWeight = z.number().min(0).max(1);
 const quaternion = z.tuple([finiteNumber, finiteNumber, finiteNumber, finiteNumber]);
 const vector3 = z.tuple([finiteNumber, finiteNumber, finiteNumber]);
 
+const roleSchema = z.enum(['host', 'guest']);
+
 const iceServerUrl = z.string().min(1).max(ICE_SERVER_URL_MAX_LENGTH);
 
 export const iceServerSchema = z.strictObject({
@@ -33,11 +35,8 @@ export const signalPayloadSchema = z.union([
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
-  z.strictObject({
-    type: z.literal('queue'),
-    preference: z.enum(['host', 'guest', 'any']),
-    isRecordingOk: z.boolean(),
-  }),
+  // 役割は本人が選んだものだけ。もう一方の役割に回されることはない（司会は常に「徹子」）
+  z.strictObject({ type: z.literal('queue'), role: roleSchema }),
   z.strictObject({ type: z.literal('leave') }),
 ]);
 
@@ -45,9 +44,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('queued') }),
   z.strictObject({
     type: z.literal('matched'),
-    role: z.enum(['host', 'guest']),
-    // 双方が録画 OK のときだけ true（Worker が判定する）。
-    isRecordingAllowed: z.boolean(),
+    role: roleSchema,
     iceServers: z.array(iceServerSchema).max(ICE_SERVERS_MAX_COUNT),
   }),
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
@@ -69,6 +66,7 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('face:lost'), sentAt: finiteNumber }),
 ]);
 
+export type Role = z.infer<typeof roleSchema>;
 export type IceServer = z.infer<typeof iceServerSchema>;
 export type SignalPayload = z.infer<typeof signalPayloadSchema>;
 export type ClientMessage = z.infer<typeof clientMessageSchema>;

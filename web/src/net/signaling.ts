@@ -18,10 +18,10 @@ export interface Signaling {
 }
 
 type QueueMessage = Extract<ClientMessage, { type: 'queue' }>;
-export type QueueRequest = Pick<QueueMessage, 'preference' | 'isRecordingOk'>;
+export type QueueRequest = Pick<QueueMessage, 'role'>;
 
 export interface QueueSignaling extends Signaling {
-  /** 待機キューに入り直す（スキップ・相手の退出のあと）。同じ preference / isRecordingOk を送る。 */
+  /** 待機キューに入り直す（スキップ・相手の退出のあと）。同じ role を送る。 */
   requeue: () => void;
   leave: () => void;
 }

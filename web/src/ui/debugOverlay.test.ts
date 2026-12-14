@@ -79,14 +79,11 @@ describe('formatCallDebugText', () => {
   it('formats role, connection state and latencies', () => {
     const text = formatCallDebugText({
       isInCall: true,
-      isRecordingAllowed: false,
       role: 'host',
       connectionState: 'connected',
       roundTripTimeMs: 24.6,
       jitterBufferDelayMs: null,
     });
-    expect(text).toBe(
-      'state: 通話中  isRecordingAllowed: false\nrole: host  conn: connected\nrtt: 25ms  jitterBuffer: -',
-    );
+    expect(text).toBe('state: 通話中\nrole: host  conn: connected\nrtt: 25ms  jitterBuffer: -');
   });
 });

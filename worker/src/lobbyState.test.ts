@@ -21,8 +21,8 @@ function connected(...ids: string[]): LobbyState {
   return ids.reduce((state, id) => connect(state, id), createLobbyState());
 }
 
-function queued(state: LobbyState, id: string, preference: 'host' | 'guest' | 'any', rec = true) {
-  return queue(state, id, preference, rec, NOW).state;
+function queued(state: LobbyState, id: string, role: 'host' | 'guest') {
+  return queue(state, id, role, NOW).state;
 }
 
 function pairedState(): LobbyState {
@@ -36,17 +36,17 @@ const invalid = (to: string) => ({ to, message: { type: 'error', code: 'invalid-
 
 describe('queue', () => {
   it('returns queued when an idle connection queues', () => {
-    const result = queue(connected('a'), 'a', 'any', true, NOW);
+    const result = queue(connected('a'), 'a', 'host', NOW);
     expect(result.outgoing).toEqual([{ to: 'a', message: { type: 'queued' } }]);
   });
 
   it('is invalid-message when already waiting', () => {
-    const state = queued(connected('a'), 'a', 'any');
-    expect(queue(state, 'a', 'any', true, NOW).outgoing).toEqual([invalid('a')]);
+    const state = queued(connected('a'), 'a', 'host');
+    expect(queue(state, 'a', 'host', NOW).outgoing).toEqual([invalid('a')]);
   });
 
   it('is invalid-message when already paired', () => {
-    expect(queue(pairedState(), 'a', 'any', true, NOW).outgoing).toEqual([invalid('a')]);
+    expect(queue(pairedState(), 'a', 'host', NOW).outgoing).toEqual([invalid('a')]);
   });
 });
 
@@ -56,29 +56,19 @@ describe('matching', () => {
     state = queued(state, 'b', 'guest');
     const { outgoing } = runMatching(state, NOW, ICE);
     expect(outgoing).toEqual([
-      {
-        to: 'a',
-        message: { type: 'matched', role: 'host', isRecordingAllowed: true, iceServers: ICE },
-      },
-      {
-        to: 'b',
-        message: { type: 'matched', role: 'guest', isRecordingAllowed: true, iceServers: ICE },
-      },
+      { to: 'a', message: { type: 'matched', role: 'host', iceServers: ICE } },
+      { to: 'b', message: { type: 'matched', role: 'guest', iceServers: ICE } },
     ]);
   });
 
-  it('disallows recording unless both agree', () => {
-    let state = queued(connected('a', 'b'), 'a', 'any', true);
-    state = queued(state, 'b', 'any', false);
-    const { outgoing } = runMatching(state, NOW + 11_000, ICE);
-    expect(outgoing.map((o) => o.message)).toEqual([
-      expect.objectContaining({ isRecordingAllowed: false }),
-      expect.objectContaining({ isRecordingAllowed: false }),
-    ]);
+  it('does not match two hosts', () => {
+    let state = queued(connected('a', 'b'), 'a', 'host');
+    state = queued(state, 'b', 'host');
+    expect(runMatching(state, NOW, ICE).outgoing).toEqual([]);
   });
 
   it('does not match a single waiting connection', () => {
-    expect(runMatching(queued(connected('a'), 'a', 'any'), NOW, ICE).outgoing).toEqual([]);
+    expect(runMatching(queued(connected('a'), 'a', 'host'), NOW, ICE).outgoing).toEqual([]);
   });
 });
 
@@ -91,7 +81,7 @@ describe('leave', () => {
   });
 
   it('notifies nobody when leaving from the queue', () => {
-    const state = queued(connected('a', 'b'), 'a', 'any');
+    const state = queued(connected('a', 'b'), 'a', 'host');
     const left = leave(state, 'a');
     expect(left.outgoing).toEqual([]);
     expect(left.state.get('a')?.status).toBe('idle');
@@ -107,7 +97,7 @@ describe('disconnect', () => {
   });
 
   it('notifies nobody when a waiting connection disconnects', () => {
-    const state = queued(connected('a'), 'a', 'any');
+    const state = queued(connected('a'), 'a', 'host');
     expect(disconnect(state, 'a').outgoing).toEqual([]);
   });
 });
@@ -132,7 +122,7 @@ describe('applyMatches with a planned snapshot', () => {
     const planned = listWaiting(state);
     const pairs = matchPairs(planned, NOW);
     state = leave(state, 'b').state;
-    state = queue(state, 'b', 'host', true, NOW + 500).state;
+    state = queue(state, 'b', 'host', NOW + 500).state;
 
     const result = applyMatches(state, pairs, ICE, planned);
 
