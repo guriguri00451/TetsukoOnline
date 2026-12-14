@@ -1,0 +1,229 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { PeerMessage } from '@tetsuko/shared';
+import type { TimelineSegment } from '../show/timeline';
+import { parseShowSpeed, ShowRunner, type ShowOutputs } from './showRunner';
+
+const TOPICS = [
+  { id: 'a', text: 'お題A' },
+  { id: 'b', text: 'お題B' },
+];
+
+// 実際の構成表と同じ並びを短くしたもの（opening → topic → ending）
+const TIMELINE: TimelineSegment[] = [
+  { kind: 'opening', durationMs: 1000, label: 'OP' },
+  { kind: 'topic', durationMs: 2000, label: 'お題' },
+  { kind: 'ending', durationMs: 1000, label: 'ED' },
+];
+
+function createOutputs() {
+  const outputs = {
+    media: { play: vi.fn(), stopAll: vi.fn() },
+    scene: { setCameraCut: vi.fn() },
+    overlay: { render: vi.fn(), hide: vi.fn() },
+    send: vi.fn<(message: PeerMessage) => boolean>(() => true),
+    onFinished: vi.fn(),
+  } satisfies ShowOutputs;
+  return outputs;
+}
+
+function createHost(speed = 1) {
+  const outputs = createOutputs();
+  // timeline を差し替えるため、既定の SHOW_TIMELINE ではなく短い構成表を使う
+  const runner = new ShowRunner({
+    role: 'host',
+    topics: TOPICS,
+    random: () => 0,
+    speed,
+    ownProfile: null,
+    outputs,
+    timeline: TIMELINE,
+  });
+  return { runner, outputs };
+}
+
+function createGuest() {
+  const outputs = createOutputs();
+  const runner = new ShowRunner({
+    role: 'guest',
+    topics: TOPICS,
+    random: () => 0,
+    speed: 1,
+    ownProfile: { name: '太郎', title: '', intro: '' },
+    outputs,
+    timeline: TIMELINE,
+  });
+  return { runner, outputs };
+}
+
+describe('ShowRunner 効果の振り分け', () => {
+  it('司会の start で show:segment を送り、OP の音を鳴らす', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    expect(outputs.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'show:segment', index: 0 }),
+    );
+    expect(outputs.media.play).toHaveBeenCalledWith('opening');
+  });
+
+  it('司会のお題トークで show:topic を送る', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.tick(1000);
+    expect(outputs.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'show:topic', topicId: 'a' }),
+    );
+  });
+
+  it('司会の levels で set-camera が scene へ行き、camera メッセージも送られる', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    for (let nowMs = 0; nowMs <= 3000; nowMs += 100) runner.levels(0.5, 0, nowMs);
+    expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('host');
+    expect(outputs.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'camera', cut: 'host' }),
+    );
+  });
+
+  it('ゲストの start で guest:profile を送る', () => {
+    const { runner, outputs } = createGuest();
+    runner.start(0);
+    expect(outputs.send).toHaveBeenCalledWith({
+      type: 'guest:profile',
+      name: '太郎',
+      title: '',
+      intro: '',
+    });
+  });
+
+  it('ゲストは camera を受けて scene へ渡す', () => {
+    const { runner, outputs } = createGuest();
+    runner.start(0);
+    runner.receive({ type: 'camera', cut: 'guest', sentAt: 0 }, 10);
+    expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('guest');
+  });
+
+  it('司会の画面にはお題本文と番組全体の残りが出る', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.tick(1000);
+    expect(outputs.overlay.render).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        kind: 'topic',
+        topicText: 'お題A',
+        remainingMs: 3000,
+        redrawsLeft: 1,
+      }),
+    );
+  });
+
+  it('引き直しは 1 回だけ新しい show:topic を送る', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.tick(1000);
+    runner.redraw(1100);
+    runner.redraw(1200);
+    const topics = outputs.send.mock.calls.filter(([message]) => message.type === 'show:topic');
+    expect(topics.map(([message]) => message)).toEqual([
+      expect.objectContaining({ topicId: 'a' }),
+      expect.objectContaining({ topicId: 'b' }),
+    ]);
+  });
+});
+
+describe('ShowRunner 倍速', () => {
+  it('倍速のときは show:segment の残りを実時間に直して送る', () => {
+    const { runner, outputs } = createHost(10);
+    runner.start(0);
+    expect(outputs.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'show:segment', remainingMs: 100 }),
+    );
+  });
+});
+
+describe('ShowRunner reset', () => {
+  it('reset で stop-media・wide・オーバーレイ非表示になる', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.reset();
+    expect(outputs.media.stopAll).toHaveBeenCalledTimes(1);
+    expect(outputs.scene.setCameraCut).toHaveBeenLastCalledWith('wide');
+    expect(outputs.overlay.hide).toHaveBeenCalledTimes(1);
+  });
+
+  it('reset 後に届いた古いメッセージでは再開しない', () => {
+    const { runner, outputs } = createGuest();
+    runner.start(0);
+    runner.reset();
+    outputs.media.play.mockClear();
+    runner.receive({ type: 'show:segment', index: 0, remainingMs: 1000, sentAt: 0 }, 10);
+    expect(outputs.media.play).not.toHaveBeenCalled();
+  });
+});
+
+describe('ShowRunner finished', () => {
+  it('司会は構成表の最後まで進むと onFinished が 1 回だけ呼ばれる', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.tick(4000);
+    runner.tick(4100);
+    expect(outputs.onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it('ゲストは最後のパートの残りが 0 になると onFinished が 1 回だけ呼ばれる', () => {
+    const { runner, outputs } = createGuest();
+    runner.start(0);
+    runner.receive({ type: 'show:segment', index: 2, remainingMs: 1000, sentAt: 0 }, 0);
+    runner.tick(1000);
+    runner.tick(1100);
+    expect(outputs.onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it('onFinished の中で reset しても状態が上書きされず、以降の tick で再度呼ばれない', () => {
+    const { runner, outputs } = createHost();
+    outputs.onFinished.mockImplementation(() => runner.reset());
+    runner.start(0);
+    runner.tick(4000);
+    runner.tick(4100);
+    expect(outputs.onFinished).toHaveBeenCalledTimes(1);
+    expect(runner.getDebugInfo()).toBeNull();
+  });
+});
+
+describe('ShowRunner 補助', () => {
+  it('最後のパートの間だけ isInFinalSegment が true', () => {
+    const { runner } = createGuest();
+    runner.start(0);
+    runner.receive({ type: 'show:segment', index: 1, remainingMs: 1000, sentAt: 0 }, 0);
+    expect(runner.isInFinalSegment()).toBe(false);
+    runner.receive({ type: 'show:segment', index: 2, remainingMs: 1000, sentAt: 0 }, 0);
+    expect(runner.isInFinalSegment()).toBe(true);
+  });
+
+  it('デバッグ表示用に今のパートとカットを返す', () => {
+    const { runner } = createHost();
+    runner.start(0);
+    expect(runner.getDebugInfo()).toEqual({ segmentLabel: 'OP', cut: 'wide' });
+  });
+});
+
+describe('parseShowSpeed', () => {
+  it.each([
+    ['10', 10],
+    ['1', 1],
+    ['60', 60],
+    ['2.5', 2.5],
+  ])('開発ビルドで %s は %d になる', (value, expected) => {
+    expect(parseShowSpeed(value, true)).toBe(expected);
+  });
+
+  it.each([null, '', '0', '0.5', '61', '-3', 'abc', 'Infinity', 'NaN'])(
+    '開発ビルドで不正な値 %s は 1 になる',
+    (value) => {
+      expect(parseShowSpeed(value, true)).toBe(1);
+    },
+  );
+
+  it('本番ビルドでは有効な値でも 1 になる', () => {
+    expect(parseShowSpeed('10', false)).toBe(1);
+  });
+});

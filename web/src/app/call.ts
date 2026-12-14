@@ -34,11 +34,35 @@ export interface CallOptions extends QueueRequest {
   /** 相手の映像が有効かどうか。false のとき相手のアバターから顔を外す */
   onRemoteVideoActive: (isActive: boolean) => void;
   onError: (context: string, detail: string) => void;
+  /** DataChannel が開いた（番組の開始合図） */
+  onChannelOpen?: () => void;
+  /** 番組用の PeerMessage（show:segment / show:topic / camera / guest:profile）。向きの検証は受け側 */
+  onShowMessage?: (message: ShowPeerMessage) => void;
   /** 自動再生がブロックされ、クリックが要る間 true */
   onAudioBlocked: (isBlocked: boolean) => void;
 }
 
+export type ShowPeerMessage = Extract<
+  PeerMessage,
+  { type: 'show:segment' | 'show:topic' | 'camera' | 'guest:profile' }
+>;
+
+const SHOW_MESSAGE_TYPES: readonly PeerMessage['type'][] = [
+  'show:segment',
+  'show:topic',
+  'camera',
+  'guest:profile',
+];
+
+function isShowMessage(message: PeerMessage): message is ShowPeerMessage {
+  return SHOW_MESSAGE_TYPES.includes(message.type);
+}
+
 export interface Call {
+  /** 開いていないチャネルへは送れず false */
+  sendPeerMessage: (message: PeerMessage) => boolean;
+  /** 相手の音声（音量解析用）。未受信・切断後は null */
+  getRemoteAudioStream: () => MediaStream | null;
   sendLocalFace: (
     face: { target: HeadTarget; expression: ExpressionWeights } | null,
     nowMs: number,
@@ -68,6 +92,7 @@ export function startCall(options: CallOptions): Call {
   let poseBuffer = new PoseDelayBuffer(options.poseDelayMs);
   let isDisposed = false;
   let isErrorShown = false;
+  let remoteAudioStream: MediaStream | null = null;
 
   const videoTrack = options.faceCanvas.captureStream(VIDEO_CAPTURE_FPS).getVideoTracks()[0];
   if (videoTrack === undefined) throw new Error('顔の映像トラックを作れませんでした');
@@ -103,7 +128,8 @@ export function startCall(options: CallOptions): Call {
       return;
     }
     // Chrome は <audio> に繋がない MediaStream の音を鳴らさないことがある（TECH 6.2）
-    options.remoteAudio.srcObject = new MediaStream([track]);
+    remoteAudioStream = new MediaStream([track]);
+    options.remoteAudio.srcObject = remoteAudioStream;
     playRemoteAudio();
   };
 
@@ -111,6 +137,7 @@ export function startCall(options: CallOptions): Call {
     peer.close();
     options.remoteVideo.srcObject = null;
     options.remoteAudio.srcObject = null;
+    remoteAudioStream = null;
     options.onRemoteVideoActive(false);
     options.onAudioBlocked(false);
     // 相手の首・口を rest に戻す。溜まっていた古い姿勢は捨てる
@@ -149,6 +176,7 @@ export function startCall(options: CallOptions): Call {
     const nowMs = performance.now();
     if (message.type === 'pose') poseBuffer.push(decodePose(message), nowMs);
     else if (message.type === 'face:lost') poseBuffer.push(createLostPoseSample(), nowMs);
+    else if (isShowMessage(message)) options.onShowMessage?.(message);
   };
 
   const peer: Peer = createPeer({
@@ -157,6 +185,7 @@ export function startCall(options: CallOptions): Call {
     sendSignal: (payload) => signaling.sendSignal(payload),
     onRemoteTrack: attachRemoteTrack,
     onPeerMessage: handlePeerMessage,
+    onChannelOpen: () => options.onChannelOpen?.(),
     onConnectionStateChange: (state) => {
       connectionState = state;
     },
@@ -201,6 +230,8 @@ export function startCall(options: CallOptions): Call {
   }, STATS_INTERVAL_MS);
 
   return {
+    sendPeerMessage: (message) => peer.sendPeerMessage(message),
+    getRemoteAudioStream: () => remoteAudioStream,
     sendLocalFace: (face, nowMs) => sender.tick(face, nowMs),
     takeRemotePose: (nowMs) => poseBuffer.take(nowMs),
     resumeAudio: playRemoteAudio,

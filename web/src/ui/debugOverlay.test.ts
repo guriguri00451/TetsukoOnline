@@ -36,6 +36,22 @@ describe('formatDebugText', () => {
     expect(text).toContain('face: SKIPPED(横向きすぎ)');
     expect(text).toContain('mirror: ON');
   });
+  it('番組の進行中は今のパートとカットを出す', () => {
+    const text = formatDebugText({
+      inferenceFps: 0,
+      renderFps: 0,
+      yawDeg: null,
+      pitchDeg: null,
+      jawOpen: 0,
+      mouthPucker: 0,
+      mouthSmile: 0,
+      jawDropCm: 0,
+      status: 'LOST',
+      isMirrored: false,
+      show: { segmentLabel: 'お題トーク', cut: 'host' },
+    });
+    expect(text).toContain('show: お題トーク  cut: host');
+  });
 });
 
 describe('FpsCounter', () => {

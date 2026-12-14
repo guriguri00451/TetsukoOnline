@@ -25,6 +25,19 @@ import {
   setHeadPose,
 } from './studio';
 import { startCall, type Call } from './app/call';
+import {
+  createAudioLevelReaderFactory,
+  LevelMonitor,
+  loadShowAssets,
+  type ShowAssets,
+} from './app/showAssets';
+import { parseShowSpeed, ShowRunner, type ShowDebugInfo } from './app/showRunner';
+import {
+  getShowOverlay,
+  hideShowOverlay,
+  onRedrawClick,
+  renderShowOverlay,
+} from './ui/showOverlay';
 import type { CallState } from './app/callLogic';
 import { createCallStage, type CallStage } from './app/callStage';
 import { parsePoseDelay } from './app/remotePose';
@@ -32,6 +45,7 @@ import { MIC_CONSTRAINTS } from './net/peer';
 import { FpsCounter, formatDebugText } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
 import type { Role } from '@tetsuko/shared';
+import type { CameraCut } from './show/cameraDirector';
 import type { GuestProfile } from './ui/lobbyForm';
 import {
   getLobbyScreen,
@@ -197,6 +211,7 @@ async function main(): Promise<void> {
     current = stepTowardTarget(current, target);
     currentExpression = stepExpression(currentExpression, targetExpression);
     const activeCall = session.getCall();
+    session.tickShow(performance.now());
     if (activeCall) {
       stage.applyLocal(current, currentExpression);
       activeCall.sendLocalFace(
@@ -221,6 +236,7 @@ async function main(): Promise<void> {
       status,
       isMirrored,
       call: activeCall?.getDebugInfo(),
+      show: session.getShowDebugInfo() ?? undefined,
     });
     requestAnimationFrame(renderLoop);
   };
@@ -241,7 +257,10 @@ async function main(): Promise<void> {
 
 interface SessionOptions {
   stage: CallStage;
-  studio: { setSeatsVisible: (isVisible: boolean) => void };
+  studio: {
+    setSeatsVisible: (isVisible: boolean) => void;
+    setCameraCut: (cut: CameraCut) => void;
+  };
   previewAvatar: { visible: boolean };
   faceCanvas: HTMLCanvasElement;
   remoteVideo: HTMLVideoElement;
@@ -249,8 +268,11 @@ interface SessionOptions {
 
 interface Session {
   getCall: () => Call | null;
-  /** ゲストで待機中の検証済みプロフィール（司会は null）。送信は T-310 */
+  /** ゲストで待機中の検証済みプロフィール（司会は null） */
   getGuestProfile: () => GuestProfile | null;
+  /** 毎フレーム呼ぶ。番組の時計を進め、司会は音量を読んで自動カメラへ渡す */
+  tickShow: (nowMs: number) => void;
+  getShowDebugInfo: () => ShowDebugInfo | null;
   dispose: () => void;
 }
 
@@ -269,7 +291,17 @@ function createSession(options: SessionOptions): Session {
   let microphone: MediaStream | null = null;
   let isStarting = false;
 
-  // ゲストで待機するときの検証済みプロフィール。送信は T-310
+  const showOverlay = getShowOverlay();
+  // 倍速は開発ビルドの司会だけ（ゲストは司会の show:segment に従う）
+  const showSpeed = parseShowSpeed(
+    new URLSearchParams(window.location.search).get('showSpeed'),
+    import.meta.env.DEV,
+  );
+  let audioContext: AudioContext | null = null;
+  let runner: ShowRunner | null = null;
+  let levelMonitor: LevelMonitor | null = null;
+
+  // ゲストで待機するときの検証済みプロフィール。DataChannel が開いたら司会へ送る
   let guestProfile: GuestProfile | null = null;
 
   // マイク許可待ちの間に二重に押されないようにする（ゲストボタンは入力が不正でも止まる）
@@ -293,10 +325,29 @@ function createSession(options: SessionOptions): Session {
     } else {
       setLobbyState(lobby, 'waiting');
       setNotice(noticeElement, null);
+      // 司会がエンディングの終わりで先に leave すると、ゲストには退出として届く。番組の終わりとして扱う
+      if (runner?.isInFinalSegment()) finishShow();
+      else runner?.reset();
     }
   };
 
+  // 両者とも leave してトップへ戻る（待機には戻らない）
+  const finishShow = (): void => {
+    const finishedCall = call;
+    if (finishedCall === null) return;
+    runner?.reset();
+    finishedCall.stop();
+    endCall();
+    showTop();
+  };
+
   const endCall = (): void => {
+    runner?.reset();
+    runner = null;
+    levelMonitor?.dispose();
+    levelMonitor = null;
+    void audioContext?.close();
+    audioContext = null;
     call?.dispose();
     call = null;
     if (microphone) for (const track of microphone.getTracks()) track.stop();
@@ -304,10 +355,34 @@ function createSession(options: SessionOptions): Session {
     options.stage.setRemoteVideoActive(false);
   };
 
+  const createRunner = (role: Role, assets: ShowAssets): ShowRunner =>
+    new ShowRunner({
+      role,
+      topics: assets.topics,
+      random: Math.random,
+      speed: showSpeed,
+      ownProfile: role === 'guest' ? guestProfile : null,
+      outputs: {
+        media: assets.media,
+        scene: options.studio,
+        overlay: {
+          render: (state) => renderShowOverlay(showOverlay, state),
+          hide: () => hideShowOverlay(showOverlay),
+        },
+        send: (message) => call?.sendPeerMessage(message) ?? false,
+        onFinished: finishShow,
+      },
+    });
+
   const begin = async (role: Role): Promise<void> => {
     isStarting = true;
     setButtonsDisabled(true);
     try {
+      // 自動再生の制約のため、クリックと同じ同期区間で作る（await より前）
+      const context = new AudioContext();
+      audioContext = context;
+      await context.resume();
+      const assets = await loadShowAssets(context);
       microphone = await startMicrophone();
       const microphoneTrack = microphone.getAudioTracks()[0];
       if (microphoneTrack === undefined) throw new Error('マイクのトラックを取得できませんでした');
@@ -315,6 +390,10 @@ function createSession(options: SessionOptions): Session {
       options.studio.setSeatsVisible(true);
       lobby.waitingText.textContent = waitingMessage(role);
       setLobbyState(lobby, 'waiting');
+      runner = createRunner(role, assets);
+      if (role === 'host') {
+        levelMonitor = new LevelMonitor(microphone, createAudioLevelReaderFactory(context));
+      }
       call = startCall({
         role,
         faceCanvas: options.faceCanvas,
@@ -328,6 +407,8 @@ function createSession(options: SessionOptions): Session {
         onAudioBlocked: (isBlocked) => {
           audioPrompt.hidden = !isBlocked;
         },
+        onChannelOpen: () => runner?.start(performance.now()),
+        onShowMessage: (message) => runner?.receive(message, performance.now()),
       });
     } catch (error) {
       endCall();
@@ -359,6 +440,7 @@ function createSession(options: SessionOptions): Session {
     endCall();
     showTop();
   });
+  onRedrawClick(showOverlay, () => runner?.redraw(performance.now()));
   lobby.skipButton.addEventListener('click', () => call?.skip());
   // 自動再生ブロックの解除はユーザー操作の中でしか通らない。画面のどこをクリックしても再開する
   window.addEventListener('pointerdown', () => {
@@ -369,6 +451,15 @@ function createSession(options: SessionOptions): Session {
   return {
     getCall: () => call,
     getGuestProfile: () => guestProfile,
+    tickShow: (nowMs) => {
+      const activeRunner = runner;
+      if (activeRunner === null) return;
+      activeRunner.tick(nowMs);
+      if (levelMonitor === null || call === null) return;
+      const { ownLevel, remoteLevel } = levelMonitor.read(call.getRemoteAudioStream());
+      activeRunner.levels(ownLevel, remoteLevel, nowMs);
+    },
+    getShowDebugInfo: () => runner?.getDebugInfo() ?? null,
     dispose: () => {
       endCall();
     },

@@ -32,6 +32,8 @@ export interface PeerOptions {
   sendSignal: (payload: SignalPayload) => void;
   onRemoteTrack: (track: MediaStreamTrack, streams: readonly MediaStream[]) => void;
   onPeerMessage: (message: PeerMessage) => void;
+  /** DataChannel が開いたとき（接続ごとに 1 回）。番組の開始に使う。 */
+  onChannelOpen?: () => void;
   onConnectionFailed: () => void;
   /** デバッグ表示用。failed の検知は onConnectionFailed を使う。 */
   onConnectionStateChange?: (state: RTCPeerConnectionState) => void;
@@ -62,6 +64,15 @@ export function createPeer(options: PeerOptions): Peer {
 
   const bindChannel = (next: RTCDataChannel): void => {
     channel = next;
+    // datachannel イベントの時点で既に open のことがあるので、両方を見て 1 回だけ通知する
+    let isOpenNotified = false;
+    const notifyOpen = (): void => {
+      if (isOpenNotified || channel !== next) return;
+      isOpenNotified = true;
+      options.onChannelOpen?.();
+    };
+    if (next.readyState === 'open') notifyOpen();
+    else next.addEventListener('open', notifyOpen);
     next.addEventListener('message', (event: MessageEvent<unknown>) => {
       const result = parsePeerMessage(event.data);
       if (result.ok) options.onPeerMessage(result.message);

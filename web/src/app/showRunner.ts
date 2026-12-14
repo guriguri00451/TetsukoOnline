@@ -1,0 +1,179 @@
+import type { PeerMessage, Role } from '@tetsuko/shared';
+import type { CameraCut } from '../show/cameraDirector';
+import type { MediaKey } from '../show/media';
+import {
+  createShowState,
+  transitionShow,
+  type GuestProfile,
+  type ShowEffect,
+  type ShowEvent,
+  type ShowState,
+} from '../show/showController';
+import type { TimelineSegment } from '../show/timeline';
+import { findTopic, type Topic } from '../show/topics';
+import type { ShowOverlayState } from '../ui/showOverlay';
+
+export const MIN_SHOW_SPEED = 1;
+export const MAX_SHOW_SPEED = 60;
+
+/**
+ * `?showSpeed=N`（司会の時計の倍速）。本番ビルドでは無視する（番組を早回しできてしまうため）。
+ * 1〜60 の数値だけ許可し、それ以外は 1。
+ */
+export function parseShowSpeed(value: string | null, isDev: boolean): number {
+  if (!isDev || value === null || value.trim() === '') return MIN_SHOW_SPEED;
+  const speed = Number(value);
+  const isValid = Number.isFinite(speed) && speed >= MIN_SHOW_SPEED && speed <= MAX_SHOW_SPEED;
+  return isValid ? speed : MIN_SHOW_SPEED;
+}
+
+/** 効果の出力先。実体（MediaPlayer・StudioScene・DOM・DataChannel）は main 側で注入する */
+export interface ShowOutputs {
+  media: { play: (key: MediaKey) => void; stopAll: () => void };
+  scene: { setCameraCut: (cut: CameraCut) => void };
+  overlay: { render: (state: ShowOverlayState) => void; hide: () => void };
+  /** 送れなかった（チャネルが開いていない）ときは false */
+  send: (message: PeerMessage) => boolean;
+  onFinished: () => void;
+}
+
+export interface ShowRunnerOptions {
+  role: Role;
+  topics: readonly Topic[];
+  random: () => number;
+  speed: number;
+  ownProfile: GuestProfile | null;
+  outputs: ShowOutputs;
+  /** テスト用。省略時は SPEC 6.1 の構成表 */
+  timeline?: readonly TimelineSegment[];
+}
+
+export interface ShowDebugInfo {
+  segmentLabel: string;
+  cut: CameraCut;
+}
+
+/** showController の状態機械を持ち、効果を出力先へ振り分ける。状態機械の外の副作用はここだけ */
+export class ShowRunner {
+  private state: ShowState;
+
+  constructor(private readonly options: ShowRunnerOptions) {
+    this.state = createShowState({
+      role: options.role,
+      topics: options.topics,
+      random: options.random,
+      speed: options.speed,
+      timeline: options.timeline,
+      ownProfile: options.ownProfile,
+    });
+  }
+
+  start(nowMs: number): void {
+    this.dispatch({ type: 'start', nowMs });
+  }
+
+  /** 毎フレーム呼ぶ。状態を進めたあと、表示も更新する */
+  tick(nowMs: number): void {
+    this.dispatch({ type: 'tick', nowMs });
+    this.render(nowMs);
+  }
+
+  receive(message: PeerMessage, nowMs: number): void {
+    this.dispatch({ type: 'peer-message', message, nowMs });
+  }
+
+  redraw(nowMs: number): void {
+    this.dispatch({ type: 'redraw', nowMs });
+  }
+
+  levels(hostLevel: number, guestLevel: number, nowMs: number): void {
+    this.dispatch({ type: 'levels', hostLevel, guestLevel, nowMs });
+  }
+
+  /** スキップ・相手の退出・トップへ戻るとき。以降は次の start まで古いメッセージを無視する */
+  reset(): void {
+    this.dispatch({ type: 'reset' });
+    this.options.outputs.overlay.hide();
+  }
+
+  /**
+   * 最後のパート（エンディング）の最中か。ゲストは司会より少し遅れて終わるため、
+   * 先に司会が leave した場合を「退出」ではなく「番組の終わり」として扱うのに使う
+   */
+  isInFinalSegment(): boolean {
+    const { phase, segmentIndex, config } = this.state;
+    return phase === 'running' && segmentIndex === config.timeline.length - 1;
+  }
+
+  getDebugInfo(): ShowDebugInfo | null {
+    const { phase, segmentIndex, config, cut } = this.state;
+    if (phase === 'idle' || segmentIndex === null) return null;
+    return { segmentLabel: config.timeline[segmentIndex]?.label ?? '-', cut };
+  }
+
+  private dispatch(event: ShowEvent): void {
+    const transition = transitionShow(this.state, event);
+    // 効果の中（finished → 呼び出し側が reset）で状態が差し替わっても上書きされないよう、先に代入する
+    this.state = transition.state;
+    for (const effect of transition.effects) this.runEffect(effect);
+  }
+
+  private runEffect(effect: ShowEffect): void {
+    const { outputs, speed } = this.options;
+    switch (effect.type) {
+      case 'send':
+        if (!outputs.send(this.scaleForSpeed(effect.message, speed))) {
+          console.warn(
+            `[show] ${effect.message.type} を送れませんでした（チャネルが閉じています）`,
+          );
+        }
+        return;
+      case 'play-media':
+        outputs.media.play(effect.key);
+        return;
+      case 'stop-media':
+        outputs.media.stopAll();
+        return;
+      case 'set-camera':
+        outputs.scene.setCameraCut(effect.cut);
+        return;
+      case 'finished':
+        outputs.onFinished();
+        return;
+    }
+  }
+
+  /**
+   * 倍速時はゲストの時計も同じ速さで進めたいので、残り時間を実時間に直して送る。
+   * ゲストは倍率を持たず司会の show:segment にだけ従う（開発用。speed=1 では素通し）
+   */
+  private scaleForSpeed(message: PeerMessage, speed: number): PeerMessage {
+    if (message.type !== 'show:segment' || speed === 1) return message;
+    return { ...message, remainingMs: message.remainingMs / speed };
+  }
+
+  private render(nowMs: number): void {
+    const { state } = this;
+    const { outputs } = this.options;
+    if (state.phase === 'idle' || state.segmentIndex === null) return;
+    const segment = state.config.timeline[state.segmentIndex];
+    const remainingMs =
+      state.role === 'host'
+        ? state.hostClock?.totalRemainingMs(nowMs)
+        : state.guestClock.totalRemainingMs(nowMs);
+    if (!segment || remainingMs === null || remainingMs === undefined) return;
+    const topicText = state.topic
+      ? (findTopic(this.options.topics, state.topic.topicId)?.text ?? null)
+      : null;
+    outputs.overlay.render({
+      kind: segment.kind,
+      label: segment.label,
+      // 番組全体の残り（パートの残りではない）
+      remainingMs,
+      role: state.role,
+      guestProfile: state.guestProfile,
+      topicText: segment.kind === 'topic' ? topicText : null,
+      redrawsLeft: state.topic?.redraw.remaining ?? 0,
+    });
+  }
+}
