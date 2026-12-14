@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "npm run dev -w web",
     "dev:worker": "npm run dev -w worker",
+    "generate:audio": "node scripts/generate-placeholder-audio.mjs",
     "build": "npm run build -w web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
