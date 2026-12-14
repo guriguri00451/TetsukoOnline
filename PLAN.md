@@ -68,7 +68,7 @@ T-206 ────────────────────────�
 - 触ってよいファイル：`worker/src/turn.ts`、`worker/src/turn.test.ts`、`worker/src/lobby.ts`、`worker/src/index.ts`、`worker/.dev.vars.example`
 - 完成の条件：`npm test -- turn` と `npm run lint && npm run typecheck && npm run build` が通る。テスト（fetch はモック）：正常応答から iceServers を作る、シークレット欠如で STUN のみ・fetch を呼ばない、API の 4xx/5xx・不正な JSON・タイムアウトで STUN のみ
 - 依存：T-203
-- 状態：dispatched
+- 状態：completed
 
 ### T-205 クライアントの通話フローを待機キューに置き換える
 - 種類：logic
@@ -104,7 +104,7 @@ T-206 ────────────────────────�
   - デバッグ表示に 待機中/通話中・`isRecordingAllowed` を追加
   - 旧メッセージ（`join` / `joined` / `peer-joined` / `room-full`）と `?room=` の処理を shared・web から削除
   - SPEC 8 章・TECH 5 章に「固定ルームの廃止」「直前の相手の除外」を反映
-- 触ってよいファイル：`web/src/main.ts`、`web/index.html`、`web/src/app/**`、`web/src/ui/**`、`web/src/studio/**`（ステージ切り替えに必要な最小限）、`shared/src/protocol*.ts`（旧メッセージの削除のみ）、`docs/SPEC.md`、`docs/TECH.md`
+- 触ってよいファイル：`web/src/main.ts`、`web/index.html`、`web/src/app/**`、`web/src/ui/**`、`web/src/studio/**`（ステージ切り替えに必要な最小限）、`web/src/net/**`（旧 join フローの削除のみ）、`shared/src/protocol*.ts`・`worker/src/lobby.ts`（旧メッセージ `join`/`joined`/`peer-joined`/`room-full` の削除のみ）、`docs/SPEC.md`、`docs/TECH.md`
 - 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。`npm run dev:worker` と `npm run dev` を起動し `/ws` が 101 を返す
 - 見た目の条件：同じ PC の Chrome で 1280px。人間が確認：
   1. 2 タブで「どちらでも」→ 自動で組まれ、M1 と同じく顔・口・声が届く
@@ -113,7 +113,7 @@ T-206 ────────────────────────�
   4. 待機中に「やめる」→ トップへ戻る。タブを閉じると相手は待機に戻る
   5. 呼び名が空だと「待機する」が押せない（理由が表示される）
 - 依存：T-203、T-204、T-205、T-206
-- 状態：pending
+- 状態：dispatched
 
 ---
 
