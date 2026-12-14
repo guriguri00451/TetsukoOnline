@@ -1,0 +1,160 @@
+import {
+  parsePeerMessage,
+  type PeerMessage,
+  type ServerMessage,
+  type SignalPayload,
+} from '@tetsuko/shared';
+import {
+  INITIAL_SIGNALING_STATE,
+  transitionSignaling,
+  type SignalingAction,
+  type SignalingState,
+} from './signalingState';
+
+export const STUN_SERVER_URL = 'stun:stun.cloudflare.com:3478';
+export const VIDEO_MAX_BITRATE_BPS = 1_000_000;
+export const VIDEO_CAPTURE_FPS = 30;
+export const VIDEO_CONTENT_HINT = 'detail';
+export const DATA_CHANNEL_LABEL = 'peer';
+// echoCancellation / noiseSuppression は getUserMedia 側で効くので、呼び出し側がこれを渡す。
+export const MIC_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+};
+// payload に sdpMid が無いので行番号で指す。BUNDLE 前提で全 m-line が同じトランスポートを使うため 0 で足りる。
+const CANDIDATE_MLINE_INDEX = 0;
+
+export interface PeerOptions {
+  /** `canvas.captureStream(VIDEO_CAPTURE_FPS)` 由来の映像トラック。 */
+  videoTrack: MediaStreamTrack;
+  audioTrack: MediaStreamTrack;
+  sendSignal: (payload: SignalPayload) => void;
+  onRemoteTrack: (track: MediaStreamTrack, streams: readonly MediaStream[]) => void;
+  onPeerMessage: (message: PeerMessage) => void;
+  onConnectionFailed: () => void;
+  onError: (reason: string) => void;
+}
+
+export interface Peer {
+  handleServerMessage: (message: ServerMessage) => void;
+  sendPeerMessage: (message: PeerMessage) => boolean;
+  close: () => void;
+}
+
+export function createPeer(options: PeerOptions): Peer {
+  let signalingState: SignalingState = INITIAL_SIGNALING_STATE;
+  let connection: RTCPeerConnection | null = null;
+  let channel: RTCDataChannel | null = null;
+  // description 適用は非同期なので、後続の candidate が追い越さないよう直列化する。
+  let queue: Promise<void> = Promise.resolve();
+
+  const reportError = (reason: string, error?: unknown): void => {
+    const detail = error instanceof Error ? `: ${error.message}` : '';
+    options.onError(`${reason}${detail}`);
+  };
+
+  const bindChannel = (next: RTCDataChannel): void => {
+    channel = next;
+    next.addEventListener('message', (event: MessageEvent<unknown>) => {
+      const result = parsePeerMessage(event.data);
+      if (result.ok) options.onPeerMessage(result.message);
+      else reportError(`invalid peer message: ${result.reason}`);
+    });
+  };
+
+  const limitVideoBitrate = async (target: RTCPeerConnection): Promise<void> => {
+    const sender = target.getSenders().find((s) => s.track === options.videoTrack);
+    if (!sender) return;
+    const parameters = sender.getParameters();
+    // description 適用前は encodings が空なので、設定後に呼ぶこと。
+    const [encoding] = parameters.encodings;
+    if (!encoding) return;
+    encoding.maxBitrate = VIDEO_MAX_BITRATE_BPS;
+    await sender.setParameters(parameters);
+  };
+
+  const ensureConnection = (): RTCPeerConnection => {
+    if (connection) return connection;
+    const created = new RTCPeerConnection({ iceServers: [{ urls: STUN_SERVER_URL }] });
+    options.videoTrack.contentHint = VIDEO_CONTENT_HINT;
+    created.addTrack(options.videoTrack);
+    created.addTrack(options.audioTrack);
+    created.addEventListener('icecandidate', (event) => {
+      if (event.candidate) options.sendSignal({ candidate: event.candidate.candidate });
+    });
+    created.addEventListener('track', (event) => options.onRemoteTrack(event.track, event.streams));
+    created.addEventListener('datachannel', (event) => bindChannel(event.channel));
+    created.addEventListener('connectionstatechange', () => {
+      if (created.connectionState === 'failed') options.onConnectionFailed();
+    });
+    connection = created;
+    return created;
+  };
+
+  const resetConnection = (): void => {
+    channel?.close();
+    connection?.close();
+    channel = null;
+    connection = null;
+  };
+
+  const sendLocalDescription = (target: RTCPeerConnection): void => {
+    const sdp = target.localDescription?.sdp;
+    if (sdp) options.sendSignal({ sdp });
+  };
+
+  const execute = async (action: SignalingAction): Promise<void> => {
+    switch (action.type) {
+      case 'reset-peer':
+        resetConnection();
+        return;
+      case 'create-offer': {
+        const target = ensureConnection();
+        // reliable・ordered は既定値。明示しておくと意図が読める。
+        bindChannel(target.createDataChannel(DATA_CHANNEL_LABEL, { ordered: true }));
+        await target.setLocalDescription(await target.createOffer());
+        await limitVideoBitrate(target);
+        sendLocalDescription(target);
+        return;
+      }
+      case 'apply-offer': {
+        const target = ensureConnection();
+        await target.setRemoteDescription({ type: 'offer', sdp: action.sdp });
+        await target.setLocalDescription(await target.createAnswer());
+        await limitVideoBitrate(target);
+        sendLocalDescription(target);
+        return;
+      }
+      case 'apply-answer':
+        await ensureConnection().setRemoteDescription({ type: 'answer', sdp: action.sdp });
+        return;
+      case 'add-candidate':
+        await ensureConnection().addIceCandidate({
+          candidate: action.candidate,
+          sdpMLineIndex: CANDIDATE_MLINE_INDEX,
+        });
+        return;
+      case 'fail':
+        reportError(action.reason);
+        return;
+    }
+  };
+
+  return {
+    handleServerMessage: (message) => {
+      const transition = transitionSignaling(signalingState, message);
+      signalingState = transition.state;
+      for (const action of transition.actions) {
+        queue = queue
+          .then(() => execute(action))
+          .catch((error: unknown) => reportError(`${action.type} failed`, error));
+      }
+    },
+    sendPeerMessage: (message) => {
+      if (channel?.readyState !== 'open') return false;
+      channel.send(JSON.stringify(message));
+      return true;
+    },
+    close: resetConnection,
+  };
+}
