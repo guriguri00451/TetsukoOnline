@@ -93,6 +93,8 @@ export interface DebugInfo {
   isMirrored: boolean;
   /** 待機・通話中だけ入る。無ければ M0 と同じ表示 */
   call?: CallDebugInfo;
+  /** 番組の進行中だけ入る */
+  show?: { segmentLabel: string; cut: string };
 }
 
 const STATUS_LABELS: Record<FaceStatus, string> = {
@@ -116,5 +118,6 @@ export function formatDebugText(info: DebugInfo): string {
     `mirror: ${info.isMirrored ? 'ON' : 'OFF'} (M)`,
   ];
   if (info.call) lines.push(formatCallDebugText(info.call));
+  if (info.show) lines.push(`show: ${info.show.segmentLabel}  cut: ${info.show.cut}`);
   return lines.join('\n');
 }

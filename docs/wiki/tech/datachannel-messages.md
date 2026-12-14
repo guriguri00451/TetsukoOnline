@@ -16,7 +16,7 @@ DataChannel は 1 本、reliable・ordered。型は `shared/protocol.ts`。
 |---|---|---|
 | `pose` | 双方 | クォータニオン、平行移動、送信時刻。M1 で `jawOpen`・`mouthPucker`・`mouthSmile`（各 0〜1）を加える（[口まわり](/tech/mouth-expression.md)） |
 | `face:lost` | 双方 | 顔を見失った。受信側は首を正面に戻す |
-| `profile` | ゲスト→司会 | [カンペ](/spec/cue-card-intro.md)用プロフィール。接続直後に 1 回 |
+| `guest:profile` | ゲスト→司会 | [カンペ](/spec/cue-card-intro.md)用プロフィール（呼び名 20・肩書き 20・紹介 60 字まで）。チャネルが開いた直後に 1 回 |
 | `show:segment` | 司会→ゲスト | コーナー番号と、そのコーナーの残り ms。ゲストは受け取った値から自分の時計で残り時間を出す（5 分ならずれは気にならないので時計同期はしない） |
 | `show:topic` | 司会→ゲスト | お題 ID（引き直し時も同じ） |
 | `camera` | 司会→ゲスト | `wide` / `host` / `guest` |

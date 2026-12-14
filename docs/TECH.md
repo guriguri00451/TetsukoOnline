@@ -109,6 +109,7 @@ DataChannel は 1 本、reliable・ordered で開く。姿勢は小さいので 
 | `show:segment` | 司会→ゲスト | コーナー番号、そのコーナーの残り ms |
 | `show:topic` | 司会→ゲスト | お題 ID（引き直し時も同じ） |
 | `camera` | 司会→ゲスト | `wide` / `host` / `guest` |
+| `guest:profile` | ゲスト→司会 | 呼び名・肩書き・紹介してほしいこと。チャネルが開いた直後に 1 回。司会のカンペ用 |
 | `rec:state` | 双方 | 録画の開始・停止（相手にも「収録中」を出すため） |
 
 - 相手から受け取った文字列を表示するときは `textContent` を使う（`innerHTML` 禁止）
@@ -120,6 +121,10 @@ DataChannel は 1 本、reliable・ordered で開く。姿勢は小さいので 
 - 司会側が `show/timeline.ts` の構成表（SPEC 6.1 の表をそのままデータにしたもの）に沿ってタイマーを回し、コーナーが変わるたびに `show:segment` を送る
 - ゲスト側は受け取った「残り ms」から自分の時計で残り時間を表示する。5 分ならずれは気にならないので、時計の同期はしない
 - 秒数は構成表のデータを書き換えるだけで調整できるようにする（SPEC 6.1「テストプレイで調整」）
+- 実装：`show/showController.ts` の `transitionShow(state, event) => { state, effects }` が状態機械（副作用なし）。`app/showRunner.ts` が効果を出力先（`MediaPlayer`・`StudioScene.setCameraCut`・`showOverlay`・DataChannel 送信）へ振り分け、`finished` で `onFinished` を 1 回呼ぶ。`main.ts` は DataChannel が開いたら `start`、毎フレーム `tick`（司会は音量も渡す）、スキップ・相手の退出で `reset`
+- `AudioContext` は「待機」のクリックと同じ同期区間で作って `resume()` する（自動再生の制約）。`media.json`・`topics.json` の取得失敗は待機を始められずエラー表示。個々の音源の読み込み失敗だけは無音で続行
+- 終了：`finished` で両者とも `leave` してトップへ戻る。司会が先に `leave` してゲストに退出として届いても、ゲストがエンディング中なら番組の終わりとして扱う
+- 開発用 `?showSpeed=N`（1〜60、不正は 1）：司会の時計が N 倍速になる。`import.meta.env.DEV` のときだけ有効。倍速時は `show:segment` の残り ms を実時間に直して送るので、ゲストも同じ速さで進む（ただしゲストの「番組全体の残り」表示は後続パートが等倍のまま足されるため、司会とずれる）
 
 ### 6.2 自動カメラワーク
 

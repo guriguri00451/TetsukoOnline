@@ -20,7 +20,6 @@ generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-14T00:00:00Z }
 - お題リストの中身（[番組構成](/spec/show-structure.md)）
 - 各コーナーの秒数（テストプレイで調整）
 - お題の引き直し回数（1 回は仮）
-- カンペ入力欄の文字数上限（60 文字は例）
 - 収録同意の取り消しの扱い（利用規約で定める。[収録](/spec/recording.md)）
 - YouTube へ直接アップロードするか（Google の審査コスト次第）
 
