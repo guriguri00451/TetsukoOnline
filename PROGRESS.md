@@ -23,3 +23,5 @@
 | 2026-12-14 | T-101 | Sonnet | 1 | 差し戻し(1回目) | typecheck/test(62)は通ったが lint が protocol.test.ts:186 の未使用変数 _jawOpen で失敗。ルールをゆるめず直す方針で差し戻し |
 | 2026-12-14 | T-101 | Sonnet | 1(2回目) | completed | lint 修正を確認。lint/typecheck/test(統合後197)/build 成功、orch/m1 にマージ済み |
 | 2026-12-14 | (指示役) | - | - | - | new-child の土台が初期コミットだった（既知）。指示文冒頭の git merge orch/m1 で取り込ませ、報告時に再確認する |
+| 2026-12-14 | T-104 | Sonnet | 1 | completed | remotePose.ts を読んで確認（take は返した姿勢より古いものを捨てる・delay 0 は最新）。lint/typecheck/test(220)/build を統合後に再実行して成功、orch/m1 にマージ済み |
+| 2026-12-14 | T-103 | Sonnet | 1 | 差し戻し(1回目) | 全条件は通ったが peer-left で role を保持しており、host 退出後に guest が host に昇格する PLAN/rooms.ts の規則と食い違う（次の相手が来ると双方が offer 待ちで接続不能）。peer-left で guest→host に更新する方針で差し戻し |

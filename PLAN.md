@@ -75,7 +75,7 @@ T-102〜T-105 は触るファイルが重ならないので並列可（ワーカ
 - 触ってよいファイル：`web/src/app/remotePose.ts`、`web/src/app/remotePose.test.ts`
 - 完成の条件：`npm test -- remotePose` と `npm run typecheck` が通る。テスト：encode→decode で値が一致、30Hz 間引きの境界、遅延バッファが 100ms 前の値を返す・古い値を捨てる・空なら null、`poseDelay` の不正値
 - 依存：T-101
-- 状態：dispatched
+- 状態：completed
 
 ### T-105 2 人座れるスタジオ
 - 種類：ui
