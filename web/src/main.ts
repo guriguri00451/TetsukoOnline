@@ -1,4 +1,4 @@
-import { CanvasTexture, type VideoTexture } from 'three';
+import { CanvasTexture } from 'three';
 import {
   computeHeadTarget,
   createLostTarget,
@@ -25,12 +25,14 @@ import {
   setHeadPose,
 } from './studio';
 import { startCall, type Call } from './app/call';
+import type { CallState } from './app/callLogic';
 import { createCallStage, type CallStage } from './app/callStage';
-import { parseCallRequest } from './app/callLogic';
 import { parsePoseDelay } from './app/remotePose';
 import { MIC_CONSTRAINTS } from './net/peer';
 import { FpsCounter, formatDebugText } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
+import { validateLobbyForm, type LobbyFormValue } from './ui/lobbyForm';
+import { getLobbyScreen, setLobbyState, showLobbyErrors } from './ui/lobbyScreen';
 
 const MIRROR_KEY = 'm';
 
@@ -40,26 +42,34 @@ function requireElement<T extends HTMLElement>(id: string, type: new () => T): T
   return element;
 }
 
-/** audio を渡すとマイクも同じ許可ダイアログで取る（ルーム通話のとき） */
-async function startCamera(
-  video: HTMLVideoElement,
-  audio?: MediaTrackConstraints,
-): Promise<MediaStream> {
+async function startCamera(video: HTMLVideoElement): Promise<MediaStream> {
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       video: { width: 1280, height: 720 },
-      audio: audio ?? false,
+      audio: false,
     });
   } catch (error) {
     throw new Error(
-      `カメラ${audio ? '・マイク' : ''}を開けませんでした（許可が拒否されたか、デバイスが使えません）: ${String(error)}`,
+      `カメラを開けませんでした（許可が拒否されたか、デバイスが使えません）: ${String(error)}`,
       { cause: error },
     );
   }
   video.srcObject = stream;
   await video.play();
   return stream;
+}
+
+/** 「待機する」を押したときに初めて取る。拒否は理由付きで呼び出し側に伝える */
+async function startMicrophone(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS, video: false });
+  } catch (error) {
+    throw new Error(
+      `マイクを開けませんでした（許可が拒否されたか、デバイスが使えません）: ${String(error)}`,
+      { cause: error },
+    );
+  }
 }
 
 function setNotice(element: HTMLElement, text: string | null): void {
@@ -72,18 +82,16 @@ async function main(): Promise<void> {
   const canvas = requireElement('stage', HTMLCanvasElement);
   const debugElement = requireElement('debug', HTMLPreElement);
 
-  const request = parseCallRequest(window.location.search);
-  if (request.kind === 'invalid') throw new Error(request.reason);
-  const isRoom = request.kind === 'room';
-
   let studio;
   let unwrapper;
   try {
-    studio = createStudioScene(canvas, { seated: isRoom });
+    // 席とステージは最初から作り、トップでは隠してカメラを 1 体用にする
+    studio = createStudioScene(canvas, { seated: true });
     unwrapper = new FaceUnwrapper();
   } catch (error) {
     throw new Error(`WebGL を初期化できませんでした: ${String(error)}`, { cause: error });
   }
+  studio.setSeatsVisible(false);
 
   const faceTexture = new CanvasTexture(unwrapper.canvas);
   const faceMeshOptions = {
@@ -91,45 +99,21 @@ async function main(): Promise<void> {
     mouthStyle: resolveMouthStyle(window.location.search),
     expressionStrength: resolveExpressionStrength(window.location.search),
   };
-  // room なしは M0 と同じ 1 体だけのローカル表示。room ありは 2 席のステージ（remote 側は後で用意）
-  let localAvatar: {
-    apply: (pose: HeadTarget, expression: ExpressionWeights) => void;
-    getJawDropCm: () => number;
-    dispose: () => void;
-  };
-  let stage: CallStage | null = null;
-  let remoteTexture: VideoTexture | null = null;
+  // トップ（M0 と同じ 1 体のプレビュー）と 2 席のステージを両方持ち、表示だけ切り替える
+  if (!studio.seatedAvatars) throw new Error('seated スタジオにアバターがありません');
   const remoteVideo = requireElement('remote-video', HTMLVideoElement);
-  if (isRoom) {
-    if (!studio.seatedAvatars) throw new Error('seated スタジオにアバターがありません');
-    remoteTexture = createVideoFaceTexture(remoteVideo);
-    stage = createCallStage({
-      avatars: studio.seatedAvatars,
-      localTexture: faceTexture,
-      remoteTexture,
-      faceMeshOptions,
-    });
-    const callStage = stage;
-    localAvatar = {
-      apply: callStage.applyLocal,
-      getJawDropCm: callStage.getLocalJawDropCm,
-      dispose: callStage.dispose,
-    };
-  } else {
-    const avatar = createPlaceholderAvatar();
-    studio.scene.add(avatar);
-    const nodes = findRequiredNodes(avatar);
-    const faceMesh = createFaceMesh(faceTexture, faceMeshOptions);
-    nodes.faceAnchor.add(faceMesh.mesh);
-    localAvatar = {
-      apply: (pose, expression) => {
-        setHeadPose(nodes, pose);
-        faceMesh.setExpression(expression);
-      },
-      getJawDropCm: () => faceMesh.getJawDropCm(),
-      dispose: () => faceMesh.dispose(),
-    };
-  }
+  const remoteTexture = createVideoFaceTexture(remoteVideo);
+  const stage = createCallStage({
+    avatars: studio.seatedAvatars,
+    localTexture: faceTexture,
+    remoteTexture,
+    faceMeshOptions,
+  });
+  const previewAvatar = createPlaceholderAvatar();
+  studio.scene.add(previewAvatar);
+  const previewNodes = findRequiredNodes(previewAvatar);
+  const previewFaceMesh = createFaceMesh(faceTexture, faceMeshOptions);
+  previewNodes.faceAnchor.add(previewFaceMesh.mesh);
 
   const resize = (): void => studio.resize(window.innerWidth, window.innerHeight);
   resize();
@@ -143,7 +127,7 @@ async function main(): Promise<void> {
     canvas.style.transform = isMirrored ? 'scaleX(-1)' : '';
   });
 
-  const cameraStream = await startCamera(video, isRoom ? MIC_CONSTRAINTS : undefined);
+  const cameraStream = await startCamera(video);
 
   let target: HeadTarget = createRestTarget();
   let current: HeadTarget = createRestTarget();
@@ -193,23 +177,29 @@ async function main(): Promise<void> {
     );
   }
 
-  let call: Call | null = null;
-  if (request.kind === 'room' && stage !== null) {
-    call = connectRoom(request.room, cameraStream, unwrapper.canvas, stage, remoteVideo);
-  }
-  const activeCall = call;
+  const session = createSession({
+    stage,
+    studio,
+    previewAvatar,
+    faceCanvas: unwrapper.canvas,
+    remoteVideo,
+  });
 
   const renderLoop = (nowMs: number): void => {
     renderFps.tick(nowMs);
     current = stepTowardTarget(current, target);
     currentExpression = stepExpression(currentExpression, targetExpression);
-    localAvatar.apply(current, currentExpression);
-    if (activeCall && stage) {
+    const activeCall = session.getCall();
+    if (activeCall) {
+      stage.applyLocal(current, currentExpression);
       activeCall.sendLocalFace(
         status === 'LOST' ? null : { target, expression: targetExpression },
         nowMs,
       );
       stage.stepRemote(activeCall.takeRemotePose(nowMs));
+    } else {
+      setHeadPose(previewNodes, current);
+      previewFaceMesh.setExpression(currentExpression);
     }
     studio.render();
     debugElement.textContent = formatDebugText({
@@ -220,7 +210,7 @@ async function main(): Promise<void> {
       jawOpen: currentExpression.jawOpen,
       mouthPucker: currentExpression.mouthPucker,
       mouthSmile: currentExpression.mouthSmile,
-      jawDropCm: localAvatar.getJawDropCm(),
+      jawDropCm: activeCall ? stage.getLocalJawDropCm() : previewFaceMesh.getJawDropCm(),
       status,
       isMirrored,
       call: activeCall?.getDebugInfo(),
@@ -230,52 +220,159 @@ async function main(): Promise<void> {
   requestAnimationFrame(renderLoop);
 
   window.addEventListener('pagehide', () => {
-    activeCall?.dispose();
+    session.dispose();
     for (const track of cameraStream.getTracks()) track.stop();
     tracker.stop();
     unwrapper.dispose();
-    localAvatar.dispose();
-    remoteTexture?.dispose();
+    stage.dispose();
+    previewFaceMesh.dispose();
+    remoteTexture.dispose();
     faceTexture.dispose();
     studio.dispose();
   });
 }
 
-/** 通話の開始と、画面の通知要素・ステージとの結線。判断ロジックは app/call*.ts 側 */
-function connectRoom(
-  room: string,
-  cameraStream: MediaStream,
-  faceCanvas: HTMLCanvasElement,
-  stage: CallStage,
-  remoteVideo: HTMLVideoElement,
-): Call {
+interface SessionOptions {
+  stage: CallStage;
+  studio: { setSeatsVisible: (isVisible: boolean) => void };
+  previewAvatar: { visible: boolean };
+  faceCanvas: HTMLCanvasElement;
+  remoteVideo: HTMLVideoElement;
+}
+
+interface Session {
+  getCall: () => Call | null;
+  /** 検証済みのプロフィール。M3 で送る */
+  getProfile: () => LobbyFormValue | null;
+  dispose: () => void;
+}
+
+/**
+ * トップ（フォーム）→ 待機 → 通話 → スキップで待機、の画面遷移と通話の開始・終了。
+ * プロフィールは検証済みの値を手元に持つだけで、送信は M3。
+ */
+function createSession(options: SessionOptions): Session {
+  const lobby = getLobbyScreen();
   const noticeElement = requireElement('notice', HTMLElement);
   const errorElement = requireElement('error', HTMLElement);
   const audioPrompt = requireElement('audio-prompt', HTMLButtonElement);
   const remoteAudio = requireElement('remote-audio', HTMLAudioElement);
-  const microphoneTrack = cameraStream.getAudioTracks()[0];
-  if (microphoneTrack === undefined) throw new Error('マイクのトラックを取得できませんでした');
+  const submitButton = requireElement('lobby-submit', HTMLButtonElement);
 
-  const call = startCall({
-    room,
-    faceCanvas,
-    microphoneTrack,
-    poseDelayMs: parsePoseDelay(new URLSearchParams(window.location.search).get('poseDelay')),
-    remoteVideo,
-    remoteAudio,
-    onRoleChange: (role) => stage.setRole(role),
-    onRemoteVideoActive: (isActive) => stage.setRemoteVideoActive(isActive),
-    onNotice: (text) => setNotice(noticeElement, text),
-    onError: (context, detail) => showFatalError(errorElement, context, new Error(detail)),
-    onAudioBlocked: (isBlocked) => {
-      audioPrompt.hidden = !isBlocked;
-    },
+  let call: Call | null = null;
+  let microphone: MediaStream | null = null;
+  let isStarting = false;
+  // いまは保持するだけ（送信は M3）
+  let profile: LobbyFormValue | null = null;
+
+  const readForm = (): ReturnType<typeof validateLobbyForm> => {
+    const data = new FormData(lobby.form);
+    const text = (key: string): string => String(data.get(key) ?? '');
+    return validateLobbyForm({
+      role: data.get('role') === null ? null : text('role'),
+      recording: data.get('recording') === null ? null : text('recording'),
+      name: text('name'),
+      title: text('title'),
+      topic: text('topic'),
+    });
+  };
+
+  // 入力のたびに検証し、押せない理由を出す（呼び名が空のとき等）
+  const refreshForm = (): void => {
+    const result = readForm();
+    submitButton.disabled = !result.ok || isStarting;
+    showLobbyErrors(lobby, result.ok ? [] : result.errors);
+  };
+
+  const showTop = (): void => {
+    options.studio.setSeatsVisible(false);
+    options.previewAvatar.visible = true;
+    setLobbyState(lobby, 'form');
+    setNotice(noticeElement, null);
+    refreshForm();
+  };
+
+  const applyState = (state: CallState): void => {
+    options.stage.setRole(state.role);
+    if (state.phase === 'in-call') {
+      setLobbyState(lobby, 'in-call');
+      setNotice(noticeElement, null);
+    } else {
+      setLobbyState(lobby, 'waiting');
+      setNotice(noticeElement, null);
+    }
+  };
+
+  const endCall = (): void => {
+    call?.dispose();
+    call = null;
+    if (microphone) for (const track of microphone.getTracks()) track.stop();
+    microphone = null;
+    options.stage.setRemoteVideoActive(false);
+  };
+
+  const begin = async (value: LobbyFormValue): Promise<void> => {
+    isStarting = true;
+    refreshForm();
+    try {
+      microphone = await startMicrophone();
+      const microphoneTrack = microphone.getAudioTracks()[0];
+      if (microphoneTrack === undefined) throw new Error('マイクのトラックを取得できませんでした');
+      profile = value;
+      options.previewAvatar.visible = false;
+      options.studio.setSeatsVisible(true);
+      setLobbyState(lobby, 'waiting');
+      call = startCall({
+        preference: value.role,
+        isRecordingOk: value.isRecordingAllowed,
+        faceCanvas: options.faceCanvas,
+        microphoneTrack,
+        poseDelayMs: parsePoseDelay(new URLSearchParams(window.location.search).get('poseDelay')),
+        remoteVideo: options.remoteVideo,
+        remoteAudio,
+        onStateChange: applyState,
+        onRemoteVideoActive: (isActive) => options.stage.setRemoteVideoActive(isActive),
+        onError: (context, detail) => showFatalError(errorElement, context, new Error(detail)),
+        onAudioBlocked: (isBlocked) => {
+          audioPrompt.hidden = !isBlocked;
+        },
+      });
+    } catch (error) {
+      endCall();
+      showTop();
+      showFatalError(errorElement, '待機を始められませんでした', error);
+    } finally {
+      isStarting = false;
+    }
+  };
+
+  lobby.form.addEventListener('input', refreshForm);
+  lobby.form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const result = readForm();
+    if (!result.ok || isStarting || call !== null) return;
+    errorElement.hidden = true;
+    void begin(result.value);
   });
+  lobby.cancelButton.addEventListener('click', () => {
+    call?.stop();
+    endCall();
+    showTop();
+  });
+  lobby.skipButton.addEventListener('click', () => call?.skip());
   // 自動再生ブロックの解除はユーザー操作の中でしか通らない。画面のどこをクリックしても再開する
   window.addEventListener('pointerdown', () => {
-    if (!audioPrompt.hidden) call.resumeAudio();
+    if (!audioPrompt.hidden) call?.resumeAudio();
   });
-  return call;
+
+  showTop();
+  return {
+    getCall: () => call,
+    getProfile: () => profile,
+    dispose: () => {
+      endCall();
+    },
+  };
 }
 
 main().catch((error: unknown) => {

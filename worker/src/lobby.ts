@@ -54,8 +54,7 @@ export class Lobby extends DurableObject<Env> {
 
   private handleMessage(connectionId: string, raw: unknown): void {
     const parsed = parseClientMessage(raw);
-    // 旧 join は M2 で廃止。スキーマ上は有効でも不正扱いにする
-    if (!parsed.ok || parsed.message.type === 'join') {
+    if (!parsed.ok) {
       this.apply(this.reject(connectionId));
       return;
     }

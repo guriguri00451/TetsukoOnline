@@ -9,25 +9,6 @@ const hostState: SignalingState = { ...INITIAL_SIGNALING_STATE, role: 'host' };
 const guestState: SignalingState = { ...INITIAL_SIGNALING_STATE, role: 'guest' };
 
 describe('transitionSignaling', () => {
-  it('joined で役割が記録される', () => {
-    const { state, actions } = transitionSignaling(INITIAL_SIGNALING_STATE, {
-      type: 'joined',
-      role: 'guest',
-    });
-    expect(state.role).toBe('guest');
-    expect(actions).toEqual([]);
-  });
-
-  it('host が peer-joined を受けると offer を作る', () => {
-    const { actions } = transitionSignaling(hostState, { type: 'peer-joined' });
-    expect(actions).toEqual([{ type: 'reset-peer' }, { type: 'create-offer' }]);
-  });
-
-  it('guest が peer-joined を受けても何もしない', () => {
-    const { actions } = transitionSignaling(guestState, { type: 'peer-joined' });
-    expect(actions).toEqual([]);
-  });
-
   it('guest が sdp を受けると offer として適用する', () => {
     const { state, actions } = transitionSignaling(guestState, {
       type: 'signal',
@@ -162,16 +143,11 @@ describe('transitionSignaling', () => {
     expect(state.pendingCandidates).toEqual([]);
   });
 
-  it('joined 前の peer-joined はエラーになる', () => {
-    const { actions } = transitionSignaling(INITIAL_SIGNALING_STATE, { type: 'peer-joined' });
-    expect(actions).toEqual([{ type: 'fail', reason: 'peer-joined received before joined' }]);
-  });
-
   it('サーバの error メッセージは理由付きの fail になる', () => {
     const { actions } = transitionSignaling(INITIAL_SIGNALING_STATE, {
       type: 'error',
-      code: 'room-full',
+      code: 'invalid-message',
     });
-    expect(actions).toEqual([{ type: 'fail', reason: 'server error: room-full' }]);
+    expect(actions).toEqual([{ type: 'fail', reason: 'server error: invalid-message' }]);
   });
 });

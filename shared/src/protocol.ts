@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-export const ROOM_NAME_MAX_LENGTH = 32;
 // SDP は音声 1・映像 1・DataChannel 1 でも数 KB。余裕を見つつ巨大ペイロードは弾く。
 export const SDP_MAX_LENGTH = 16_384;
 export const ICE_CANDIDATE_MAX_LENGTH = 1_024;
@@ -14,14 +13,10 @@ export const ICE_SERVER_URL_MAX_LENGTH = 256;
 // 短命 TURN 認証情報（username/credential）の文字列長上限。
 export const ICE_SERVER_CREDENTIAL_MAX_LENGTH = 512;
 
-const ROOM_NAME_PATTERN = /^[a-z0-9-]+$/;
-
 const finiteNumber = z.number().finite();
 const expressionWeight = z.number().min(0).max(1);
 const quaternion = z.tuple([finiteNumber, finiteNumber, finiteNumber, finiteNumber]);
 const vector3 = z.tuple([finiteNumber, finiteNumber, finiteNumber]);
-
-export const roomNameSchema = z.string().min(1).max(ROOM_NAME_MAX_LENGTH).regex(ROOM_NAME_PATTERN);
 
 const iceServerUrl = z.string().min(1).max(ICE_SERVER_URL_MAX_LENGTH);
 
@@ -37,7 +32,6 @@ export const signalPayloadSchema = z.union([
 ]);
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('join'), room: roomNameSchema }),
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
   z.strictObject({
     type: z.literal('queue'),
@@ -48,8 +42,6 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
 ]);
 
 export const serverMessageSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('joined'), role: z.enum(['host', 'guest']) }),
-  z.strictObject({ type: z.literal('peer-joined') }),
   z.strictObject({ type: z.literal('queued') }),
   z.strictObject({
     type: z.literal('matched'),
@@ -60,7 +52,7 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
   z.strictObject({ type: z.literal('peer-left') }),
-  z.strictObject({ type: z.literal('error'), code: z.enum(['room-full', 'invalid-message']) }),
+  z.strictObject({ type: z.literal('error'), code: z.enum(['invalid-message']) }),
 ]);
 
 export const peerMessageSchema = z.discriminatedUnion('type', [

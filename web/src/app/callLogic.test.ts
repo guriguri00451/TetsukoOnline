@@ -5,11 +5,8 @@ import {
   describeServerError,
   describeSignalingClose,
   INITIAL_CALL_STATE,
-  nextRole,
-  parseCallRequest,
   PoseSender,
   seatForRole,
-  shouldClearNotice,
   transitionCall,
   type CallEvent,
   type CallState,
@@ -28,33 +25,6 @@ function createSender(isOpen = true): { sender: PoseSender; sent: PeerMessage[] 
   return { sender, sent };
 }
 
-describe('parseCallRequest', () => {
-  it('returns local when room is absent', () => {
-    expect(parseCallRequest('?jawDrop=2')).toEqual({ kind: 'local' });
-  });
-  it('returns the room name when valid', () => {
-    expect(parseCallRequest('?room=test-1')).toEqual({ kind: 'room', room: 'test-1' });
-  });
-  it.each(['', 'Test', 'a b', 'x'.repeat(33)])('rejects invalid room "%s"', (room) => {
-    expect(parseCallRequest(`?room=${encodeURIComponent(room)}`).kind).toBe('invalid');
-  });
-});
-
-describe('nextRole', () => {
-  it('takes the role from joined', () => {
-    expect(nextRole(null, { type: 'joined', role: 'guest' })).toBe('guest');
-  });
-  it('promotes a guest to host when the peer leaves', () => {
-    expect(nextRole('guest', { type: 'peer-left' })).toBe('host');
-  });
-  it('stays null when peer-left arrives before joined', () => {
-    expect(nextRole(null, { type: 'peer-left' })).toBeNull();
-  });
-  it('keeps the role on other messages', () => {
-    expect(nextRole('guest', { type: 'peer-joined' })).toBe('guest');
-  });
-});
-
 describe('seatForRole', () => {
   it('uses the host seat until the role is known', () => {
     expect(seatForRole(null)).toBe('host');
@@ -65,9 +35,6 @@ describe('seatForRole', () => {
 });
 
 describe('describe* messages', () => {
-  it('says the room is full for room-full', () => {
-    expect(describeServerError('room-full')).toContain('満室');
-  });
   it('mentions invalid-message by code', () => {
     expect(describeServerError('invalid-message')).toContain('invalid-message');
   });
@@ -120,22 +87,6 @@ describe('PoseSender', () => {
     sender.reset();
     sender.tick(null, 10);
     expect(sent).toHaveLength(2);
-  });
-});
-
-describe('shouldClearNotice', () => {
-  it('clears on peer-joined', () => {
-    expect(shouldClearNotice('host', { type: 'peer-joined' })).toBe(true);
-  });
-  it('clears on the first joined, when the role was not decided yet', () => {
-    expect(shouldClearNotice(null, { type: 'joined', role: 'host' })).toBe(true);
-  });
-  it('keeps the notice on the joined that follows peer-left', () => {
-    const afterPeerLeft = nextRole('guest', { type: 'peer-left' });
-    expect(shouldClearNotice(afterPeerLeft, { type: 'joined', role: 'host' })).toBe(false);
-  });
-  it('keeps the notice on peer-left itself', () => {
-    expect(shouldClearNotice('host', { type: 'peer-left' })).toBe(false);
   });
 });
 

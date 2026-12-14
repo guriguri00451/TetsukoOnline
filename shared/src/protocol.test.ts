@@ -23,13 +23,6 @@ const validPose = {
 };
 
 describe('parseClientMessage', () => {
-  it('accepts join with a valid room', () => {
-    expect(parseClientMessage(json({ type: 'join', room: 'tetsuko-1' }))).toEqual({
-      ok: true,
-      message: { type: 'join', room: 'tetsuko-1' },
-    });
-  });
-
   it('accepts signal with an sdp payload', () => {
     expect(parseClientMessage(json({ type: 'signal', payload: { sdp: 'v=0' } })).ok).toBe(true);
   });
@@ -40,24 +33,16 @@ describe('parseClientMessage', () => {
     ).toBe(true);
   });
 
-  it.each([
-    ['1 char', 'a', true],
-    ['32 chars', 'a'.repeat(32), true],
-    ['33 chars', 'a'.repeat(33), false],
-    ['empty', '', false],
-    ['uppercase', 'Room', false],
-    ['underscore', 'my_room', false],
-    ['slash', 'a/b', false],
-    ['space', 'a b', false],
-  ])('join room boundary: %s -> ok=%s', (_label, room, expected) => {
-    expect(parseClientMessage(json({ type: 'join', room })).ok).toBe(expected);
-  });
+  it.each([['join', { type: 'join', room: 'tetsuko-1' }]])(
+    'rejects removed %s message',
+    (_l, value) => {
+      expect(parseClientMessage(json(value)).ok).toBe(false);
+    },
+  );
 
   it.each([
     ['unknown type', { type: 'nope' }],
     ['missing type', { room: 'a' }],
-    ['join without room', { type: 'join' }],
-    ['join with numeric room', { type: 'join', room: 1 }],
     ['signal without payload', { type: 'signal' }],
     ['signal with empty payload', { type: 'signal', payload: {} }],
     [
@@ -103,27 +88,26 @@ describe('parseClientMessage', () => {
   });
 
   it('reports the failing field in the reason', () => {
-    const result = parseClientMessage(json({ type: 'join', room: 'BAD' }));
-    expect(result.ok === false && result.reason).toContain('room');
+    const result = parseClientMessage(
+      json({ type: 'queue', preference: 'x', isRecordingOk: true }),
+    );
+    expect(result.ok === false && result.reason).toContain('preference');
   });
 });
 
 describe('parseServerMessage', () => {
   it.each([
-    { type: 'joined', role: 'host' },
-    { type: 'joined', role: 'guest' },
-    { type: 'peer-joined' },
     { type: 'peer-left' },
     { type: 'signal', payload: { sdp: 'v=0' } },
-    { type: 'error', code: 'room-full' },
     { type: 'error', code: 'invalid-message' },
   ])('accepts %j', (value) => {
     expect(parseServerMessage(json(value)).ok).toBe(true);
   });
 
   it.each([
-    { type: 'joined', role: 'admin' },
-    { type: 'joined' },
+    { type: 'joined', role: 'host' },
+    { type: 'peer-joined' },
+    { type: 'error', code: 'room-full' },
     { type: 'error', code: 'boom' },
     { type: 'error' },
     { type: 'join', room: 'a' },

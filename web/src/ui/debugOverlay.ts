@@ -26,6 +26,9 @@ export class FpsCounter {
 }
 
 export interface CallDebugInfo {
+  /** 待機中 / 通話中（停止後は待機扱いで表示する） */
+  isInCall: boolean;
+  isRecordingAllowed: boolean;
   role: 'host' | 'guest' | null;
   connectionState: string;
   roundTripTimeMs: number | null;
@@ -72,6 +75,7 @@ function formatMillis(value: number | null): string {
 
 export function formatCallDebugText(info: CallDebugInfo): string {
   return [
+    `state: ${info.isInCall ? '通話中' : '待機中'}  isRecordingAllowed: ${info.isRecordingAllowed}`,
     `role: ${info.role ?? '-'}  conn: ${info.connectionState}`,
     `rtt: ${formatMillis(info.roundTripTimeMs)}  jitterBuffer: ${formatMillis(info.jitterBufferDelayMs)}`,
   ].join('\n');
@@ -88,7 +92,7 @@ export interface DebugInfo {
   jawDropCm: number;
   status: FaceStatus;
   isMirrored: boolean;
-  /** ルーム通話中だけ入る。無ければ M0 と同じ表示 */
+  /** 待機・通話中だけ入る。無ければ M0 と同じ表示 */
   call?: CallDebugInfo;
 }
 

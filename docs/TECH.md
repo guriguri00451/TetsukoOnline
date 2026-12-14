@@ -79,6 +79,7 @@ MediaPipe の `canonical_face_model.obj`（468 頂点、UV 付き、三角形イ
 
 - 全員が 1 つの DO（`Lobby`）に WebSocket でつながる。DO がそのまま SDP / ICE の中継もする（相手のソケットが同じ DO にいるので転送するだけ）
 - WebSocket はハイバネーションを使わない普通の `accept()` にする。ハイバネーションを使うとメモリ上の待機キューが消えうるので、復元処理（`serializeAttachment` から再構築）が必要になる。ハッカソンではそこまでやらない
+- **固定ルームは廃止**：クライアントは接続したら `queue`（役割希望・収録可否）を送るだけで、ルーム名は無い。旧 `join` / `joined` / `peer-joined` / `room-full` と `?room=` は M2 で削除した。組はサーバが `matched` で通知し、相手が抜けると `peer-left` が来る（クライアントは自動で `queue` を送り直す）
 - TURN の認証情報は Worker が Cloudflare TURN の API で**マッチ成立のたびに短命のものを発行**し、`matched` メッセージに `iceServers` として載せる。API トークンは `wrangler secret` に置く
 
 ### 5.2 マッチングのロジック
@@ -92,6 +93,8 @@ SPEC 3 章の方針を、待機者のペアに点数を付けて一番高い組�
 | 「どちらでも」が入る組 | +1 |
 | 両方とも収録 OK、または両方とも NG | +2 |
 | 待機が 10 秒を超えた人を含む | 収録の一致を問わず組む（待たせすぎ防止） |
+
+**直前の相手の除外**：各待機者は `lastPeerId`（直前の相手）を持ち、その相手とは組まない（スキップ直後の再マッチ防止）。待機が 10 秒を超えた人を含む組では解禁し、再び組める。
 
 `matchPairs(waiting, now) => Pair[]` を DO から切り離した純粋関数にして vitest でテストする。役割が「どちらでも」同士のときは先に待っていた方を司会にする。
 
@@ -195,7 +198,7 @@ Blender で作る人とコードの間の取り決め。**この名前さえ守�
 
 ### 9.2 ローカル開発
 
-- `wrangler dev`（Worker）と `vite`（フロント）を同時に起動し、vite の proxy で `/ws` を wrangler に流す。同じ PC の Chrome 2 タブで M1 を確認する
+- `wrangler dev`（Worker）と `vite`（フロント）を同時に起動し、vite の proxy で `/ws` を wrangler に流す。同じ PC の Chrome 2〜3 タブで M2（マッチ・スキップ）を確認する
 - スマホ実機：`getUserMedia` は HTTPS が必須なので、`cloudflared tunnel` で手元の vite を HTTPS 公開して試す
 - 同じ LAN 内なら TURN なしでもつながるので、**TURN の動作確認は回線を分けて（片方をスマホのテザリングにする等）やる**。ここを飛ばすと本番で「会場では動いたのに家同士だとつながらない」になる
 
