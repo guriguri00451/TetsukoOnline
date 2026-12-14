@@ -25,6 +25,58 @@ export class FpsCounter {
   }
 }
 
+export interface CallDebugInfo {
+  role: 'host' | 'guest' | null;
+  connectionState: string;
+  roundTripTimeMs: number | null;
+  jitterBufferDelayMs: number | null;
+}
+
+/** getStats() の 1 件分。必要なフィールドだけ unknown で受け、検証してから使う */
+export type StatsEntry = { type: string } & Record<string, unknown>;
+
+const isNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * getStats() の結果から RTT と映像の jitter buffer 遅延（ms）を取り出す。
+ * jitterBufferDelay は累積秒なので、emitted count で割って 1 フレームあたりにする。
+ * 取れない間（接続前など）は null。
+ */
+export function extractCallStats(entries: readonly StatsEntry[]): {
+  roundTripTimeMs: number | null;
+  jitterBufferDelayMs: number | null;
+} {
+  const pairs = entries.filter((entry) => entry.type === 'candidate-pair');
+  const pair =
+    pairs.find((entry) => entry.nominated === true && entry.state === 'succeeded') ??
+    pairs.find((entry) => entry.state === 'succeeded');
+  const rtt = pair?.currentRoundTripTime;
+
+  const inbound = entries.find(
+    (entry) => entry.type === 'inbound-rtp' && (entry.kind ?? entry.mediaType) === 'video',
+  );
+  const delay = inbound?.jitterBufferDelay;
+  const emitted = inbound?.jitterBufferEmittedCount;
+  const hasJitter = isNumber(delay) && isNumber(emitted) && emitted > 0;
+
+  return {
+    roundTripTimeMs: isNumber(rtt) ? rtt * MILLIS_PER_SECOND : null,
+    jitterBufferDelayMs: hasJitter ? (delay / emitted) * MILLIS_PER_SECOND : null,
+  };
+}
+
+function formatMillis(value: number | null): string {
+  return value === null ? '-' : `${value.toFixed(0)}ms`;
+}
+
+export function formatCallDebugText(info: CallDebugInfo): string {
+  return [
+    `role: ${info.role ?? '-'}  conn: ${info.connectionState}`,
+    `rtt: ${formatMillis(info.roundTripTimeMs)}  jitterBuffer: ${formatMillis(info.jitterBufferDelayMs)}`,
+  ].join('\n');
+}
+
 export interface DebugInfo {
   inferenceFps: number;
   renderFps: number;
@@ -36,6 +88,8 @@ export interface DebugInfo {
   jawDropCm: number;
   status: FaceStatus;
   isMirrored: boolean;
+  /** ルーム通話中だけ入る。無ければ M0 と同じ表示 */
+  call?: CallDebugInfo;
 }
 
 const STATUS_LABELS: Record<FaceStatus, string> = {
@@ -49,7 +103,7 @@ function formatAngle(value: number | null): string {
 }
 
 export function formatDebugText(info: DebugInfo): string {
-  return [
+  const lines = [
     `inference fps: ${info.inferenceFps.toFixed(1)}`,
     `render fps: ${info.renderFps.toFixed(1)}`,
     `yaw: ${formatAngle(info.yawDeg)}  pitch: ${formatAngle(info.pitchDeg)}`,
@@ -57,5 +111,7 @@ export function formatDebugText(info: DebugInfo): string {
     `pucker: ${info.mouthPucker.toFixed(2)}  smile: ${info.mouthSmile.toFixed(2)}`,
     `face: ${STATUS_LABELS[info.status]}`,
     `mirror: ${info.isMirrored ? 'ON' : 'OFF'} (M)`,
-  ].join('\n');
+  ];
+  if (info.call) lines.push(formatCallDebugText(info.call));
+  return lines.join('\n');
 }
