@@ -4,10 +4,12 @@
   "type": "module",
   "workspaces": [
     "web",
-    "shared"
+    "shared",
+    "worker"
   ],
   "scripts": {
     "dev": "npm run dev -w web",
+    "dev:worker": "npm run dev -w worker",
     "build": "npm run build -w web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",

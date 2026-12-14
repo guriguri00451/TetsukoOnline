@@ -1,0 +1,15 @@
+{
+  "name": "tetsuko-online",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "../web/dist",
+    // /ws だけ Worker で処理し、それ以外は Worker を起動せず静的アセットを返す
+    "run_worker_first": ["/ws"],
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }],
+  },
+  // 無料プランは SQLite 版の DO しか使えない（TECH 9.1）
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }],
+}
