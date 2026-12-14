@@ -66,6 +66,48 @@
         border: 1px solid #fff;
         cursor: pointer;
       }
+      #lobby {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.45);
+        font: 14px/1.5 sans-serif;
+        color: #fff;
+      }
+      #lobby-form,
+      #lobby-waiting {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 360px;
+        max-width: calc(100% - 32px);
+        padding: 20px;
+        background: rgba(0, 0, 0, 0.75);
+        border-radius: 8px;
+      }
+      #lobby fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      #lobby label {
+        display: block;
+      }
+      #lobby input[type='text'] {
+        box-sizing: border-box;
+        width: 100%;
+      }
+      #lobby-errors {
+        color: #ffb4b4;
+        white-space: pre-line;
+      }
+      #lobby-skip {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+      }
       [hidden] {
         display: none !important;
       }
@@ -92,6 +134,32 @@
     <pre id="debug"></pre>
     <div id="notice" hidden></div>
     <button id="audio-prompt" type="button" hidden>クリックで相手の声を再生</button>
+    <div id="lobby">
+      <form id="lobby-form">
+        <p>イヤホン推奨（BGM がマイクに回り込むのを防ぐため）</p>
+        <fieldset>
+          <legend>役割</legend>
+          <label><input type="radio" name="role" value="host" />ホスト</label>
+          <label><input type="radio" name="role" value="guest" />ゲスト</label>
+          <label><input type="radio" name="role" value="any" />どちらでも</label>
+        </fieldset>
+        <fieldset>
+          <legend>収録</legend>
+          <label><input type="radio" name="recording" value="ok" />収録OK</label>
+          <label><input type="radio" name="recording" value="ng" />収録NG</label>
+        </fieldset>
+        <label>呼び名（必須・20文字まで）<input type="text" name="name" /></label>
+        <label>肩書き（20文字まで）<input type="text" name="title" /></label>
+        <label>紹介してほしいこと（60文字まで）<input type="text" name="topic" /></label>
+        <div id="lobby-errors" hidden></div>
+        <button type="submit" id="lobby-submit">待機する</button>
+      </form>
+      <div id="lobby-waiting" hidden>
+        <p>相手を探しています…</p>
+        <button type="button" id="lobby-cancel">やめる</button>
+      </div>
+    </div>
+    <button id="lobby-skip" type="button" hidden>スキップ</button>
     <div id="error" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
