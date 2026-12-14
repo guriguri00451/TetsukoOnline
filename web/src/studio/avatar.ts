@@ -3,6 +3,15 @@ import { Bone, BoxGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } 
 /** 顔メッシュ（cm 単位）を m に合わせる倍率。理由は faceMesh.ts を参照 */
 export const FACE_ANCHOR_SCALE = 0.01;
 
+/** 衣装の代わり。2 人を見分けるため胴体の色だけ変える（TECH 8.1 の仮モデル） */
+export const DEFAULT_TORSO_COLOR = 0x8899aa;
+export const HOST_TORSO_COLOR = 0xc0504d;
+export const GUEST_TORSO_COLOR = 0x4d80c0;
+
+export interface PlaceholderAvatarOptions {
+  torsoColor?: number;
+}
+
 const TORSO_SIZE = { width: 0.42, height: 0.55, depth: 0.22 };
 const NECK_HEIGHT = TORSO_SIZE.height;
 const HEAD_OFFSET_Y = 0.06;
@@ -23,14 +32,17 @@ const FACE_ANCHOR_POSITION = { y: HEAD_CENTER.y - FACE_CENTER_Y_METERS, z: 0.0 }
  * 仮アバター（箱の胴体 + 球の頭）。原点は座面（座った腰の位置）。
  * 階層：root > Torso > Neck > Head > FaceAnchor（TECH 8.1 のノード名）。
  */
-export function createPlaceholderAvatar(): Group {
+export function createPlaceholderAvatar(options: PlaceholderAvatarOptions = {}): Group {
+  const { torsoColor = DEFAULT_TORSO_COLOR } = options;
   const root = new Group();
   root.name = 'PlaceholderAvatar';
-  const material = new MeshStandardMaterial({ color: 0x8899aa });
+  const torsoMaterial = new MeshStandardMaterial({ color: torsoColor });
+  // 頭は後頭部・髪の代わりなので、胴体の色（衣装）とは独立させる
+  const skullMaterial = new MeshStandardMaterial({ color: DEFAULT_TORSO_COLOR });
 
   const torso = new Mesh(
     new BoxGeometry(TORSO_SIZE.width, TORSO_SIZE.height, TORSO_SIZE.depth),
-    material,
+    torsoMaterial,
   );
   torso.name = 'Torso';
   torso.position.y = TORSO_SIZE.height / 2;
@@ -47,7 +59,7 @@ export function createPlaceholderAvatar(): Group {
   head.position.y = HEAD_OFFSET_Y;
   neck.add(head);
 
-  const skull = new Mesh(new SphereGeometry(HEAD_RADIUS, 24, 16), material);
+  const skull = new Mesh(new SphereGeometry(HEAD_RADIUS, 24, 16), skullMaterial);
   skull.name = 'Skull';
   skull.position.set(0, HEAD_CENTER.y, HEAD_CENTER.z);
   head.add(skull);

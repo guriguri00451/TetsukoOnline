@@ -1,7 +1,23 @@
-import { Group, type Mesh, Quaternion, type SphereGeometry, Vector3 } from 'three';
+import {
+  CanvasTexture,
+  Group,
+  type Mesh,
+  type MeshStandardMaterial,
+  Quaternion,
+  type SphereGeometry,
+  Vector3,
+  VideoTexture,
+} from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { canonicalFace } from '../face/canonicalFace';
-import { createPlaceholderAvatar } from './avatar';
+import {
+  createPlaceholderAvatar,
+  DEFAULT_TORSO_COLOR,
+  GUEST_TORSO_COLOR,
+  HOST_TORSO_COLOR,
+} from './avatar';
+import { createSeats, findSeatNodes, seatAvatars } from './seats';
+import { createVideoFaceTexture } from './videoTexture';
 import {
   computePuckerWeights,
   computeSmileWeights,
@@ -356,4 +372,76 @@ describe('resolveMouthStyle', () => {
       warn.mockRestore();
     },
   );
+});
+
+describe('seats', () => {
+  it('finds SeatHost and SeatGuest in the studio', () => {
+    const seats = findSeatNodes(createSeats());
+    expect(seats.host.name).toBe('SeatHost');
+    expect(seats.guest.name).toBe('SeatGuest');
+  });
+
+  it('lists every missing seat name in the error', () => {
+    expect(() => findSeatNodes(new Group())).toThrow(/SeatHost.*SeatGuest/);
+  });
+
+  it('lists only the missing seat', () => {
+    const studio = createSeats();
+    studio.getObjectByName('SeatGuest')?.removeFromParent();
+    expect(() => findSeatNodes(studio)).toThrow(/SeatGuest/);
+    expect(() => findSeatNodes(studio)).not.toThrow(/SeatHost/);
+  });
+
+  it('seats two avatars that each have Neck, Head and FaceAnchor', () => {
+    const studio = createSeats();
+    const { host, guest } = seatAvatars(studio);
+    [host, guest].forEach((avatar) => {
+      const nodes = findRequiredNodes(avatar);
+      expect(nodes.neck).toBeDefined();
+      expect(nodes.head).toBeDefined();
+      expect(nodes.faceAnchor).toBeDefined();
+    });
+  });
+
+  it('puts each avatar under its own seat', () => {
+    const studio = createSeats();
+    const { host, guest } = seatAvatars(studio);
+    const seats = findSeatNodes(studio);
+    expect(host.parent).toBe(seats.host);
+    expect(guest.parent).toBe(seats.guest);
+  });
+
+  it('colors the host and guest torsos differently', () => {
+    const { host, guest } = seatAvatars(createSeats());
+    const torsoColor = (avatar: Group): number =>
+      ((avatar.getObjectByName('Torso') as Mesh).material as MeshStandardMaterial).color.getHex();
+    expect(torsoColor(host)).toBe(HOST_TORSO_COLOR);
+    expect(torsoColor(guest)).toBe(GUEST_TORSO_COLOR);
+  });
+
+  it('keeps the default torso color when no option is given', () => {
+    const torso = createPlaceholderAvatar().getObjectByName('Torso') as Mesh;
+    expect((torso.material as MeshStandardMaterial).color.getHex()).toBe(DEFAULT_TORSO_COLOR);
+  });
+});
+
+describe('video face texture', () => {
+  it('creates a VideoTexture with sRGB color space', () => {
+    const texture = createVideoFaceTexture({} as HTMLVideoElement);
+    expect(texture).toBeInstanceOf(VideoTexture);
+    expect(texture.colorSpace).toBe('srgb');
+  });
+
+  it('can be passed to createFaceMesh as the face texture', () => {
+    const texture = createVideoFaceTexture({} as HTMLVideoElement);
+    const face = createFaceMesh(texture);
+    expect(face.mesh.material[0]!.map).toBe(texture);
+  });
+
+  it('still accepts a CanvasTexture', () => {
+    const texture = new CanvasTexture({} as HTMLCanvasElement);
+    const face = createFaceMesh(texture);
+    expect(face.mesh.material[0]!.map).toBe(texture);
+    expect(texture.colorSpace).toBe('srgb');
+  });
 });

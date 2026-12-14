@@ -1,4 +1,19 @@
-export { createPlaceholderAvatar, FACE_ANCHOR_SCALE } from './avatar';
+export {
+  createPlaceholderAvatar,
+  FACE_ANCHOR_SCALE,
+  GUEST_TORSO_COLOR,
+  HOST_TORSO_COLOR,
+  type PlaceholderAvatarOptions,
+} from './avatar';
+export {
+  createSeats,
+  findSeatNodes,
+  SEAT_NODE_NAMES,
+  seatAvatars,
+  type SeatedAvatars,
+  type SeatNodes,
+} from './seats';
+export { createVideoFaceTexture } from './videoTexture';
 export {
   createCheckerTexture,
   createFaceGeometry,
@@ -17,4 +32,4 @@ export {
 } from './faceMesh';
 export { setHeadPose, type HeadPoseInput } from './headPose';
 export { findRequiredNodes, REQUIRED_NODE_NAMES, type StudioNodes } from './nodes';
-export { createStudioScene, type StudioScene } from './scene';
+export { createStudioScene, WIDE_SHOT, type StudioScene, type StudioSceneOptions } from './scene';
