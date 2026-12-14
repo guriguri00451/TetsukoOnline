@@ -136,7 +136,7 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
 - 触ってよいファイル：`web/src/show/showController*.ts`（T-301〜T-304 の成果は読むだけ。変更が必要なら質問）
 - 完成の条件：`npm test -- showController` と `npm run lint && npm run typecheck` が通る。テスト：司会の開始で show:segment(0) と play-media(opening)、パートが変わるたびに 1 回だけ送る、お題トーク開始で show:topic、引き直しは 1 回だけ、ゲストは開始で guest:profile を送り受信に従う、向き違いを無視、最後のパートが終わると両者 finished、reset で stop-media
 - 依存：T-301、T-302、T-303、T-304
-- 状態：dispatched（ctx_260136ccb0b0）
+- 状態：completed
 
 ### T-310 M3 統合（マッチ → 番組 5 分 → トップ）
 - 種類：ui
@@ -155,4 +155,4 @@ T-301〜T-307 は触るファイルが重ならない。並列は 3 体までな
   4. 残り時間が両方でほぼ同じ（1 秒程度のずれは可）。5 分（10 倍速なら 30 秒）でエンディング → 両方ともトップへ戻る
   5. 番組の途中でスキップ → 両方とも番組表示が消え、BGM が止まり、待機に戻る
 - 依存：T-305、T-306、T-308、T-309
-- 状態：pending
+- 状態：dispatched（人間の確認が最後に必要）

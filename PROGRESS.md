@@ -52,3 +52,6 @@
 | 2026-12-15 | T-306 | Sonnet | 1 | completed | media.ts を読んで確認（同一オリジンの絶対パスだけ許可・失敗は warn して無音続行）。generate:audio を再実行して WAV の差分なし（再現性 OK）、長さ 25/5/10 秒。統合後 lint/typecheck/test(413)/build 成功。MediaPlayer の実機再生は T-310 で確認 |
 | 2026-12-15 | T-308 | Sonnet | 1 | needs-human-review | showOverlay.ts を読んで確認（textContent のみ・カンペは司会だけ・m:ss は切り上げ）。統合後 lint/typecheck/test(424)/build 成功。見た目は T-310 でまとめて人間確認 |
 | 2026-12-15 | T-303-zod | Sonnet | - | dispatched | web/package.json に zod 宣言を追加する小タスク（T-303 のワーカーへ追加依頼、ctx 新規）。T-310 より前に統合する |
+| 2026-12-15 | T-309 | Sonnet | 1 | completed | showController.ts を読んで確認（向き違い無視・reset 後 idle・司会 finished 1 回）。気づき：司会のカメラは OP/アイキャッチ/ED でも levels で切り替わる（SPEC 上の制約が無ければ許容、人間確認で判断）。統合後 lint/typecheck/test(443)/build 成功 |
+| 2026-12-15 | T-303-zod | Sonnet | 1 | completed | web/package.json と lockfile の差分は zod の宣言 1 行ずつだけ。npm ci 含む全検証成功、orch/m3 にマージ済み |
+| 2026-12-15 | T-310 | Sonnet | - | dispatched | 依存 T-305/306/308/309 統合済みの orch/m3 から起動。結線の副作用は showRunner に切り出してテストさせる |
