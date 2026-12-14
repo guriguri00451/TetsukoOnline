@@ -31,3 +31,6 @@
 | 2026-12-14 | T-106 | Sonnet | 1 | 差し戻し(1回目) | lint/typecheck/test(275)/build は通り /ws は 101 だったが、call.ts が joined のたびに onNotice(null) を呼ぶため、host 退出時に peer-left の直後の joined{host} で「相手が退出しました」が即消える。通知を消すのは peer-joined のときだけにする方針で差し戻し |
 | 2026-12-14 | T-106 | Sonnet | 1(2回目) | needs-human-review | 修正を確認（shouldClearNotice を callLogic.ts に切り出し、peer-left 後の joined では退出通知を消さない）。統合後 lint/typecheck/test(279)/build 成功。指示役が wrangler dev(8787) と vite(5176) を起動し /ws が両方 101、/ が 200 を確認、プロセスは停止。2 タブでの顔・口・声・退出表示・満室は人間確認待ち |
 | 2026-12-14 | T-105, T-106 | 人間 | 3 | completed | 人間が 2 タブで確認し「いけた」。M1 完了 |
+| 2026-12-14 | T-201 | Sonnet | 1 | completed | 範囲外の signalingState.ts / lobby.ts に「未対応は無視/invalid-message」だけの最小修正を許可（各タスクで typecheck を通す PLAN 方針のため）。統合後 lint/typecheck/test(319)/build 成功、orch/m2 にマージ済み。protocol の preference は `any`、T-202 の matching は `either` で名前が違う → T-203 で変換させる |
+| 2026-12-14 | T-202 | Sonnet | 1 | completed | matching.ts を読んで確認（assignRoles の全組み合わせ・10 秒は「超えたら」・直前の相手除外）。orch/m2 にマージ済み |
+| 2026-12-14 | T-206 | Sonnet | 1 | completed | lobbyForm/lobbyScreen/index.html のみ。main.ts には未結線なので見た目は T-207 でまとめて人間確認 |

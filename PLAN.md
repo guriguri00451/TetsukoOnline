@@ -29,7 +29,7 @@ T-206 ────────────────────────�
 - 触ってよいファイル：`shared/**`
 - 完成の条件：`npm test -- protocol` と `npm run typecheck` が通る。テスト：新メッセージの正常系、不正な preference・`isRecordingOk` の欠落・iceServers の件数超過・`urls` が空・未知のフィールドが拒否される
 - 依存：なし
-- 状態：dispatched
+- 状態：completed
 
 ### T-202 マッチングの純粋関数（matchPairs）
 - 種類：logic
@@ -43,7 +43,7 @@ T-206 ────────────────────────�
 - 触ってよいファイル：`worker/src/matching.ts`、`worker/src/matching.test.ts`
 - 完成の条件：`npm test -- matching` と `npm run typecheck` が通る。テスト：司会×ゲストが組まれる、司会×司会は組まない、3 人以上で点数の高い組が選ばれる、収録不一致は 10 秒の境界（9999ms / 10000ms / 10001ms）で切り替わる、直前の相手の除外と 10 秒後の解除、「どちらでも」同士の司会決定、待機 0 人・1 人で空配列
 - 依存：なし
-- 状態：dispatched
+- 状態：completed
 
 ### T-203 Lobby DO を待機キューに置き換える
 - 種類：logic
@@ -57,7 +57,7 @@ T-206 ────────────────────────�
 - 触ってよいファイル：`worker/src/**`（`matching.ts` は読むだけ。変更が必要なら質問）
 - 完成の条件：`npm test -- lobbyState` と `npm run lint && npm run typecheck && npm test && npm run build` が通る。テスト：queue→queued、マッチで両者に matched（role が逆・isRecordingAllowed）、leave で相手に peer-left・直前の相手が記録される、切断も同様、待機中の leave は誰にも通知しない、不正な順序のメッセージが invalid-message
 - 依存：T-201、T-202
-- 状態：pending
+- 状態：dispatched
 
 ### T-204 TURN の短命認証情報（Worker）
 - 種類：logic
@@ -81,7 +81,7 @@ T-206 ────────────────────────�
 - 触ってよいファイル：`web/src/net/**`、`web/src/app/call*.ts`
 - 完成の条件：`npm test -- signalingState callLogic` と `npm run lint && npm run typecheck` が通る。テスト：host は matched で offer・guest は offer 受信で answer、skip で leave→queue の順に送る、peer-left と failed で自動 queue、stop の後は queue を送らない、matched の iceServers が peer に渡る
 - 依存：T-201
-- 状態：pending
+- 状態：dispatched
 
 ### T-206 トップ画面と待機画面
 - 種類：ui
@@ -94,7 +94,7 @@ T-206 ────────────────────────�
 - 完成の条件：`npm test -- lobbyForm` と `npm run lint && npm run typecheck` が通る。テスト：呼び名が空・空白だけ・21 文字で拒否、20 文字で通る、紹介 61 文字で拒否、肩書きと紹介は省略可、役割・収録の未選択で拒否
 - 見た目の条件：T-207 でまとめて確認
 - 依存：なし
-- 状態：dispatched
+- 状態：completed
 
 ### T-207 M2 統合（トップ → 待機 → マッチ → スキップ）
 - 種類：ui
