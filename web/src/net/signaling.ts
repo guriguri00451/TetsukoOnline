@@ -17,12 +17,44 @@ export interface Signaling {
   close: () => void;
 }
 
+type QueueMessage = Extract<ClientMessage, { type: 'queue' }>;
+export type QueueRequest = Pick<QueueMessage, 'preference' | 'isRecordingOk'>;
+
+export interface QueueSignaling extends Signaling {
+  /** 待機キューに入り直す（スキップ・相手の退出のあと）。同じ preference / isRecordingOk を送る。 */
+  requeue: () => void;
+  leave: () => void;
+}
+
 /** 再接続はしない。切れたら onClose で上位に任せる。 */
 export function connectSignaling(
   url: string,
   room: string,
   handlers: SignalingHandlers,
 ): Signaling {
+  return openSocket(url, { type: 'join', room }, handlers);
+}
+
+/** 接続したら `join` ではなく `queue` を送る。再接続はしない。 */
+export function connectQueueSignaling(
+  url: string,
+  request: QueueRequest,
+  handlers: SignalingHandlers,
+): QueueSignaling {
+  const queueMessage: ClientMessage = { type: 'queue', ...request };
+  const signaling = openSocket(url, queueMessage, handlers);
+  return {
+    ...signaling,
+    requeue: () => signaling.sendMessage(queueMessage),
+    leave: () => signaling.sendMessage({ type: 'leave' }),
+  };
+}
+
+function openSocket(
+  url: string,
+  firstMessage: ClientMessage,
+  handlers: SignalingHandlers,
+): Signaling & { sendMessage: (message: ClientMessage) => void } {
   const socket = new WebSocket(url);
 
   const send = (message: ClientMessage): void => {
@@ -33,7 +65,7 @@ export function connectSignaling(
     socket.send(JSON.stringify(message));
   };
 
-  socket.addEventListener('open', () => send({ type: 'join', room }));
+  socket.addEventListener('open', () => send(firstMessage));
   socket.addEventListener('message', (event: MessageEvent<unknown>) => {
     const result = parseServerMessage(event.data);
     if (result.ok) handlers.onMessage(result.message);
@@ -46,6 +78,7 @@ export function connectSignaling(
 
   return {
     sendSignal: (payload) => send({ type: 'signal', payload }),
+    sendMessage: send,
     close: () => socket.close(),
   };
 }

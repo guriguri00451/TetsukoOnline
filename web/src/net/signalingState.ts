@@ -1,9 +1,9 @@
-import type { ServerMessage } from '@tetsuko/shared';
+import type { IceServer, ServerMessage } from '@tetsuko/shared';
 
 export type Role = 'host' | 'guest';
 
 export interface SignalingState {
-  /** `joined` を受けるまで null。peer-left で guest は host に昇格する（サーバが役割変更を通知しないため、クライアントが追従する）。 */
+  /** `matched`（旧 `joined`）を受けるまで null。peer-left で初期状態（null）に戻り、次の `matched` で役割が決まり直す。 */
   role: Role | null;
   /** remote description 適用済みか。false の間に届いた candidate は pendingCandidates に貯める。 */
   isRemoteDescriptionSet: boolean;
@@ -12,6 +12,7 @@ export interface SignalingState {
 
 /** 純粋関数の結果。peer.ts はこの順に実行するだけ。 */
 export type SignalingAction =
+  | { type: 'set-ice-servers'; iceServers: IceServer[] }
   | { type: 'create-offer' }
   | { type: 'apply-offer'; sdp: string }
   | { type: 'apply-answer'; sdp: string }
@@ -44,7 +45,7 @@ function onSignal(
   state: SignalingState,
   payload: Extract<ServerMessage, { type: 'signal' }>['payload'],
 ): SignalingTransition {
-  if (state.role === null) return fail(state, 'signal received before joined');
+  if (state.role === null) return fail(state, 'signal received before matched');
 
   if ('candidate' in payload) {
     if (!state.isRemoteDescriptionSet) {
@@ -79,7 +80,18 @@ export function transitionSignaling(
   switch (message.type) {
     case 'joined':
       return { state: { ...negotiationReset(message.role) }, actions: [] };
+    case 'matched': {
+      // 相手ごとに接続を作り直す。ICE サーバは reset の後・offer の前に渡す（接続生成時にだけ使われる）。
+      const actions: SignalingAction[] = [
+        { type: 'reset-peer' },
+        { type: 'set-ice-servers', iceServers: message.iceServers },
+      ];
+      // host は peer-joined を待たず、その場で offer を出す。guest は相手の offer を待つ。
+      if (message.role === 'host') actions.push({ type: 'create-offer' });
+      return { state: negotiationReset(message.role), actions };
+    }
     case 'peer-joined':
+      // 旧 join フロー用。T-207 で join と一緒に削除する。
       if (state.role === null) return fail(state, 'peer-joined received before joined');
       // offer を出すのは host だけ。guest は相手の offer を待つ。
       if (state.role === 'guest') return { state, actions: [] };
@@ -90,16 +102,11 @@ export function transitionSignaling(
     case 'signal':
       return onSignal(state, message.payload);
     case 'peer-left':
-      // host が抜けたら残った guest が次の相手に対する host になる（サーバ rooms.ts と同じ規則）。
-      return {
-        state: negotiationReset(state.role === null ? null : 'host'),
-        actions: [{ type: 'reset-peer' }],
-      };
+      // 待機キュー方式では役割が相手ごとに決まり直すので、昇格せず初期状態に戻る。
+      return { state: INITIAL_SIGNALING_STATE, actions: [{ type: 'reset-peer' }] };
     case 'error':
       return fail(state, `server error: ${message.code}`);
     case 'queued':
-    case 'matched':
-      // TODO(T-205): マッチング用メッセージは未対応（T-205 で実装する）
       return { state, actions: [] };
   }
 }

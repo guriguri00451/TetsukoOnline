@@ -4,11 +4,15 @@ import { createRestTarget } from './headTarget';
 import {
   describeServerError,
   describeSignalingClose,
+  INITIAL_CALL_STATE,
   nextRole,
   parseCallRequest,
   PoseSender,
   seatForRole,
   shouldClearNotice,
+  transitionCall,
+  type CallEvent,
+  type CallState,
 } from './callLogic';
 
 const expression = { jawOpen: 0.1, mouthPucker: 0, mouthSmile: 0 };
@@ -132,5 +136,69 @@ describe('shouldClearNotice', () => {
   });
   it('keeps the notice on peer-left itself', () => {
     expect(shouldClearNotice('host', { type: 'peer-left' })).toBe(false);
+  });
+});
+
+const inCall: CallState = { phase: 'in-call', role: 'host', isRecordingAllowed: true };
+const stopped: CallState = { ...INITIAL_CALL_STATE, phase: 'stopped' };
+const matchedEvent: CallEvent = {
+  type: 'server',
+  message: { type: 'matched', role: 'guest', isRecordingAllowed: true, iceServers: [] },
+};
+const peerLeftEvent: CallEvent = { type: 'server', message: { type: 'peer-left' } };
+
+describe('transitionCall', () => {
+  it('matched で通話中になり、役割と録画可否が入る', () => {
+    const { state, effects } = transitionCall(INITIAL_CALL_STATE, matchedEvent);
+    expect(state).toEqual({ phase: 'in-call', role: 'guest', isRecordingAllowed: true });
+    expect(effects).toEqual([]);
+  });
+
+  it('通話中に別の matched が来たら前の相手を外す', () => {
+    expect(transitionCall(inCall, matchedEvent).effects).toEqual(['release-peer']);
+  });
+
+  it('skip は leave → 相手を外す → queue の順で、待機中に戻る', () => {
+    const { state, effects } = transitionCall(inCall, { type: 'skip' });
+    expect(effects).toEqual(['send-leave', 'release-peer', 'send-queue']);
+    expect(state).toEqual(INITIAL_CALL_STATE);
+  });
+
+  it('peer-left で相手を外して自動で queue を送り直す', () => {
+    const { state, effects } = transitionCall(inCall, peerLeftEvent);
+    expect(effects).toEqual(['release-peer', 'send-queue']);
+    expect(state.phase).toBe('waiting');
+    expect(state.isRecordingAllowed).toBe(false);
+  });
+
+  it('接続 failed で leave してから相手を外して queue を送り直す', () => {
+    const { effects } = transitionCall(inCall, { type: 'connection-failed' });
+    expect(effects).toEqual(['send-leave', 'release-peer', 'send-queue']);
+  });
+
+  it('待機中の peer-left（skip 直後の遅延など）では queue を二重に送らない', () => {
+    expect(transitionCall(INITIAL_CALL_STATE, peerLeftEvent).effects).toEqual([]);
+  });
+
+  it('待機中の failed は無視する', () => {
+    expect(transitionCall(INITIAL_CALL_STATE, { type: 'connection-failed' }).effects).toEqual([]);
+  });
+
+  it('stop は leave して停止状態になる', () => {
+    const { state, effects } = transitionCall(inCall, { type: 'stop' });
+    expect(effects).toEqual(['send-leave', 'release-peer']);
+    expect(state.phase).toBe('stopped');
+  });
+
+  it.each<CallEvent>([
+    peerLeftEvent,
+    matchedEvent,
+    { type: 'connection-failed' },
+    { type: 'skip' },
+    { type: 'stop' },
+  ])('stop の後は %o でも queue を送らず何もしない', (event) => {
+    const { state, effects } = transitionCall(stopped, event);
+    expect(effects).toEqual([]);
+    expect(state).toBe(stopped);
   });
 });

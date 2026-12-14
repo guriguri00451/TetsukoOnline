@@ -88,34 +88,77 @@ describe('transitionSignaling', () => {
     expect(actions).toEqual([{ type: 'fail', reason: 'duplicate remote description' }]);
   });
 
-  it('host が peer-left を受けると交渉状態が初期化され、host のままになる', () => {
+  it('host が matched を受けるとその場で offer を作る（iceServers を先に渡す）', () => {
+    const iceServers = [{ urls: 'stun:example.test' }];
+    const { state, actions } = transitionSignaling(INITIAL_SIGNALING_STATE, {
+      type: 'matched',
+      role: 'host',
+      isRecordingAllowed: false,
+      iceServers,
+    });
+    expect(state.role).toBe('host');
+    expect(actions).toEqual([
+      { type: 'reset-peer' },
+      { type: 'set-ice-servers', iceServers },
+      { type: 'create-offer' },
+    ]);
+  });
+
+  it('guest が matched を受けても offer は作らず、iceServers だけ渡す', () => {
+    const iceServers = [{ urls: 'turn:example.test', username: 'u', credential: 'c' }];
+    const { state, actions } = transitionSignaling(INITIAL_SIGNALING_STATE, {
+      type: 'matched',
+      role: 'guest',
+      isRecordingAllowed: true,
+      iceServers,
+    });
+    expect(state.role).toBe('guest');
+    expect(actions).toEqual([{ type: 'reset-peer' }, { type: 'set-ice-servers', iceServers }]);
+  });
+
+  it('前の相手の交渉状態は matched で捨てられる', () => {
+    const busy: SignalingState = {
+      role: 'guest',
+      isRemoteDescriptionSet: true,
+      pendingCandidates: ['c1'],
+    };
+    const { state } = transitionSignaling(busy, {
+      type: 'matched',
+      role: 'guest',
+      isRecordingAllowed: false,
+      iceServers: [],
+    });
+    expect(state).toEqual({ ...INITIAL_SIGNALING_STATE, role: 'guest' });
+  });
+
+  it('queued は何もしない', () => {
+    const { state, actions } = transitionSignaling(INITIAL_SIGNALING_STATE, { type: 'queued' });
+    expect(state).toBe(INITIAL_SIGNALING_STATE);
+    expect(actions).toEqual([]);
+  });
+
+  it('peer-left で交渉状態も役割も初期状態に戻る', () => {
     const busy: SignalingState = {
       role: 'host',
       isRemoteDescriptionSet: true,
       pendingCandidates: ['c1'],
     };
     const { state, actions } = transitionSignaling(busy, { type: 'peer-left' });
-    expect(state).toEqual({ ...INITIAL_SIGNALING_STATE, role: 'host' });
+    expect(state).toEqual(INITIAL_SIGNALING_STATE);
     expect(actions).toEqual([{ type: 'reset-peer' }]);
   });
 
-  it('guest が peer-left を受けると host に昇格する', () => {
+  it('guest が peer-left を受けても host に昇格しない', () => {
     const { state } = transitionSignaling(guestState, { type: 'peer-left' });
-    expect(state.role).toBe('host');
+    expect(state.role).toBeNull();
   });
 
-  it('昇格した元 guest は次の peer-joined で offer を作る', () => {
-    const promoted = transitionSignaling(guestState, { type: 'peer-left' }).state;
-    const { actions } = transitionSignaling(promoted, { type: 'peer-joined' });
-    expect(actions).toEqual([{ type: 'reset-peer' }, { type: 'create-offer' }]);
-  });
-
-  it('joined 前の signal はエラーになり candidate も貯めない', () => {
+  it('matched 前の signal はエラーになり candidate も貯めない', () => {
     const { state, actions } = transitionSignaling(INITIAL_SIGNALING_STATE, {
       type: 'signal',
       payload: { candidate: 'c1' },
     });
-    expect(actions).toEqual([{ type: 'fail', reason: 'signal received before joined' }]);
+    expect(actions).toEqual([{ type: 'fail', reason: 'signal received before matched' }]);
     expect(state.pendingCandidates).toEqual([]);
   });
 
