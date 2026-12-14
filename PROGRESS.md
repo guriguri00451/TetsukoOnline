@@ -55,3 +55,4 @@
 | 2026-12-15 | T-309 | Sonnet | 1 | completed | showController.ts を読んで確認（向き違い無視・reset 後 idle・司会 finished 1 回）。気づき：司会のカメラは OP/アイキャッチ/ED でも levels で切り替わる（SPEC 上の制約が無ければ許容、人間確認で判断）。統合後 lint/typecheck/test(443)/build 成功 |
 | 2026-12-15 | T-303-zod | Sonnet | 1 | completed | web/package.json と lockfile の差分は zod の宣言 1 行ずつだけ。npm ci 含む全検証成功、orch/m3 にマージ済み |
 | 2026-12-15 | T-310 | Sonnet | - | dispatched | 依存 T-305/306/308/309 統合済みの orch/m3 から起動。結線の副作用は showRunner に切り出してテストさせる |
+| 2026-12-15 | T-310 | Sonnet | 1 | needs-human-review | showRunner.ts・main.ts・call.ts・peer.ts の差分を読んで確認（AudioContext はクリック同期区間で作成・reset 後は次の start まで古いメッセージ無視・司会が ED 中に先に leave したらゲストは番組の終わり扱い・?showSpeed は DEV のみ 1〜60）。統合後 lint/typecheck/test(475)/build 成功。指示役が dev:worker と dev を起動し /ws=101・/media.json・/topics.json・/audio/op.wav=200 を確認、プロセスは停止。**注意**：ワーカーが後片付け中に Orca Helper(PID 61250) を誤って kill したと報告（Orca は応答しており実害は確認できず）。?showSpeed 時はゲストの『番組全体の残り』表示だけ司会とずれる（docs に記載） |
