@@ -65,3 +65,4 @@
 | 2026-12-17 | T-353 | Sonnet | 1(2回目) | completed | firstSource ヘルパで解消。統合後 lint/typecheck/test(525)/build 成功 |
 | 2026-12-17 | T-355 | Sonnet | - | dispatched | 見た目は T-356 で人間確認 |
 | 2026-12-17 | T-352 | Sonnet | 1 | completed | consent.ts を読んで確認。気づき：司会は自分が NG でもゲスト回答か 12 秒まで待ってから決める（仕様どおり。即 false にする短縮は可能）。統合後 lint/typecheck/test/build 成功 |
+| 2026-12-17 | T-355 | Sonnet | - | 質問 | jsdom 未導入。人間が devDependency 追加を承認（web/package.json + lockfile のみ）。判定時に差分がそれだけか確認する |
