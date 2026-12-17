@@ -12,14 +12,11 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T00:00:00Z }
 
 仕様は [収録](/spec/recording.md)・[自動カメラワーク](/spec/auto-camera.md)。
 
-```
-自分のマイク ──────────────────────────────┐
-相手の音声 ──┬──> スピーカー（destination）  ├──> MediaStreamDestination ──┐
-BGM/ジングル ─┘                             │                             ├──> MediaRecorder
-                                            ┘   3D canvas.captureStream(30) ┘
-```
+図は `docs/TECH.md` 7 章。要点：
 
-- **自分のマイクはスピーカーにつながない**（ハウリング防止）
+- **自分のマイクと相手の声は録画用にだけつなぐ**（マイクはハウリング防止、相手の声は `<audio>` で鳴る）。BGM は「BGM バス」から スピーカーと録画の両方へ
+- 映像は 3D canvas ではなく**合成 canvas**（1280×720 固定、`studio.render()` 直後に 3D の絵 + テロップを描く）を `captureStream(30)` で録る
+- **司会が録画の可否を決める**（`rec:consent` / `rec:decision`）。開始順は DataChannel の順序保証に依存。詳細は TECH 7 章
 - BGM は両端でローカル再生（[判断](/decisions/bgm-local-playback.md)）
 - 話者判定：司会側で自分のマイクと相手の受信音声をそれぞれ `AnalyserNode` に通して RMS を取る。決めたカットは `camera` で送る（[メッセージ](/tech/datachannel-messages.md)）
 - **Chrome の落とし穴**：受信した WebRTC 音声を Web Audio に流すとき、そのストリームを `<audio>` 要素にも付けておかないと音が流れてこないことがある。受信音声は常に `<audio>`（ミュートしない再生用）にも付ける
@@ -28,4 +25,4 @@ BGM/ジングル ─┘                             │                         
 
 - `video/webm;codecs=vp9,opus`、未対応なら `vp8,opus`。`start(1000)` でチャンクを貯めて最後に Blob 化
 - WebM は duration が入らずシークできないプレーヤーがある。YouTube には問題なく上がるので MVP ではそのまま。必要なら `fix-webm-duration` 等で後処理
-- 録画ボタンの表示判定には Worker が返す双方の収録可否を使う
+- `MediaRecorder` 非対応の端末は録画なしで続行（通知で知らせる）

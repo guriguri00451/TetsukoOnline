@@ -84,9 +84,13 @@ graph TD
     end
 
     subgraph Rec["⏺️ 録画"]
-        MIX["Web Audio ミックス<br/>マイク + 相手 + BGM"]
+        BUS["BGM バス<br/>Gain"]
+        MIX["録画用ミックス<br/>マイク + 相手 + BGM"]
+        COMP["合成 canvas<br/>1280×720 + テロップ"]
         MR["MediaRecorder<br/>WebM"]
+        BUS --> MIX
         MIX --> MR
+        COMP --> MR
     end
 
     MIC(("マイク"))
@@ -98,10 +102,10 @@ graph TD
     MIC --> ATRACK
     DC -->|"相手の姿勢"| HEAD
     VTRACK -->|"相手の映像"| PEERFACE
-    SCENE -->|"captureStream(30)"| MR
+    SCENE -->|"毎フレーム"| COMP
     MIC --> MIX
     ATRACK -->|"相手の音声"| MIX
-    BGM --> MIX
+    BGM --> BUS
 
     classDef io fill:#6b7280,stroke:#4b5563,color:#fff
     classDef face fill:#3178c6,stroke:#1e5a9e,color:#fff
@@ -111,7 +115,7 @@ graph TD
     class CAM,MIC,BGM io
     class FL,UV,POSE,MYFACE,PEERFACE,HEAD,SCENE face
     class VTRACK,ATRACK,DC net
-    class MIX,MR rec
+    class BUS,MIX,COMP,MR rec
 ```
 
 ## 3. マッチングから番組開始まで
