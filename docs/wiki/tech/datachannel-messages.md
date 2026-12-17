@@ -21,7 +21,8 @@ DataChannel は 1 本、reliable・ordered。型は `shared/protocol.ts`。
 | `show:topic-choices` | 司会→ゲスト | 4 択の候補のお題 ID（お題トークの頭に 1 回） |
 | `show:topic` | 司会→ゲスト | 司会が選んだ（または時間切れで決まった）お題 ID |
 | `camera` | 司会→ゲスト | `wide` / `host` / `guest` |
-| `rec:state` | 双方 | 録画の開始・停止（相手にも「収録中」を出す） |
+| `rec:consent` | ゲスト→司会 | 収録の同意（`accepted`） |
+| `rec:decision` | 司会→ゲスト | 録画するか（`isRecording`）。番組開始の直前。`rec:state` は使わない（停止は各自で止める） |
 
 # 安全上の決まり
 

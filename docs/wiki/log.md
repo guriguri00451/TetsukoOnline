@@ -1,5 +1,9 @@
 # 変更履歴
 
+## 2026-12-17（M3.5 収録）
+
+- 同意（番組の前・10 秒・無回答は NG）、録画に入るもの、途切れ時の保存、`rec:consent`/`rec:decision`、合成 canvas を [収録](/spec/recording.md)・[音声と録画の実装](/tech/audio-recording.md)・[メッセージ](/tech/datachannel-messages.md)に反映。
+
 ## 2026-12-14（整理）
 
 - 仕様寄りに再構成。`concepts/` を `spec/`（仕様）と `tech/`（技術）に分け、index を体験の流れ順に並べ替えた。
