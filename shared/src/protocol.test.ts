@@ -315,3 +315,28 @@ describe('show messages in parsePeerMessage', () => {
     expect(ok({ ...segment, index: 0, remainingMs: 0 })).toBe(true);
   });
 });
+
+describe('rec messages in parsePeerMessage', () => {
+  const consent = { type: 'rec:consent', accepted: true, sentAt: 1 };
+  const decision = { type: 'rec:decision', isRecording: false, sentAt: 1 };
+  const ok = (value: unknown): boolean => parsePeerMessage(json(value)).ok;
+
+  it('accepts valid rec:consent and rec:decision', () => {
+    expect([consent, decision].map(ok)).toEqual([true, true]);
+  });
+
+  it('rejects non-boolean accepted / isRecording', () => {
+    expect(ok({ ...consent, accepted: 'true' })).toBe(false);
+    expect(ok({ ...decision, isRecording: 1 })).toBe(false);
+  });
+
+  it('rejects non-finite or missing sentAt', () => {
+    expect(ok({ ...consent, sentAt: 'x' })).toBe(false);
+    expect(ok({ type: 'rec:decision', isRecording: true })).toBe(false);
+  });
+
+  it('rejects extra keys', () => {
+    expect(ok({ ...consent, extra: 1 })).toBe(false);
+    expect(ok({ ...decision, extra: 1 })).toBe(false);
+  });
+});
