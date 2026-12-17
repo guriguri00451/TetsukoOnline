@@ -112,6 +112,13 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
     title: codePointString(0, GUEST_TITLE_MAX_LENGTH),
     intro: codePointString(0, GUEST_INTRO_MAX_LENGTH),
   }),
+  // 録画の同意（M3.5）。rec:consent はゲスト→司会、rec:decision は司会→ゲスト。向きは受信側で検査する。
+  z.strictObject({ type: z.literal('rec:consent'), accepted: z.boolean(), sentAt: finiteNumber }),
+  z.strictObject({
+    type: z.literal('rec:decision'),
+    isRecording: z.boolean(),
+    sentAt: finiteNumber,
+  }),
 ]);
 
 export type Role = z.infer<typeof roleSchema>;
