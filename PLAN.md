@@ -1,158 +1,109 @@
-# PLAN — M3「番組演出」
+# PLAN — M3.5「収録」
 
-目的：SPEC 8 章 M3「5 分 3 コーナーの進行、OP のカンペ紹介、お題カード、自動カメラ、エンディング」。進行は SPEC 6〜6.2・TECH 5.4・6 章・7 章（BGM はローカル再生）に従う（ここでは繰り返さない）。M2 の計画は git 履歴（`87f5f79` 時点の PLAN.md）を参照。
+目的：SPEC 8 章 M3.5「双方 OK のときだけ録画でき、WebM をダウンロードして YouTube に上げられる」。録画方式は SPEC 6.3・TECH 7 章に従う（ここでは繰り返さない）。M3 の計画は git 履歴（`9954326` 時点の PLAN.md）を参照。
 
-- 統合用ブランチ：`orch/m3`（`main` の `87f5f79` から作成。M2 は main にマージ済み）
-- M3 の流れ：マッチ → DataChannel が開いたら、ゲストはプロフィールを送り、司会は番組の時計を開始 → OP（タイトル・OP BGM・司会にだけカンペ）→ ごあいさつ → アイキャッチ → お題トーク（お題カード。司会は 1 回だけ引き直し可）→ アイキャッチ → 締め → エンディング → 両者とも `leave` してトップへ。途中のスキップ・相手の退出は M2 と同じく待機へ（番組は破棄）
-- M3 の範囲外：録画・「収録中」表示・同意（M3.5）、本番の曲・お題リスト（人間が用意。M3 は仮）
+- 統合用ブランチ：`orch/m3.5`（`orch/m3` の `9954326` から作成）
+- M3.5 の流れ：マッチ → DataChannel が開く → 両方に「収録する？ OK / NG」（10 秒、無回答は NG）→ 司会が両者の回答から決めて `rec:decision` を送る → 両方とも番組開始（両方 OK なら両端で録画開始・「収録中」表示）→ エンディングの終わりで録画停止 → 保存画面 → トップへ
+- 範囲外：YouTube Data API での直接アップロード（SPEC 6.3 の「将来」）、WebM の duration 後処理（TECH 7 章）
 
-## 決まったこと（2026-12-14、計画時の質問への回答）
-1. **ゲストの入力欄を戻す**（M2 の仕様変更で消えたのは意図外）。「ゲストで待機」のときだけ 呼び名（必須 1〜20 字）・肩書き（0〜20）・紹介してほしいこと（0〜60）を入力。司会（徹子）は入力なし。収録 OK/NG は戻さない（M3.5 でその場で確認）
-2. プロフィールはサーバに載せず、マッチ後に DataChannel（`guest:profile`）でゲスト→司会へ送り、司会の画面にだけカンペとして出す
-3. お題リストは人間が用意する。それまでは 3 件のダミーで進める
-4. 仮の OP BGM・アイキャッチ・ED ジングルは Node スクリプトで合成した WAV を置き、`media.json` で指定する（差し替えはファイルと JSON だけ）。MP3 も検討したが、頭の無音・長さの丸め・`ffmpeg` への依存を避けて WAV にした（合計 1.3MB 程度）
-5. エンディングが終わったら両者ともトップへ戻る（待機には戻らない）
+## 決まったこと（2026-12-17、計画時の質問への回答）
+1. **同意は番組の前に取る**。DataChannel が開いたら OP の前に両方へ確認を出す。10 秒で無回答なら NG。両方 OK なら録画付き、それ以外は録画なしで番組を始める
+2. **両方 OK なら両端で自動録画**し、それぞれに保存画面を出す（保存しなければ捨てる）
+3. **途中で途切れたら（スキップ・相手の退出）途中までの動画も保存できる**。録画があるときだけ、待機には戻らず保存画面を出し、「待機に戻る」「トップへ」を押してから次へ。録画が無いときは今どおり自動で待機へ
+4. **録画にテロップを入れる**。1280×720 固定の合成 canvas に、毎フレーム 3D の絵 + タイトル・パート名・お題カード・エンディングの文言を 2D で描いて録る。カンペ・4 択・残り時間・開発用スキップ・「収録中」は録画に入れない
+
+## 設計の要点（指示役が決めた。各タスクの前提）
+- **同意のメッセージ**：`rec:consent { accepted }`（ゲスト→司会）、`rec:decision { isRecording }`（司会→ゲスト）。TECH 5.4 の `rec:state` は使わず、この 2 つに置き換える（停止は両端がエンディング・途切れで各自止めるので通知不要）
+- **司会が正**：司会は自分の回答（10 秒）とゲストの回答（通信の遅れを見て 12 秒）を待ち、両方そろうか期限で決める。片方でも NG / 期限切れなら録画なし。ゲストは自分の回答後「相手の回答を待っています」を出し、`rec:decision` で決まる
+- **番組の開始**：司会は `rec:decision` を送った直後に `runner.start`。ゲストは `rec:decision` を受けてから `runner.start`（ここで `guest:profile` が飛ぶ）。DataChannel は順序保証なので、ゲストは必ず決定 → `show:segment` の順に受け取り、司会は running 中に `guest:profile` を受ける（showController は idle 中のメッセージを捨てるため、この順にする）
+- **音声の録音経路**：BGM は `MediaPlayer` の出力先を GainNode（BGM バス）にし、バス → スピーカー と バス → 録画用 `MediaStreamDestination` の両方へ。自分のマイク・相手の受信音声は録画用にだけつなぐ（スピーカーにはつながない。相手の声は今どおり `<audio>` で鳴る）
+- **合成 canvas への描画**は `studio.render()` の直後に同じフレーム内で行う（WebGL の描画バッファは次のフレームで消えるため）
+- 録画できない端末（`MediaRecorder` 非対応など）は、その端末だけ録画しないで番組は続ける。理由をエラー表示ではなく通知で出す
 
 ## 依存関係
 
 ```
-T-301 ─────────────────────┐
-T-302 ─────────────────────┼─ T-309 ─┐
-T-303 ─────────────────────┤         │
-T-304 ─────────────────────┘         ├─ T-310
-T-305 ───────────────────────────────┤
-T-306 ───────────────────────────────┤
-T-307 ── T-308 ──────────────────────┘
+T-351 ── T-352 ──┐
+T-353 ───────────┼─ T-356
+T-354 ───────────┤
+T-355 ───────────┘
 ```
-T-301〜T-307 は触るファイルが重ならない。並列は 3 体までなので、T-301・T-302・T-307 → T-303・T-304・T-305 → T-306・T-308 → T-309 → T-310 の順に振る。
+T-351・T-353・T-354 → T-352・T-355 → T-356 の順に振る（並列は 3 体まで）。T-352 と T-353・T-354 は同じ `web/src/record/` だが触るファイルは重ならない。
 
 ---
 
-### T-301 DataChannel の番組用メッセージ（shared）
+### T-351 録画の同意メッセージ（shared）
 - 種類：logic
-- やること：`shared/src/protocol.ts` の `peerMessageSchema` に追加（TECH 5.4 の表）
-  - `show:segment { index: 0 以上の整数, remainingMs: 0 以上の有限数, sentAt }`（司会→ゲスト）
-  - `show:topic { topicId: 1〜64 文字の文字列, sentAt }`（司会→ゲスト。お題本文は送らず ID だけ。両者が同じ topics.json を持つ）
-  - `camera { cut: 'wide' | 'host' | 'guest', sentAt }`（司会→ゲスト）
-  - `guest:profile { name, title, intro }`（ゲスト→司会）。長さ上限は名前付き定数 `GUEST_NAME_MAX_LENGTH = 20`・`GUEST_TITLE_MAX_LENGTH = 20`・`GUEST_INTRO_MAX_LENGTH = 60`（文字数はサロゲートペアを 1 文字と数える。`name` は 1 文字以上）を shared から export し、web の入力検証（T-307）も同じ定数を使う
-  - 向きのチェックは受信側（T-309）でやる。スキーマは向きを問わない
-- 触ってよいファイル：`shared/**`
-- 完成の条件：`npm test -- protocol` と `npm run typecheck` が通る。テスト：4 種の正常系、`index` が負・小数、`remainingMs` が負・Infinity、未知の `cut`、`topicId` 空・65 文字、`name` 空・21 文字（絵文字 20 個は通る）、`intro` 61 文字、未知フィールドで拒否
+- やること：`peerMessageSchema` に `rec:consent`（`accepted: boolean`、`sentAt`）と `rec:decision`（`isRecording: boolean`、`sentAt`）を strictObject で追加。向きは受信側で検査する旨のコメントを既存の番組用メッセージと揃える。テストを追加（正常・型違い・余分なキー）
+- 触ってよいファイル：`shared/src/protocol.ts`、`shared/src/protocol.test.ts`
+- 完成の条件：`npm run lint && npm run typecheck && npm test -- protocol` が通る
 - 依存：なし
-- 状態：completed
+- 状態：pending
 
-### T-302 番組の構成表と時計（純粋関数）
+### T-352 同意の状態機械（純粋関数）
 - 種類：logic
-- やること：
-  - `web/src/show/timeline.ts`：SPEC 6.1 の表をデータにした構成表（`{ kind: 'opening' | 'greeting' | 'eyecatch' | 'topic' | 'closing' | 'ending', durationMs, label }` の配列。秒数は表のとおり、合計 300 000ms）。秒数を変えるのはこの配列だけで済むようにする
-  - `web/src/show/showClock.ts`：
-    - `segmentAt(timeline, elapsedMs) => { index, remainingMs } | 'finished'`（境界ちょうどは次のパート）
-    - 司会用：`HostShowClock`（開始時刻を持ち、`tick(nowMs)` でパートが変わったときだけ「送るべき show:segment」を返す。開始直後の 1 回目は必ず返す）
-    - ゲスト用：`GuestShowClock`（受けた `index`・`remainingMs` と受信時刻から、自分の時計で現在のパートと残りを出す。`remainingMs` が 0 になっても次の `show:segment` が来るまでは同じパートのまま 0 表示。最後のパートが 0 になったら `'finished'`）
-    - 番組全体の残り時間（画面表示用）も両方から取れるようにする
-- 触ってよいファイル：`web/src/show/timeline*.ts`、`web/src/show/showClock*.ts`
-- 完成の条件：`npm test -- timeline showClock` と `npm run lint && npm run typecheck` が通る。テスト：構成表の合計 300 000ms と順序、境界（0 / 24 999 / 25 000 / 299 999 / 300 000ms）、司会はパートが変わったときだけ返す、ゲストは受信から時間が進むと残りが減る・0 で止まる・最後で finished
-- 依存：なし
-- 状態：completed
+- やること：`web/src/record/consent.ts` に `transitionConsent(state, event) => { state, effects }`（副作用なし・時刻は引数）。
+  - 状態：`idle` → `asking`（自分の回答待ち）→ `waiting-peer`（ゲスト：決定待ち／司会：ゲストの回答待ち）→ `decided { isRecording }`
+  - イベント：`start(nowMs)`、`answer(accepted, nowMs)`、`peer-message(message, nowMs)`、`tick(nowMs)`、`reset`
+  - 効果：`send`（PeerMessage）、`decided { isRecording }`（1 回だけ）
+  - 規則：自分の回答期限 10 秒（期限切れは NG として扱い、ゲストは `rec:consent false` を送る）。司会がゲストの回答を待つ期限は `start` から 12 秒。司会は両方そろうか期限で決め、`rec:decision` を送って `decided`。ゲストは `rec:decision` で `decided`。向き違いのメッセージ（司会が `rec:decision` を受ける等）・`decided` 後のメッセージ・二重回答は無視。`reset` で `idle`。秒数は名前付き定数
+  - UI 用に「自分の回答の残り ms」「今の段階」を返す関数も用意する
+- 触ってよいファイル：`web/src/record/consent.ts`、`web/src/record/consent.test.ts`
+- 完成の条件：`npm run lint && npm run typecheck && npm test -- consent` が通る。テストに「両方 OK」「片方 NG」「司会が無回答」「ゲストが無回答（10 秒で false 送信）」「ゲストの回答が来ない（12 秒で NG 決定）」「decided が 1 回だけ」「向き違い無視」を含む
+- 依存：T-351
+- 状態：pending
 
-### T-303 お題リスト（読み込みと抽選）
+### T-353 録画器と音声ミックス
 - 種類：logic
 - やること：
-  - `web/public/topics.json`：`{ "topics": [{ "id": "...", "text": "..." }] }`。ダミー 3 件（`dummy-1` など。本文に「仮」と分かる文言）。人間があとで差し替える
-  - `web/src/show/topics.ts`：zod で検証する `parseTopics(json)`（空配列・id 重複・id 64 字超・text 空/100 字超を拒否）、`loadTopics(fetchFn)`（`/topics.json` を取る。失敗は理由付きのエラー）、`pickTopic(topics, random, excludeId?)`（引き直しは前と違うものを選ぶ。1 件しかなければ同じものを返す）、`findTopic(topics, id)`、引き直しの残り回数を持つ小さな状態（`REDRAW_LIMIT = 1`、仮）
-- 触ってよいファイル：`web/public/topics.json`、`web/src/show/topics*.ts`
-- 完成の条件：`npm test -- topics` と `npm run lint && npm run typecheck` が通る（`random` は引数で注入してテストする）。テスト：上記の拒否ケース、引き直しで前と違う、1 件のとき、引き直し回数の上限、未知の id で null、fetch 失敗・不正 JSON でエラー
+  - `web/src/record/recorder.ts`：`pickMimeType(isTypeSupported)`（`video/webm;codecs=vp9,opus` → `vp8,opus` → `video/webm`、どれも不可なら null）。`ShowRecorder`：映像トラックと音声トラックから `MediaRecorder` を作り `start(1000)` でチャンクを貯める。`stop(): Promise<Blob>`（`onstop` を待って Blob 化。すでに止まっていれば reject せず、それまでのチャンクの Blob で解決）、`discard()`。`MediaRecorder` のコンストラクタは注入可能にしてテストする。映像ビットレートは名前付き定数（2.5Mbps）
+  - `web/src/record/audioMix.ts`：`createRecordingAudioMix(audioContext)` が録画用 `MediaStreamDestination` と BGM バス（GainNode。スピーカーと録画先の両方へ接続）を作り、`addStream(stream)`（マイク・相手の受信音声を録画先にだけつなぐ。同じストリームの二重接続は無視）と `dispose()` を持つ
+  - `web/src/record/fileName.ts`：`recordingFileName(date)` → `tetsuko-online-YYYYMMDD-HHMM.webm`（ローカル時刻）
+- 触ってよいファイル：`web/src/record/recorder.ts`、`web/src/record/audioMix.ts`、`web/src/record/fileName.ts` と各 `*.test.ts`
+- 完成の条件：`npm run lint && npm run typecheck && npm test -- record` が通る
 - 依存：なし
-- 状態：completed
+- 状態：pending
 
-### T-304 自動カメラの判断（純粋関数）と音量の取得
+### T-354 録画用の合成 canvas（テロップ）
 - 種類：logic
-- やること：
-  - `web/src/show/cameraDirector.ts`：`CameraDirector`（`update({ hostLevel, guestLevel, nowMs }) => cut | null`。カットが変わるときだけ返す）。TECH 6.2：片方が 0.8 秒以上優勢なら寄り（`host` / `guest`）、同程度・両方無音が続いたら `wide`、1 カットは最低 3 秒保持。「優勢」「無音」のしきい値は名前付き定数（仮値）。初期は `wide`
-  - `web/src/show/audioLevel.ts`：`computeRms(samples: Float32Array)`（純粋関数）と、`AnalyserNode` から RMS を読む小さなクラス（`MediaStream` と `AudioContext` を受け取る。DOM/Web Audio 部分はテスト対象外）
-- 触ってよいファイル：`web/src/show/cameraDirector*.ts`、`web/src/show/audioLevel*.ts`
-- 完成の条件：`npm test -- cameraDirector audioLevel` と `npm run lint && npm run typecheck` が通る。テスト：0.8 秒の境界（799 / 800ms）で寄る、3 秒未満は切り替えない（2 999 / 3 000ms）、同程度・無音が続くと wide、短い割り込みでは切り替わらない、computeRms（無音 0・既知の波形）
+- やること：`web/src/record/compositor.ts` に `RecordingCompositor`（1280×720 の 2D canvas を内部に持つ。DOM には付けない）。`draw(source: HTMLCanvasElement, telop: ShowOverlayState | null)` で、source を 16:9 に cover で切り抜いて描き、その上に telop を描く。描くのは：オープニングのタイトル（`SHOW_TITLE`）、パート名（左上の小さな帯）、決まったお題の本文（下部のカード、長文は折り返し）、エンディングの「ご出演ありがとうございました」。描かないもの：カンペ・4 択・残り時間・スキップ。`captureStream(fps)` を公開。純粋なレイアウト関数 `coverRect(srcW, srcH, dstW, dstH)` と `wrapText(text, maxWidth, measure)`（日本語は 1 文字単位で折り返す）をテストする。見た目は `web/src/ui/showOverlay.ts` の CSS（`web/index.html`）の配色に寄せる
+- 触ってよいファイル：`web/src/record/compositor.ts`、`web/src/record/compositor.test.ts`
+- 完成の条件：`npm run lint && npm run typecheck && npm test -- compositor` が通る。テストに `coverRect`（横長・縦長・同比率）と `wrapText`（空文字・1 行に収まる・折り返す・1 文字が幅を超える）を含む
 - 依存：なし
-- 状態：completed
+- 状態：pending
 
-### T-305 スタジオのカメラノードとカット切り替え
-- 種類：logic
-- やること：
-  - 仮スタジオに `CamWide` / `CamHost` / `CamGuest` の空ノードを置く（TECH 8.1。`CamWide` は今の `WIDE_SHOT` と同じ位置・向き。`CamHost` / `CamGuest` はそれぞれの顔の寄り）。ノードは名前で探す（`findRequiredNodes` / `findSeatNodes` と同じく、不足はまとめてエラー）
-  - `StudioScene` に `setCameraCut(cut: 'wide' | 'host' | 'guest')` を追加。ノードのワールド位置・向きをカメラにコピーする（テレビのカットなので補間しない）。`setSeatsVisible(false)` のトップのプレビューは従来どおり
-- 触ってよいファイル：`web/src/studio/**`
-- 完成の条件：`npm test -- studio` と `npm run lint && npm run typecheck` が通る。テスト：3 ノードが存在する、欠けたらエラー、`setCameraCut` でカメラの位置がノードのワールド位置になる、`CamHost` から司会の FaceAnchor が視野の中央付近に入る（投影して x,y が ±0.3 以内）
+### T-355 同意ダイアログ・収録中表示・保存画面（UI）
+- 種類：ui
+- やること：`web/src/ui/recordScreens.ts` と `web/index.html`（要素と CSS）。
+  - 同意ダイアログ：「この番組を収録して動画に残しますか？」と注意書き（相手の顔と声も録画され、保存した動画はこちらから消せない旨）、「OK」「NG」、回答の残り秒数。回答後は「相手の回答を待っています」。決まったら「収録します」/「今回は収録しません」を 2 秒ほど出して消す
+  - 収録中表示：番組中、右上に「● 収録中」。OP の間だけ「この番組は収録されています」も出す
+  - 保存画面：完走時「収録した動画」、途切れたとき「番組が途中で終わりました（途中まで保存できます）」。「動画を保存」（`<a download>`、object URL）、YouTube への上げ方の 1 行案内と YouTube Studio へのリンク（`target="_blank" rel="noopener noreferrer"`）、「閉じると動画は消えます」の注意。ボタンは完走時「トップへ」、途切れたとき「待機に戻る」「トップへ」。閉じたら object URL を revoke
+  - 関数の形は `showConsent / updateConsent / hideConsent`、`setRecordingIndicator(state)`、`showSaveScreen({ blob, fileName, isPartial }) → Promise<'top' | 'requeue'>` など、main から呼ぶだけで済むものにする。文字列は `textContent` のみ
+- 触ってよいファイル：`web/src/ui/recordScreens.ts`、`web/src/ui/recordScreens.test.ts`、`web/index.html`
+- 完成の条件：`npm run lint && npm run typecheck && npm test -- recordScreens && npm run build` が通る。テスト（jsdom）で：OK/NG クリックのコールバック、保存画面のボタンごとの戻り値、閉じたときの revoke、途切れ時だけ「待機に戻る」が出ること
+- 見た目の条件：main 未結線なので見た目は T-356 でまとめて人間確認
 - 依存：なし
-- 状態：completed
+- 状態：pending
 
-### T-306 仮の BGM・ジングルと再生
-- 種類：logic
-- やること：
-  - `scripts/generate-placeholder-audio.mjs`：依存なしの Node スクリプトで、単純な音階の WAV（モノラル 16kHz 16bit）を `web/public/audio/` に生成。`op.wav`（25 秒、OP の尺）・`eyecatch.wav`（5 秒）・`ending.wav`（10 秒）。乱数を使わず、何度実行しても同じバイト列になること。生成した WAV もコミットする。ルートの `package.json` に `"generate:audio"` を追加
-  - `web/public/media.json`：`{ "opening": "/audio/op.wav", "eyecatch": "/audio/eyecatch.wav", "ending": "/audio/ending.wav" }`（SPEC 6.2「コードに直接書かない」の実体）
-  - `web/src/show/media.ts`：`parseMediaConfig`（zod。キー 3 つ、値は `/` 始まりの相対パスのみ。`http:` などの外部 URL は拒否）、`MediaPlayer`（`AudioContext` を受け取り、`load()` でデコード、`play(key)` で前の音を止めてから再生、`stopAll()`。読み込み失敗は `console.warn` して無音で続ける＝番組は止めない）
-- 触ってよいファイル：`scripts/generate-placeholder-audio.mjs`、`web/public/audio/**`、`web/public/media.json`、`web/src/show/media*.ts`、ルート `package.json` の `scripts` のみ
-- 完成の条件：`npm run generate:audio` で 3 ファイルができ、長さが 25 / 5 / 10 秒（ヘッダから計算して確認）。2 回実行してもファイルのハッシュが変わらない。`npm test -- media` と `npm run lint && npm run typecheck` が通る。テスト：config の正常系・キー欠け・外部 URL 拒否。`package-lock.json` に差分が出ないこと
-- 依存：なし
-- 状態：completed
-
-### T-307 ゲストのプロフィール入力を戻す
+### T-356 M3.5 統合
 - 種類：ui
 - やること：
-  - `web/src/ui/lobbyForm.ts` を戻す（`git show 833d56c:web/src/ui/lobbyForm.ts` を元に、役割 `any` と収録可否を除いた形）。`validateGuestProfile({ name, title, intro }) => { ok, value } | { ok: false, errors }`（前後の空白を除く。上限は shared の `GUEST_*_MAX_LENGTH`。T-301 と並行なので、**T-301 がマージされるまでは同名のローカル定数で書き、T-301 マージ後に shared の import に差し替える**＝指示役がマージ時に判断）
-  - `web/index.html`・`web/src/ui/lobbyScreen.ts`：トップに 3 つの入力欄（「ゲストで待機」用であることが分かる見出し）。「ゲストで待機」は検証が通らないと押せず、理由を表示。「徹子（司会）で待機」は入力欄に関係なく押せる。表示は `textContent` のみ
-  - `web/src/main.ts`：ゲストで待機したとき、検証済みのプロフィールをセッションに保持するだけ（送信は T-310）
-- 触ってよいファイル：`web/src/ui/lobbyForm*.ts`、`web/src/ui/lobbyScreen*.ts`、`web/index.html`、`web/src/main.ts`（submit の処理のみ）
-- 完成の条件：`npm test -- lobbyForm lobbyScreen` と `npm run lint && npm run typecheck && npm run build` が通る。テスト：呼び名が空・空白だけ・21 文字で拒否、20 文字で通る、紹介 61 文字で拒否、肩書きと紹介は省略可、前後の空白が除かれる
-- 見た目の条件：`/` を 1280px で、入力欄・2 つのボタン・エラー表示がプレビューの上に収まり重ならない（指示役がスクショ）
-- 依存：なし
-- 状態：needs-human-review（見た目：/ を 1280px。プレビューとの重なりはカメラ無しで未確認）
-
-### T-308 番組のオーバーレイ表示
-- 種類：ui
-- やること：`web/src/ui/showOverlay.ts` と `web/index.html` に、通話中だけ出す番組用の表示を追加（関数で状態を受けて出し分ける。結線は T-310）
-  - 番組全体の残り時間（`m:ss`）と今のパート名
-  - OP：タイトル（仮の番組名は定数 1 か所）。**司会にだけ**カンペ（「本日のゲストは、{肩書き}の{呼び名}さん。{紹介してほしいこと}」の形。空欄の項目は文から省く。未受信なら「ゲスト情報を受信中…」）
-  - アイキャッチ：番組ロゴ（仮。テキストで可）を全面に
-  - お題トーク：お題カード。**司会にだけ**「お題を引き直す」ボタン（残り回数 0 で無効）
-  - エンディング：「ご出演ありがとうございました」
-  - 表示は `textContent` のみ（相手から来たプロフィールを出すため。`innerHTML` 禁止）。カンペの文を作る部分・`m:ss` の整形は純粋関数にしてテスト
-- 触ってよいファイル：`web/src/ui/showOverlay*.ts`、`web/index.html`
-- 完成の条件：`npm test -- showOverlay` と `npm run lint && npm run typecheck && npm run build` が通る。テスト：`m:ss`（0 / 59 999 / 60 000 / 300 000ms）、カンペ文（全項目・肩書き無し・紹介無し・呼び名だけ）
-- 見た目の条件：T-310 でまとめて確認
-- 依存：T-307（`index.html` が重なるため）
-- 状態：needs-human-review（見た目は T-310 でまとめて確認）
-
-### T-309 番組進行の制御（純粋な状態機械）
-- 種類：logic
-- やること：`web/src/show/showController.ts` に `transitionShow(state, event) => { state, effects }`
-  - 状態：役割、時計（T-302）、今のパート、お題 ID と引き直し残り（T-303）、カット、ゲストのプロフィール、終了済みか
-  - イベント：`start`（DataChannel が開いた）、`tick(nowMs)`、`peer-message`（T-301 の 4 種）、`redraw`（司会のボタン）、`levels`（T-304 の音量）、`reset`（スキップ・相手退出）
-  - 効果：`send(PeerMessage)`、`play-media(key)` / `stop-media`、`set-camera(cut)`、`finished`（エンディングが終わった）
-  - 司会：時計を回し、パートが変わったら `show:segment` を送る。お題トークに入るときお題を引いて `show:topic` を送る。カメラは `CameraDirector` の結果を `set-camera` と `camera` 送信の両方に。`guest:profile` を受けて保持（司会以外からの `show:*`・`camera` は無視）
-  - ゲスト：開始時に `guest:profile` を送る。`show:segment`・`show:topic`・`camera` に従う。`levels` は無視
-  - 両者：OP・アイキャッチ・エンディングの開始で `play-media`。`reset` で `stop-media` して初期状態
-  - 向きが違うメッセージ（ゲストが受けた `guest:profile`、司会が受けた `show:segment` 等）は無視し、効果を出さない
-- 触ってよいファイル：`web/src/show/showController*.ts`（T-301〜T-304 の成果は読むだけ。変更が必要なら質問）
-- 完成の条件：`npm test -- showController` と `npm run lint && npm run typecheck` が通る。テスト：司会の開始で show:segment(0) と play-media(opening)、パートが変わるたびに 1 回だけ送る、お題トーク開始で show:topic、引き直しは 1 回だけ、ゲストは開始で guest:profile を送り受信に従う、向き違いを無視、最後のパートが終わると両者 finished、reset で stop-media
-- 依存：T-301、T-302、T-303、T-304
-- 状態：completed
-
-### T-310 M3 統合（マッチ → 番組 5 分 → トップ）
-- 種類：ui
-- やること：
-  - `web/src/net/peer.ts`：DataChannel が開いたときのコールバック `onChannelOpen` を後方互換で追加
-  - `web/src/app/call.ts`：番組用の PeerMessage（T-301）を呼び出し側へ渡すコールバックと、PeerMessage を送る関数、相手の音声 `MediaStream` を取る手段を公開
-  - `web/src/main.ts`：「待機」のクリックで `AudioContext` を作る（自動再生の制約のため）。`media.json`・`topics.json` を読む（失敗はエラー表示）。チャネルが開いたら `showController` を開始し、`requestAnimationFrame` のループで `tick`、司会は自分のマイクと相手の音声の音量を `levels` で渡す。効果を `MediaPlayer`・`setCameraCut`・`showOverlay`・送信へつなぐ。`finished` で両者とも `stop()` してトップへ。スキップ・相手退出で `reset` してカメラを `wide` に
-  - デバッグ表示に 今のパート・カット を追加
-  - `docs/SPEC.md`（3 章・6.2 章・9 章：ゲスト入力の復活、カンペの中身）・`docs/TECH.md`（5.4 の表に `guest:profile`、6 章に実装の要点）と `docs/wiki/` の該当ページを更新
-- 触ってよいファイル：`web/src/main.ts`、`web/src/app/**`、`web/src/net/peer.ts`（`onChannelOpen` の追加のみ）、`web/src/ui/**`、`web/index.html`、`docs/SPEC.md`、`docs/TECH.md`、`docs/wiki/**`
-- 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。`npm run dev:worker` と `npm run dev` を起動し `/ws` が 101、`/media.json`・`/topics.json`・`/audio/op.wav` が 200
-- 見た目の条件：同じ PC の Chrome で 1280px。人間が確認（確認しやすいよう、URL に `?showSpeed=10` を付けると時計が 10 倍速になる開発用の設定を入れる）：
-  1. 司会とゲストで 1 タブずつ → OP でタイトルと OP BGM、司会の画面にだけゲストの入力どおりのカンペ
-  2. ごあいさつ → アイキャッチ（ジングル・ロゴ）→ お題カードが両方に同じものが出る。司会が 1 回だけ引き直せ、ゲスト側も変わる
-  3. 片方が話し続けるとその人の寄り、両方黙ると引きに、両方の画面で同じカットになる
-  4. 残り時間が両方でほぼ同じ（1 秒程度のずれは可）。5 分（10 倍速なら 30 秒）でエンディング → 両方ともトップへ戻る
-  5. 番組の途中でスキップ → 両方とも番組表示が消え、BGM が止まり、待機に戻る
-- 依存：T-305、T-306、T-308、T-309
-- 状態：needs-human-review（手順は PROGRESS.md 末尾）
+  - `web/src/app/showAssets.ts`：`loadShowAssets` が BGM の出力先ノードを受け取れるようにする（省略時は従来どおり destination）
+  - `web/src/main.ts`：
+    - 待機開始時に録画用ミックス（T-353）と合成 canvas（T-354）を用意し、BGM バスを `MediaPlayer` の出力先にする
+    - `onChannelOpen` で同意（T-352）を開始し、ダイアログ（T-355）と結ぶ。毎フレーム `tick`。`rec:*` は同意へ、それ以外は runner へ渡す（`call.ts` の振り分けに `rec:*` を追加）
+    - `decided` で：司会は `runner.start`、ゲストも `runner.start`（設計の要点どおりの順）。`isRecording` なら自分のマイク・相手の受信音声をミックスに足し、合成 canvas の `captureStream(30)` の映像トラックと合わせて `ShowRecorder` を開始、収録中表示を出す。録画を始められなければ通知して録画なしで続ける
+    - renderLoop：`studio.render()` の直後に、録画中なら合成 canvas へ描く（テロップは runner が overlay へ渡す `ShowOverlayState` を DOM と合成 canvas の両方に流す）
+    - 終了：`finished` → 録画を止めて Blob を得てから（AudioContext を閉じる前に）leave → 保存画面 → トップへ。途切れ（スキップ・相手の退出）で録画があれば、`call.stop()` で待機をやめ、保存画面 →「待機に戻る」なら同じ役割・同じプロフィールで待機を再開（ボタンのクリック内で `AudioContext` を作り直す）、「トップへ」ならトップ。録画が無ければ今どおり。「やめる」・`pagehide` では録画を捨てる
+    - デバッグ表示に 同意の段階・録画中か を追加
+  - `docs/SPEC.md`（3 章の流れ、6.1 の OP 行、6.3 の同意方法と途切れ時の保存、9 章の未決から同意を消す）・`docs/TECH.md`（5.4 の表を `rec:consent`/`rec:decision` に、7 章の図に BGM バスと合成 canvas、録画の実装の要点）と `docs/wiki/` の該当ページを更新
+- 触ってよいファイル：`web/src/main.ts`、`web/src/app/**`、`web/src/ui/**`、`web/index.html`、`docs/SPEC.md`、`docs/TECH.md`、`docs/wiki/**`
+- 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。`npm run dev:worker` と `npm run dev` を起動し `/ws` が 101、`/` が 200
+- 見た目の条件：同じ PC の Chrome で 1280px。**2 タブではなく 2 ウィンドウを並べる**（裏のタブは `requestAnimationFrame` が止まり、描画も録画も止まるため）。`?showSpeed=10` 可。人間が確認：
+  1. 両方 OK → 「収録します」→ 両方に「● 収録中」、OP で「この番組は収録されています」→ エンディング後に両方に保存画面 → 保存した WebM を Chrome で再生すると、3D の絵・タイトル・パート名・お題カード・ED の文言・両者の声・BGM が入っていて、カンペ・4 択・残り時間・収録中表示は入っていない
+  2. 片方 NG → 両方に「今回は収録しません」、番組は普通に進み、保存画面は出ずにトップへ
+  3. 片方が 10 秒無回答 → NG と同じ
+  4. 録画中に司会がスキップ → 両方に「途中で終わりました」の保存画面、裏で次の人とマッチしない。「待機に戻る」で再び待機、「トップへ」でトップ
+  5. 保存した WebM を YouTube Studio にアップロードできる（任意）
+- 依存：T-352、T-353、T-354、T-355
+- 状態：pending
