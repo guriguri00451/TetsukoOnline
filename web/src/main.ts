@@ -35,6 +35,7 @@ import { parseShowSpeed, ShowRunner, type ShowDebugInfo } from './app/showRunner
 import {
   getShowOverlay,
   hideShowOverlay,
+  onSkipClick,
   onTopicChoose,
   renderShowOverlay,
 } from './ui/showOverlay';
@@ -361,6 +362,7 @@ function createSession(options: SessionOptions): Session {
       topics: assets.topics,
       random: Math.random,
       speed: showSpeed,
+      canSkip: import.meta.env.DEV,
       ownProfile: role === 'guest' ? guestProfile : null,
       outputs: {
         media: assets.media,
@@ -440,6 +442,7 @@ function createSession(options: SessionOptions): Session {
     endCall();
     showTop();
   });
+  onSkipClick(showOverlay, () => runner?.skipSegment(performance.now()));
   onTopicChoose(showOverlay, (topicId) => runner?.selectTopic(topicId, performance.now()));
   lobby.skipButton.addEventListener('click', () => call?.skip());
   // 自動再生ブロックの解除はユーザー操作の中でしか通らない。画面のどこをクリックしても再開する

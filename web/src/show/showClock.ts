@@ -23,6 +23,8 @@ export function segmentAt(timeline: readonly TimelineSegment[], elapsedMs: numbe
 export class HostShowClock {
   private readonly startMs: number;
   private lastIndex = -1;
+  /** 開発用スキップで進めた分。経過時間に足す */
+  private skippedMs = 0;
   private hasReportedFinished = false;
 
   constructor(
@@ -35,7 +37,13 @@ export class HostShowClock {
   }
 
   private elapsedMs(nowMs: number): number {
-    return Math.max(0, (nowMs - this.startMs) * this.speed);
+    return Math.max(0, (nowMs - this.startMs) * this.speed + this.skippedMs);
+  }
+
+  /** 今のパートの残りを飛ばして次のパートの頭にする（開発用）。最後のパートでは何もしない */
+  skipCurrentSegment(nowMs: number): void {
+    const state = segmentAt(this.timeline, this.elapsedMs(nowMs));
+    if (state !== 'finished') this.skippedMs += state.remainingMs;
   }
 
   /** パートが変わったときだけ show:segment 相当の値を返す。終了は 1 回だけ 'finished'。 */

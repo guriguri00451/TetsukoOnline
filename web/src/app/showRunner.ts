@@ -43,6 +43,8 @@ export interface ShowRunnerOptions {
   random: () => number;
   speed: number;
   ownProfile: GuestProfile | null;
+  /** 開発用の「次のパートへ」ボタンを司会に出す。本番ビルドでは false にする */
+  canSkip?: boolean;
   outputs: ShowOutputs;
   /** テスト用。省略時は SPEC 6.1 の構成表 */
   timeline?: readonly TimelineSegment[];
@@ -84,6 +86,11 @@ export class ShowRunner {
 
   selectTopic(topicId: string, nowMs: number): void {
     this.dispatch({ type: 'select-topic', topicId, nowMs });
+  }
+
+  /** 開発用。司会だけが飛ばせる */
+  skipSegment(nowMs: number): void {
+    this.dispatch({ type: 'skip-segment', nowMs });
   }
 
   levels(hostLevel: number, guestLevel: number, nowMs: number): void {
@@ -176,6 +183,7 @@ export class ShowRunner {
       remainingMs,
       role: state.role,
       guestProfile: state.guestProfile,
+      canSkip: (this.options.canSkip ?? false) && state.role === 'host',
       topicText,
       topicChoices,
       choiceRemainingMs: isChoosing

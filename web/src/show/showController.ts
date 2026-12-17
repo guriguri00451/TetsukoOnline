@@ -17,6 +17,8 @@ export type ShowEvent =
   | { type: 'tick'; nowMs: number }
   | { type: 'peer-message'; message: PeerMessage; nowMs: number }
   | { type: 'select-topic'; topicId: string; nowMs: number }
+  /** 開発用：司会の時計を次のパートの頭まで進める */
+  | { type: 'skip-segment'; nowMs: number }
   | { type: 'levels'; hostLevel: number; guestLevel: number; nowMs: number }
   | { type: 'reset' };
 
@@ -114,7 +116,8 @@ const noop = (state: ShowState): ShowTransition => ({ state, effects: [] });
 function mediaEffects(config: ShowConfig, index: number): ShowEffect[] {
   const kind = config.timeline[index]?.kind;
   const key = kind ? MEDIA_BY_KIND[kind] : undefined;
-  return key ? [{ type: 'play-media', key }] : [];
+  // 音のないパートに入ったら前の音を止める（OP の途中でスキップされた場合など）
+  return key ? [{ type: 'play-media', key }] : [{ type: 'stop-media' }];
 }
 
 export function transitionShow(state: ShowState, event: ShowEvent): ShowTransition {
@@ -129,6 +132,8 @@ export function transitionShow(state: ShowState, event: ShowEvent): ShowTransiti
       return peerMessage(state, event.message, event.nowMs);
     case 'select-topic':
       return selectTopic(state, event.topicId, event.nowMs);
+    case 'skip-segment':
+      return skipSegment(state, event.nowMs);
     case 'levels':
       return levels(state, event);
   }
@@ -281,6 +286,13 @@ function guestSegment(
   const effects = hasChanged ? mediaEffects(state.config, index) : [];
   const finished = guestTick(next, nowMs);
   return { state: finished.state, effects: [...effects, ...finished.effects] };
+}
+
+function skipSegment(state: ShowState, nowMs: number): ShowTransition {
+  if (state.role !== 'host' || !state.hostClock) return noop(state);
+  state.hostClock.skipCurrentSegment(nowMs);
+  const ticked = tick(state, nowMs);
+  return ticked;
 }
 
 function selectTopic(state: ShowState, topicId: string, nowMs: number): ShowTransition {

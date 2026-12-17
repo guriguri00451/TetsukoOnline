@@ -138,6 +138,12 @@
         background: rgba(0, 0, 0, 0.55);
         border-radius: 6px;
       }
+      #show-skip {
+        position: absolute;
+        top: 44px;
+        right: 8px;
+        pointer-events: auto;
+      }
       #show-opening-title {
         position: absolute;
         top: 8px;
@@ -224,6 +230,7 @@
     <button id="lobby-skip" type="button" hidden>スキップ</button>
     <div id="show" hidden>
       <div id="show-status"><span id="show-segment"></span> <span id="show-clock"></span></div>
+      <button type="button" id="show-skip" hidden>次のパートへ（開発用）</button>
       <div id="show-opening">
         <div id="show-opening-title"></div>
         <div id="show-cue" hidden></div>

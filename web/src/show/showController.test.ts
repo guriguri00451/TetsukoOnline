@@ -153,6 +153,35 @@ describe('host', () => {
     expect(sent(effects, 'show:topic')).toEqual([]);
   });
 
+  it('skip-segment moves the host to the next segment and stops the media', () => {
+    const { effects } = run(host(), [
+      { type: 'start', nowMs: START },
+      { type: 'skip-segment', nowMs: at(1_000) },
+    ]);
+    expect(sent(effects, 'show:segment').map((e) => e.type === 'send' && e.message)).toContainEqual(
+      expect.objectContaining({ index: 1, remainingMs: 27_000 }),
+    );
+    expect(effects).toContainEqual({ type: 'stop-media' });
+  });
+
+  it('skip-segment from the greeting reaches the topic choices', () => {
+    const { effects } = run(host(), [
+      { type: 'start', nowMs: START },
+      { type: 'skip-segment', nowMs: at(1_000) },
+      { type: 'skip-segment', nowMs: at(1_000) },
+    ]);
+    expect(sent(effects, 'show:topic-choices')).toHaveLength(1);
+  });
+
+  it('skip-segment on the last segment does not break the show', () => {
+    const state = run(host(), [
+      { type: 'start', nowMs: START },
+      { type: 'tick', nowMs: at(LAST_START_MS) },
+    ]).state;
+    const { effects } = run(state, [{ type: 'skip-segment', nowMs: at(LAST_START_MS + 1_000) }]);
+    expect(effects.filter((e) => e.type === 'finished')).toHaveLength(1);
+  });
+
   it('levels produce set-camera and camera send', () => {
     const { effects } = run(host(), [
       { type: 'start', nowMs: START },
@@ -227,6 +256,14 @@ describe('guest', () => {
     ]);
     expect(state.topic).toEqual({ choiceIds: ['a', 'b'], chosenId: 'b' });
     expect(effects).toContainEqual({ type: 'set-camera', cut: 'guest' });
+  });
+
+  it('ignores skip-segment', () => {
+    const { effects } = run(guest(), [
+      { type: 'start', nowMs: START },
+      { type: 'skip-segment', nowMs: at(1_000) },
+    ]);
+    expect(effects).toHaveLength(1); // start の guest:profile 送信のみ
   });
 
   it('ignores guest:profile and levels', () => {
