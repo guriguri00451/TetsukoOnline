@@ -38,7 +38,7 @@ T-351・T-353・T-354 → T-352・T-355 → T-356 の順に振る（並列は 3 
 - 触ってよいファイル：`shared/src/protocol.ts`、`shared/src/protocol.test.ts`
 - 完成の条件：`npm run lint && npm run typecheck && npm test -- protocol` が通る
 - 依存：なし
-- 状態：pending
+- 状態：completed
 
 ### T-352 同意の状態機械（純粋関数）
 - 種類：logic
@@ -51,7 +51,7 @@ T-351・T-353・T-354 → T-352・T-355 → T-356 の順に振る（並列は 3 
 - 触ってよいファイル：`web/src/record/consent.ts`、`web/src/record/consent.test.ts`
 - 完成の条件：`npm run lint && npm run typecheck && npm test -- consent` が通る。テストに「両方 OK」「片方 NG」「司会が無回答」「ゲストが無回答（10 秒で false 送信）」「ゲストの回答が来ない（12 秒で NG 決定）」「decided が 1 回だけ」「向き違い無視」を含む
 - 依存：T-351
-- 状態：pending
+- 状態：completed
 
 ### T-353 録画器と音声ミックス
 - 種類：logic
@@ -62,7 +62,7 @@ T-351・T-353・T-354 → T-352・T-355 → T-356 の順に振る（並列は 3 
 - 触ってよいファイル：`web/src/record/recorder.ts`、`web/src/record/audioMix.ts`、`web/src/record/fileName.ts` と各 `*.test.ts`
 - 完成の条件：`npm run lint && npm run typecheck && npm test -- record` が通る
 - 依存：なし
-- 状態：pending
+- 状態：completed
 
 ### T-354 録画用の合成 canvas（テロップ）
 - 種類：logic
@@ -70,7 +70,7 @@ T-351・T-353・T-354 → T-352・T-355 → T-356 の順に振る（並列は 3 
 - 触ってよいファイル：`web/src/record/compositor.ts`、`web/src/record/compositor.test.ts`
 - 完成の条件：`npm run lint && npm run typecheck && npm test -- compositor` が通る。テストに `coverRect`（横長・縦長・同比率）と `wrapText`（空文字・1 行に収まる・折り返す・1 文字が幅を超える）を含む
 - 依存：なし
-- 状態：pending
+- 状態：completed
 
 ### T-355 同意ダイアログ・収録中表示・保存画面（UI）
 - 種類：ui
@@ -83,7 +83,7 @@ T-351・T-353・T-354 → T-352・T-355 → T-356 の順に振る（並列は 3 
 - 完成の条件：`npm run lint && npm run typecheck && npm test -- recordScreens && npm run build` が通る。テスト（jsdom）で：OK/NG クリックのコールバック、保存画面のボタンごとの戻り値、閉じたときの revoke、途切れ時だけ「待機に戻る」が出ること
 - 見た目の条件：main 未結線なので見た目は T-356 でまとめて人間確認
 - 依存：なし
-- 状態：pending
+- 状態：needs-human-review
 
 ### T-356 M3.5 統合
 - 種類：ui
@@ -106,4 +106,4 @@ T-351・T-353・T-354 → T-352・T-355 → T-356 の順に振る（並列は 3 
   4. 録画中に司会がスキップ → 両方に「途中で終わりました」の保存画面、裏で次の人とマッチしない。「待機に戻る」で再び待機、「トップへ」でトップ
   5. 保存した WebM を YouTube Studio にアップロードできる（任意）
 - 依存：T-352、T-353、T-354、T-355
-- 状態：pending
+- 状態：needs-human-review

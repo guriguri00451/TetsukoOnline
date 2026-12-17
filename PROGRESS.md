@@ -69,3 +69,4 @@
 | 2026-12-17 | T-355 | Sonnet | 1 | needs-human-review | recordScreens.ts を読んで確認（textContent のみ・二重クリック防止・revoke は閉じるとき）。差分は jsdom 宣言＋lockfile 追加のみ。統合後 npm ci/lint/typecheck/test(560)/build 成功。見た目は T-356 で人間確認 |
 | 2026-12-17 | T-356 | Sonnet | - | dispatched | ctx_6887d6ac155d。docs は T-356-docs（ctx_07dbf2234ec8）に分離（触るファイルが重ならない）。docs 側の worktree は 7ef3557 から作られたので、報告時に merge-base で土台を確認 |
 | 2026-12-17 | T-356-docs | Sonnet | 1 | completed | docs 8 ファイルのみ。lint 成功。未対応：wiki/spec/matching.md に古い「収録 OK/NG で点数」の記述が残る（範囲外） → 人間に報告 |
+| 2026-12-17 | T-356 | Sonnet | 1 | needs-human-review | main.ts/call.ts/showEnd.ts の差分を読んで確認（開始順は司会=decision 送信直後・ゲスト=受信後、途切れ時は shouldRequeue で待機に並ばない、leave→stop→teardown の順）。統合後 lint/typecheck/test(580)/build 成功。指示役が dev:worker と dev を起動し / =200・/ws=101 を確認後、自分で起動した PID だけ停止。2 ウィンドウでの録画確認は人間 |
