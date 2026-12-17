@@ -54,6 +54,25 @@ describe('formatDebugText', () => {
   });
 });
 
+describe('formatDebugText record', () => {
+  it('shows the consent stage and whether recording', () => {
+    const text = formatDebugText({
+      inferenceFps: 0,
+      renderFps: 0,
+      yawDeg: null,
+      pitchDeg: null,
+      jawOpen: 0,
+      mouthPucker: 0,
+      mouthSmile: 0,
+      jawDropCm: 0,
+      status: 'LOST',
+      isMirrored: false,
+      record: { consentStage: 'asking', isRecording: false },
+    });
+    expect(text).toContain('rec: consent=asking  recording=OFF');
+  });
+});
+
 describe('FpsCounter', () => {
   it('reports 0 before a full window has elapsed', () => {
     const counter = new FpsCounter();
