@@ -180,6 +180,93 @@
         gap: 8px;
         margin-top: 8px;
       }
+      /* 収録まわり。固定幅を避け、1280px / 375px のどちらでもはみ出さないようにする */
+      #record-indicator {
+        position: fixed;
+        top: 8px;
+        right: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        max-width: calc(100% - 16px);
+        font: bold 14px/1.4 sans-serif;
+        color: #fff;
+        text-shadow: 0 1px 4px #000;
+        pointer-events: none;
+      }
+      #record-indicator-dot {
+        color: #ff3b3b;
+      }
+      #consent,
+      #save-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+        background: rgba(0, 0, 0, 0.75);
+        font: 14px/1.6 sans-serif;
+        color: #fff;
+      }
+      #consent-panel,
+      #save-panel {
+        width: 100%;
+        max-width: 480px;
+        max-height: 100%;
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 20px;
+        background: #222;
+        border-radius: 8px;
+        overflow-wrap: anywhere;
+      }
+      #consent-title,
+      #save-title {
+        margin: 0 0 12px;
+        font-size: 18px;
+      }
+      #consent-notes {
+        margin: 0 0 12px;
+        padding-left: 20px;
+      }
+      #consent-buttons,
+      #save-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+      #consent-result {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        z-index: 21;
+        max-width: calc(100% - 32px);
+        transform: translate(-50%, -50%);
+        padding: 12px 20px;
+        font: bold 18px/1.5 sans-serif;
+        color: #fff;
+        background: rgba(0, 0, 0, 0.8);
+        border-radius: 8px;
+      }
+      #save-download {
+        display: inline-block;
+        padding: 8px 16px;
+        color: #fff;
+        background: #2a6fdb;
+        border-radius: 4px;
+        text-decoration: none;
+      }
+      #save-guide a {
+        color: #8ab8ff;
+      }
+      #save-warning {
+        color: #ffd27a;
+      }
       [hidden] {
         display: none !important;
       }
@@ -243,6 +330,47 @@
         <span id="show-topic-text"></span>
       </div>
       <div id="show-ending" hidden>ご出演ありがとうございました</div>
+    </div>
+    <div id="record-indicator" hidden>
+      <span id="record-indicator-main"><span id="record-indicator-dot">●</span> 収録中</span>
+      <span id="record-indicator-opening" hidden>この番組は収録されています</span>
+    </div>
+    <div id="consent" hidden>
+      <div id="consent-panel" role="dialog" aria-labelledby="consent-title">
+        <h2 id="consent-title">この番組を収録して動画に残しますか？</h2>
+        <ul id="consent-notes">
+          <li>相手の顔と声も録画されます</li>
+          <li>保存した動画はこちらから消せません</li>
+        </ul>
+        <p id="consent-status"></p>
+        <div id="consent-buttons">
+          <button type="button" id="consent-ok">OK</button>
+          <button type="button" id="consent-ng">NG</button>
+        </div>
+      </div>
+    </div>
+    <div id="consent-result" hidden></div>
+    <div id="save-screen" hidden>
+      <div id="save-panel" role="dialog" aria-labelledby="save-title">
+        <h2 id="save-title"></h2>
+        <a id="save-download">動画を保存</a>
+        <p id="save-guide">
+          YouTube に上げるときは、YouTube Studio
+          の「作成」→「動画をアップロード」から保存した動画を選んでください。
+          <a
+            id="save-youtube-link"
+            href="https://studio.youtube.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >YouTube Studio を開く</a
+          >
+        </p>
+        <p id="save-warning">閉じると動画は消えます</p>
+        <div id="save-buttons">
+          <button type="button" id="save-requeue">待機に戻る</button>
+          <button type="button" id="save-top">トップへ</button>
+        </div>
+      </div>
     </div>
     <div id="error" hidden></div>
     <script type="module" src="/src/main.ts"></script>
