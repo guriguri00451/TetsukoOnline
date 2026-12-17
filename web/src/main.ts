@@ -32,6 +32,21 @@ import {
   type ShowAssets,
 } from './app/showAssets';
 import { parseShowSpeed, ShowRunner, type ShowDebugInfo } from './app/showRunner';
+import { ConsentFlow } from './app/consentFlow';
+import { ShowRecording } from './app/showRecording';
+import { concludeRecordedShow } from './app/showEnd';
+import { createRecordingAudioMix, type RecordingAudioMix } from './record/audioMix';
+import { RecordingCompositor } from './record/compositor';
+import { recordingFileName } from './record/fileName';
+import { pickMimeType, ShowRecorder } from './record/recorder';
+import {
+  hideConsent,
+  setRecordingIndicator,
+  showConsent,
+  showConsentResult,
+  showSaveScreen,
+  updateConsent,
+} from './ui/recordScreens';
 import {
   getShowOverlay,
   hideShowOverlay,
@@ -57,6 +72,7 @@ import {
 } from './ui/lobbyScreen';
 
 const MIRROR_KEY = 'm';
+const RECORD_NOTICE_MS = 6000;
 
 function requireElement<T extends HTMLElement>(id: string, type: new () => T): T {
   const element = document.getElementById(id);
@@ -225,6 +241,8 @@ async function main(): Promise<void> {
       previewFaceMesh.setExpression(currentExpression);
     }
     studio.render();
+    // WebGL の描画バッファは次フレームで消えるので、render と同じフレーム内で合成 canvas へ写す
+    session.drawRecording(canvas);
     debugElement.textContent = formatDebugText({
       inferenceFps: inferenceFps.fps,
       renderFps: renderFps.fps,
@@ -238,6 +256,7 @@ async function main(): Promise<void> {
       isMirrored,
       call: activeCall?.getDebugInfo(),
       show: session.getShowDebugInfo() ?? undefined,
+      record: session.getRecordDebugInfo() ?? undefined,
     });
     requestAnimationFrame(renderLoop);
   };
@@ -274,6 +293,9 @@ interface Session {
   /** 毎フレーム呼ぶ。番組の時計を進め、司会は音量を読んで自動カメラへ渡す */
   tickShow: (nowMs: number) => void;
   getShowDebugInfo: () => ShowDebugInfo | null;
+  getRecordDebugInfo: () => { consentStage: string; isRecording: boolean } | null;
+  /** studio.render() の直後に呼ぶ。録画中でなければ何もしない */
+  drawRecording: (source: HTMLCanvasElement) => void;
   dispose: () => void;
 }
 
@@ -302,6 +324,17 @@ function createSession(options: SessionOptions): Session {
   let runner: ShowRunner | null = null;
   let levelMonitor: LevelMonitor | null = null;
 
+  // 収録（M3.5）。待機のたびに作り、endCall で捨てる
+  let currentRole: Role | null = null;
+  let recordingMix: RecordingAudioMix | null = null;
+  let recording: ShowRecording | null = null;
+  let consent: ConsentFlow | null = null;
+  let recordingSetupError: string | null = null;
+  // 保存画面までの後始末の最中。二重に走らせない
+  let isEnding = false;
+  let lastIndicatorKey = '';
+  let recordNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+
   // ゲストで待機するときの検証済みプロフィール。DataChannel が開いたら司会へ送る
   let guestProfile: GuestProfile | null = null;
 
@@ -326,9 +359,79 @@ function createSession(options: SessionOptions): Session {
     } else {
       setLobbyState(lobby, 'waiting');
       setNotice(noticeElement, null);
+      consent?.reset();
       // 司会がエンディングの終わりで先に leave すると、ゲストには退出として届く。番組の終わりとして扱う
-      if (runner?.isInFinalSegment()) finishShow();
+      const isFinal = runner?.isInFinalSegment() ?? false;
+      if (recording?.isActive) void endRecordedShow(!isFinal);
+      else if (isFinal) finishShow();
       else runner?.reset();
+    }
+  };
+
+  const syncRecordingIndicator = (): void => {
+    const indicator = recording?.getIndicator() ?? { isRecording: false, isOpening: false };
+    const key = `${indicator.isRecording}:${indicator.isOpening}`;
+    if (key === lastIndicatorKey) return;
+    lastIndicatorKey = key;
+    setRecordingIndicator(indicator);
+  };
+
+  const showRecordNotice = (text: string): void => {
+    if (recordNoticeTimer !== null) clearTimeout(recordNoticeTimer);
+    setNotice(noticeElement, text);
+    recordNoticeTimer = setTimeout(() => {
+      recordNoticeTimer = null;
+      setNotice(noticeElement, null);
+    }, RECORD_NOTICE_MS);
+  };
+
+  const startRecording = (): void => {
+    const result = recording?.start([microphone, call?.getRemoteAudioStream() ?? null]) ?? {
+      ok: false as const,
+      reason: recordingSetupError ?? '録画の準備ができていません',
+    };
+    // 録画できない端末があっても番組は止めない
+    if (!result.ok) {
+      console.warn(`[rec] 録画を始められませんでした: ${result.reason}`);
+      showRecordNotice(`この端末では録画できないため、録画なしで続けます（${result.reason}）`);
+    }
+    syncRecordingIndicator();
+  };
+
+  // 録画ありで番組が終わった（完走 or 途切れ）。保存画面のあと、途切れなら待機に戻れる
+  const endRecordedShow = async (isPartial: boolean): Promise<void> => {
+    if (isEnding) return;
+    isEnding = true;
+    const endedRole = currentRole;
+    const endedCall = call;
+    runner?.reset();
+    try {
+      const choice = await concludeRecordedShow(
+        {
+          stopRecording: () => recording?.stop() ?? Promise.resolve(null),
+          leave: () => endedCall?.stop(),
+          teardown: endCall,
+          showSave: (blob, isPartialSave) =>
+            showSaveScreen({
+              blob,
+              fileName: recordingFileName(new Date()),
+              isPartial: isPartialSave,
+            }),
+        },
+        isPartial,
+      );
+      isEnding = false;
+      if (choice === 'requeue' && endedRole !== null) {
+        errorElement.hidden = true;
+        void begin(endedRole);
+      } else {
+        showTop();
+      }
+    } catch (error) {
+      isEnding = false;
+      endCall();
+      showTop();
+      showFatalError(errorElement, '録画の保存に失敗しました', error);
     }
   };
 
@@ -336,6 +439,10 @@ function createSession(options: SessionOptions): Session {
   const finishShow = (): void => {
     const finishedCall = call;
     if (finishedCall === null) return;
+    if (recording?.isActive) {
+      void endRecordedShow(false);
+      return;
+    }
     runner?.reset();
     finishedCall.stop();
     endCall();
@@ -345,6 +452,14 @@ function createSession(options: SessionOptions): Session {
   const endCall = (): void => {
     runner?.reset();
     runner = null;
+    consent?.reset();
+    consent = null;
+    // 保存済み・止め済みなら何も起きない。やめる・pagehide のときはここで捨てる
+    recording?.discard();
+    syncRecordingIndicator();
+    recording = null;
+    recordingMix?.dispose();
+    recordingMix = null;
     levelMonitor?.dispose();
     levelMonitor = null;
     void audioContext?.close();
@@ -368,13 +483,42 @@ function createSession(options: SessionOptions): Session {
         media: assets.media,
         scene: options.studio,
         overlay: {
-          render: (state) => renderShowOverlay(showOverlay, state),
-          hide: () => hideShowOverlay(showOverlay),
+          render: (state) => {
+            renderShowOverlay(showOverlay, state);
+            // 録画には同じ状態から合成 canvas へ描く（カンペ・4 択・残り時間は描かれない）
+            recording?.setTelop(state);
+          },
+          hide: () => {
+            hideShowOverlay(showOverlay);
+            recording?.setTelop(null);
+          },
         },
         send: (message) => call?.sendPeerMessage(message) ?? false,
         onFinished: finishShow,
       },
     });
+
+  // 合成 canvas を作れない端末も番組は続ける（録画だけ諦め、同意後に通知する）
+  const createRecording = (mix: RecordingAudioMix): ShowRecording | null => {
+    recordingSetupError = null;
+    try {
+      return new ShowRecording({
+        mix,
+        compositor: new RecordingCompositor(),
+        createRecorder: (videoTrack, audioTrack) => {
+          if (typeof MediaRecorder === 'undefined') {
+            throw new Error('MediaRecorder に対応していません');
+          }
+          const mimeType = pickMimeType((type) => MediaRecorder.isTypeSupported(type));
+          if (mimeType === null) throw new Error('WebM で録画できません');
+          return new ShowRecorder(videoTrack, audioTrack, { mimeType });
+        },
+      });
+    } catch (error) {
+      recordingSetupError = error instanceof Error ? error.message : String(error);
+      return null;
+    }
+  };
 
   const begin = async (role: Role): Promise<void> => {
     isStarting = true;
@@ -384,7 +528,10 @@ function createSession(options: SessionOptions): Session {
       const context = new AudioContext();
       audioContext = context;
       await context.resume();
-      const assets = await loadShowAssets(context);
+      const mix = createRecordingAudioMix(context);
+      recordingMix = mix;
+      // BGM は録画用ミックスにも流すため、バス経由で鳴らす
+      const assets = await loadShowAssets(context, (input) => fetch(input), mix.bgmBus);
       microphone = await startMicrophone();
       const microphoneTrack = microphone.getAudioTracks()[0];
       if (microphoneTrack === undefined) throw new Error('マイクのトラックを取得できませんでした');
@@ -392,7 +539,24 @@ function createSession(options: SessionOptions): Session {
       options.studio.setSeatsVisible(true);
       lobby.waitingText.textContent = waitingMessage(role);
       setLobbyState(lobby, 'waiting');
+      currentRole = role;
+      recording = createRecording(mix);
       runner = createRunner(role, assets);
+      consent = new ConsentFlow({
+        role,
+        ui: {
+          show: showConsent,
+          update: updateConsent,
+          hide: hideConsent,
+          showResult: showConsentResult,
+        },
+        send: (message) => call?.sendPeerMessage(message) ?? false,
+        // 司会は rec:decision を送った直後、ゲストは受けた直後に番組を始める（guest:profile はここで飛ぶ）
+        onDecided: (isRecording) => {
+          if (isRecording) startRecording();
+          runner?.start(performance.now());
+        },
+      });
       if (role === 'host') {
         levelMonitor = new LevelMonitor(microphone, createAudioLevelReaderFactory(context));
       }
@@ -409,7 +573,9 @@ function createSession(options: SessionOptions): Session {
         onAudioBlocked: (isBlocked) => {
           audioPrompt.hidden = !isBlocked;
         },
-        onChannelOpen: () => runner?.start(performance.now()),
+        shouldRequeue: () => !recording?.isActive,
+        onChannelOpen: () => consent?.start(performance.now()),
+        onRecMessage: (message) => consent?.receive(message, performance.now()),
         onShowMessage: (message) => runner?.receive(message, performance.now()),
       });
     } catch (error) {
@@ -455,6 +621,11 @@ function createSession(options: SessionOptions): Session {
     getCall: () => call,
     getGuestProfile: () => guestProfile,
     tickShow: (nowMs) => {
+      if (consent !== null) consent.tick(nowMs);
+      if (recording?.isActive && call !== null) {
+        recording.addAudioStream(call.getRemoteAudioStream());
+      }
+      syncRecordingIndicator();
       const activeRunner = runner;
       if (activeRunner === null) return;
       activeRunner.tick(nowMs);
@@ -463,6 +634,11 @@ function createSession(options: SessionOptions): Session {
       activeRunner.levels(ownLevel, remoteLevel, nowMs);
     },
     getShowDebugInfo: () => runner?.getDebugInfo() ?? null,
+    getRecordDebugInfo: () =>
+      consent === null
+        ? null
+        : { consentStage: consent.stage, isRecording: recording?.isActive ?? false },
+    drawRecording: (source) => recording?.draw(source),
     dispose: () => {
       endCall();
     },

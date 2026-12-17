@@ -38,6 +38,13 @@ export interface CallOptions extends QueueRequest {
   onChannelOpen?: () => void;
   /** 番組用の PeerMessage（show:segment / show:topic / camera / guest:profile）。向きの検証は受け側 */
   onShowMessage?: (message: ShowPeerMessage) => void;
+  /** 録画の同意（rec:consent / rec:decision）。向きの検証は受け側 */
+  onRecMessage?: (message: RecPeerMessage) => void;
+  /**
+   * 相手が抜けた・スキップしたあと待機キューに並び直すか。false のあいだは並ばない
+   * （録画があると保存画面を先に出すため、裏で次の人とマッチさせない）。省略時は並ぶ
+   */
+  shouldRequeue?: () => boolean;
   /** 自動再生がブロックされ、クリックが要る間 true */
   onAudioBlocked: (isBlocked: boolean) => void;
 }
@@ -46,6 +53,12 @@ export type ShowPeerMessage = Extract<
   PeerMessage,
   { type: 'show:segment' | 'show:topic' | 'camera' | 'guest:profile' }
 >;
+
+export type RecPeerMessage = Extract<PeerMessage, { type: 'rec:consent' | 'rec:decision' }>;
+
+function isRecMessage(message: PeerMessage): message is RecPeerMessage {
+  return message.type === 'rec:consent' || message.type === 'rec:decision';
+}
 
 const SHOW_MESSAGE_TYPES: readonly PeerMessage['type'][] = [
   'show:segment',
@@ -155,6 +168,7 @@ export function startCall(options: CallOptions): Call {
         signaling.leave();
         return;
       case 'send-queue':
+        if (options.shouldRequeue?.() === false) return;
         signaling.requeue();
         return;
       case 'release-peer':
@@ -176,6 +190,7 @@ export function startCall(options: CallOptions): Call {
     const nowMs = performance.now();
     if (message.type === 'pose') poseBuffer.push(decodePose(message), nowMs);
     else if (message.type === 'face:lost') poseBuffer.push(createLostPoseSample(), nowMs);
+    else if (isRecMessage(message)) options.onRecMessage?.(message);
     else if (isShowMessage(message)) options.onShowMessage?.(message);
   };
 

@@ -39,9 +39,11 @@ async function loadMediaConfig(fetchFn: JsonFetchFn): Promise<MediaConfig> {
 export async function loadShowAssets(
   audioContext: AudioContext,
   fetchFn: JsonFetchFn & MediaFetchFn = (input) => fetch(input),
+  /** BGM の出力先。録画するとき BGM バスを渡す。省略時はスピーカー */
+  mediaDestination: AudioNode = audioContext.destination,
 ): Promise<ShowAssets> {
   const [config, topics] = await Promise.all([loadMediaConfig(fetchFn), loadTopics(fetchFn)]);
-  const media = new MediaPlayer(audioContext, config);
+  const media = new MediaPlayer(audioContext, config, mediaDestination);
   await media.load(fetchFn);
   return { media, topics };
 }

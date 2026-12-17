@@ -95,6 +95,8 @@ export interface DebugInfo {
   call?: CallDebugInfo;
   /** 番組の進行中だけ入る */
   show?: { segmentLabel: string; cut: string };
+  /** 待機・通話中だけ入る。同意の段階と録画中か */
+  record?: { consentStage: string; isRecording: boolean };
 }
 
 const STATUS_LABELS: Record<FaceStatus, string> = {
@@ -119,5 +121,9 @@ export function formatDebugText(info: DebugInfo): string {
   ];
   if (info.call) lines.push(formatCallDebugText(info.call));
   if (info.show) lines.push(`show: ${info.show.segmentLabel}  cut: ${info.show.cut}`);
+  if (info.record) {
+    const recording = info.record.isRecording ? 'ON' : 'OFF';
+    lines.push(`rec: consent=${info.record.consentStage}  recording=${recording}`);
+  }
   return lines.join('\n');
 }
