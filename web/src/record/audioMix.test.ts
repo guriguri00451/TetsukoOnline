@@ -30,6 +30,12 @@ function setup() {
   return { audioContext, speaker, recordingDestination, bus, sources, recordingStream };
 }
 
+function firstSource(sources: FakeNode[]): FakeNode {
+  const source = sources[0];
+  if (source === undefined) throw new Error('no media stream source was created');
+  return source;
+}
+
 describe('createRecordingAudioMix', () => {
   it('connects the BGM bus to both the speaker and the recording destination', () => {
     const { audioContext, speaker, recordingDestination, bus } = setup();
@@ -45,7 +51,7 @@ describe('createRecordingAudioMix', () => {
   it('connects added streams to the recording destination only', () => {
     const { audioContext, recordingDestination, sources } = setup();
     createRecordingAudioMix(audioContext).addStream({} as MediaStream);
-    expect(sources[0].connected).toEqual(new Set([recordingDestination]));
+    expect(firstSource(sources).connected).toEqual(new Set([recordingDestination]));
   });
 
   it('ignores adding the same stream twice', () => {
@@ -62,6 +68,6 @@ describe('createRecordingAudioMix', () => {
     const mix = createRecordingAudioMix(audioContext);
     mix.addStream({} as MediaStream);
     mix.dispose();
-    expect([bus.connected.size, sources[0].connected.size]).toEqual([0, 0]);
+    expect([bus.connected.size, firstSource(sources).connected.size]).toEqual([0, 0]);
   });
 });
