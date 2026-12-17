@@ -68,3 +68,4 @@
 | 2026-12-17 | T-355 | Sonnet | - | 質問 | jsdom 未導入。人間が devDependency 追加を承認（web/package.json + lockfile のみ）。判定時に差分がそれだけか確認する |
 | 2026-12-17 | T-355 | Sonnet | 1 | needs-human-review | recordScreens.ts を読んで確認（textContent のみ・二重クリック防止・revoke は閉じるとき）。差分は jsdom 宣言＋lockfile 追加のみ。統合後 npm ci/lint/typecheck/test(560)/build 成功。見た目は T-356 で人間確認 |
 | 2026-12-17 | T-356 | Sonnet | - | dispatched | ctx_6887d6ac155d。docs は T-356-docs（ctx_07dbf2234ec8）に分離（触るファイルが重ならない）。docs 側の worktree は 7ef3557 から作られたので、報告時に merge-base で土台を確認 |
+| 2026-12-17 | T-356-docs | Sonnet | 1 | completed | docs 8 ファイルのみ。lint 成功。未対応：wiki/spec/matching.md に古い「収録 OK/NG で点数」の記述が残る（範囲外） → 人間に報告 |
