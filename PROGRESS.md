@@ -67,3 +67,4 @@
 | 2026-12-17 | T-352 | Sonnet | 1 | completed | consent.ts を読んで確認。気づき：司会は自分が NG でもゲスト回答か 12 秒まで待ってから決める（仕様どおり。即 false にする短縮は可能）。統合後 lint/typecheck/test/build 成功 |
 | 2026-12-17 | T-355 | Sonnet | - | 質問 | jsdom 未導入。人間が devDependency 追加を承認（web/package.json + lockfile のみ）。判定時に差分がそれだけか確認する |
 | 2026-12-17 | T-355 | Sonnet | 1 | needs-human-review | recordScreens.ts を読んで確認（textContent のみ・二重クリック防止・revoke は閉じるとき）。差分は jsdom 宣言＋lockfile 追加のみ。統合後 npm ci/lint/typecheck/test(560)/build 成功。見た目は T-356 で人間確認 |
+| 2026-12-17 | T-356 | Sonnet | - | dispatched | ctx_6887d6ac155d。docs は T-356-docs（ctx_07dbf2234ec8）に分離（触るファイルが重ならない）。docs 側の worktree は 7ef3557 から作られたので、報告時に merge-base で土台を確認 |
