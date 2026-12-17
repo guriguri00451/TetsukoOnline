@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const MEDIA_CONFIG_URL = '/media.json';
 
-export const MEDIA_KEYS = ['opening', 'eyecatch', 'ending'] as const;
+export const MEDIA_KEYS = ['opening', 'ending'] as const;
 export type MediaKey = (typeof MEDIA_KEYS)[number];
 
 // 外部 URL（http:, https:, //host/...）や相対パスを弾き、同一オリジンの絶対パスだけ許す。
@@ -13,7 +13,6 @@ const sameOriginPathSchema = z
 
 const mediaConfigSchema = z.object({
   opening: sameOriginPathSchema,
-  eyecatch: sameOriginPathSchema,
   ending: sameOriginPathSchema,
 });
 

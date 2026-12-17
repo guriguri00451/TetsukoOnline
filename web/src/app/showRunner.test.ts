@@ -11,7 +11,7 @@ const TOPICS = [
 // 実際の構成表と同じ並びを短くしたもの（opening → topic → ending）
 const TIMELINE: TimelineSegment[] = [
   { kind: 'opening', durationMs: 1000, label: 'OP' },
-  { kind: 'topic', durationMs: 2000, label: 'お題' },
+  { kind: 'topic', durationMs: 20_000, label: 'お題' },
   { kind: 'ending', durationMs: 1000, label: 'ED' },
 ];
 
@@ -65,12 +65,12 @@ describe('ShowRunner 効果の振り分け', () => {
     expect(outputs.media.play).toHaveBeenCalledWith('opening');
   });
 
-  it('司会のお題トークで show:topic を送る', () => {
+  it('司会のお題トークで show:topic-choices を送る', () => {
     const { runner, outputs } = createHost();
     runner.start(0);
     runner.tick(1000);
     expect(outputs.send).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'show:topic', topicId: 'a' }),
+      expect.objectContaining({ type: 'show:topic-choices', topicIds: ['a', 'b'] }),
     );
   });
 
@@ -102,31 +102,43 @@ describe('ShowRunner 効果の振り分け', () => {
     expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('guest');
   });
 
-  it('司会の画面にはお題本文と番組全体の残りが出る', () => {
+  it('選択中の画面には候補と選択の残り時間が出て、お題本文はまだない', () => {
     const { runner, outputs } = createHost();
     runner.start(0);
     runner.tick(1000);
     expect(outputs.overlay.render).toHaveBeenLastCalledWith(
       expect.objectContaining({
         kind: 'topic',
-        topicText: 'お題A',
-        remainingMs: 3000,
-        redrawsLeft: 1,
+        topicText: null,
+        topicChoices: TOPICS,
+        choiceRemainingMs: 10_000,
+        remainingMs: 21_000,
       }),
     );
   });
 
-  it('引き直しは 1 回だけ新しい show:topic を送る', () => {
+  it('司会が選ぶと show:topic を 1 回だけ送り、画面にお題本文が出る', () => {
     const { runner, outputs } = createHost();
     runner.start(0);
     runner.tick(1000);
-    runner.redraw(1100);
-    runner.redraw(1200);
+    runner.selectTopic('b', 2000);
+    runner.selectTopic('a', 3000);
     const topics = outputs.send.mock.calls.filter(([message]) => message.type === 'show:topic');
-    expect(topics.map(([message]) => message)).toEqual([
-      expect.objectContaining({ topicId: 'a' }),
-      expect.objectContaining({ topicId: 'b' }),
-    ]);
+    expect(topics.map(([message]) => message)).toEqual([expect.objectContaining({ topicId: 'b' })]);
+    runner.tick(3000);
+    expect(outputs.overlay.render).toHaveBeenLastCalledWith(
+      expect.objectContaining({ topicText: 'お題B', topicChoices: [] }),
+    );
+  });
+
+  it('選択時間を過ぎたら候補から自動で決まる', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.tick(1000);
+    runner.tick(11_000);
+    expect(outputs.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'show:topic', topicId: 'a' }),
+    );
   });
 });
 
@@ -164,8 +176,8 @@ describe('ShowRunner finished', () => {
   it('司会は構成表の最後まで進むと onFinished が 1 回だけ呼ばれる', () => {
     const { runner, outputs } = createHost();
     runner.start(0);
-    runner.tick(4000);
-    runner.tick(4100);
+    runner.tick(22_000);
+    runner.tick(22_100);
     expect(outputs.onFinished).toHaveBeenCalledTimes(1);
   });
 
@@ -182,8 +194,8 @@ describe('ShowRunner finished', () => {
     const { runner, outputs } = createHost();
     outputs.onFinished.mockImplementation(() => runner.reset());
     runner.start(0);
-    runner.tick(4000);
-    runner.tick(4100);
+    runner.tick(22_000);
+    runner.tick(22_100);
     expect(outputs.onFinished).toHaveBeenCalledTimes(1);
     expect(runner.getDebugInfo()).toBeNull();
   });

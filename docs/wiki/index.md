@@ -18,7 +18,7 @@ okf_version: "0.2"
 
 1. [ユーザーフロー](/spec/user-flow.md) — トップ → 役割選択 → 待機 → 本編 → 保存
 2. [マッチング](/spec/matching.md) — 誰と誰が組まれるか
-3. [番組構成](/spec/show-structure.md) — 5 分・3 コーナーとお題
+3. [番組構成](/spec/show-structure.md) — 約 3 分・3 コーナーとお題
 4. [ゲスト紹介のカンペ](/spec/cue-card-intro.md) — 初見読み上げと OP BGM
 5. [自動カメラワーク](/spec/auto-camera.md) — 引き / 司会寄り / ゲスト寄り
 6. [スタジオとアバターの見え方](/spec/studio-and-avatar.md) — 相手に何が見えるか

@@ -107,7 +107,8 @@ DataChannel は 1 本、reliable・ordered で開く。姿勢は小さいので 
 | `pose` | 双方 | クォータニオン、平行移動、送信時刻。M1 で `jawOpen`・`mouthPucker`・`mouthSmile`（各 0〜1 の数値）を加える。受信側が口まわりの頂点を動かすのに使う（SPEC 5 章） |
 | `face:lost` | 双方 | 顔を見失った |
 | `show:segment` | 司会→ゲスト | コーナー番号、そのコーナーの残り ms |
-| `show:topic` | 司会→ゲスト | お題 ID（引き直し時も同じ） |
+| `show:topic-choices` | 司会→ゲスト | 4 択の候補のお題 ID（お題トークの頭に 1 回） |
+| `show:topic` | 司会→ゲスト | 司会が選んだ（または時間切れで決まった）お題 ID |
 | `camera` | 司会→ゲスト | `wide` / `host` / `guest` |
 | `guest:profile` | ゲスト→司会 | 呼び名・肩書き・紹介してほしいこと。チャネルが開いた直後に 1 回。司会のカンペ用 |
 | `rec:state` | 双方 | 録画の開始・停止（相手にも「収録中」を出すため） |

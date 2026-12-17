@@ -13,10 +13,13 @@ const topics: Topic[] = [
   { id: 'a', text: 'A' },
   { id: 'b', text: 'B' },
   { id: 'c', text: 'C' },
+  { id: 'd', text: 'D' },
+  { id: 'e', text: 'E' },
 ];
 const profile = { name: 'ゲスト', title: '肩書き', intro: '紹介' };
-const TOPIC_START_MS = 65_000; // opening 25s + greeting 35s + eyecatch 5s
-const LAST_START_MS = 290_000; // ending の開始
+const TOPIC_START_MS = 60_000; // opening 33s + greeting 27s
+const CHOICE_MS = 10_000; // TOPIC_CHOICE_MS
+const LAST_START_MS = 170_000; // ending の開始
 const START = 1_000;
 
 function host(): ShowState {
@@ -52,7 +55,7 @@ describe('host', () => {
     expect(effects).toEqual([
       {
         type: 'send',
-        message: { type: 'show:segment', index: 0, remainingMs: 25_000, sentAt: START },
+        message: { type: 'show:segment', index: 0, remainingMs: 33_000, sentAt: START },
       },
       { type: 'play-media', key: 'opening' },
     ]);
@@ -70,48 +73,82 @@ describe('host', () => {
   it('sends the next show:segment when the segment changes', () => {
     const { effects } = run(host(), [
       { type: 'start', nowMs: START },
-      { type: 'tick', nowMs: at(25_000) },
+      { type: 'tick', nowMs: at(33_000) },
     ]);
     expect(sent(effects, 'show:segment')).toHaveLength(2);
-  });
-
-  it('plays eyecatch media when the eyecatch segment starts', () => {
-    const { effects } = run(host(), [
-      { type: 'start', nowMs: START },
-      { type: 'tick', nowMs: at(60_000) },
-    ]);
-    expect(effects).toContainEqual({ type: 'play-media', key: 'eyecatch' });
-  });
-
-  it('sends show:topic when the topic segment starts', () => {
-    const { effects } = run(host(), [
-      { type: 'start', nowMs: START },
-      { type: 'tick', nowMs: at(TOPIC_START_MS) },
-    ]);
-    expect(sent(effects, 'show:topic')).toEqual([
-      { type: 'send', message: { type: 'show:topic', topicId: 'a', sentAt: at(TOPIC_START_MS) } },
-    ]);
   });
 
   const inTopic = () =>
     run(host(), [
       { type: 'start', nowMs: START },
       { type: 'tick', nowMs: at(TOPIC_START_MS) },
-    ]).state;
-
-  it('redraw picks a different topic once and the second is ignored', () => {
-    const first = run(inTopic(), [{ type: 'redraw', nowMs: at(70_000) }]);
-    const second = run(first.state, [{ type: 'redraw', nowMs: at(71_000) }]);
-    expect(first.effects).toEqual([
-      { type: 'send', message: { type: 'show:topic', topicId: 'b', sentAt: at(70_000) } },
     ]);
+
+  it('sends 4 distinct show:topic-choices when the topic segment starts', () => {
+    const { effects } = inTopic();
+    expect(sent(effects, 'show:topic-choices')).toEqual([
+      {
+        type: 'send',
+        message: {
+          type: 'show:topic-choices',
+          topicIds: ['a', 'b', 'c', 'd'],
+          sentAt: at(TOPIC_START_MS),
+        },
+      },
+    ]);
+    expect(sent(effects, 'show:topic')).toEqual([]);
+  });
+
+  it('select-topic sends show:topic for a candidate and ignores a second choice', () => {
+    const first = run(inTopic().state, [
+      { type: 'select-topic', topicId: 'c', nowMs: at(TOPIC_START_MS + 3_000) },
+    ]);
+    const second = run(first.state, [
+      { type: 'select-topic', topicId: 'a', nowMs: at(TOPIC_START_MS + 4_000) },
+    ]);
+    expect(first.effects).toEqual([
+      {
+        type: 'send',
+        message: { type: 'show:topic', topicId: 'c', sentAt: at(TOPIC_START_MS + 3_000) },
+      },
+    ]);
+    expect(first.state.topic?.chosenId).toBe('c');
     expect(second.effects).toEqual([]);
   });
 
-  it('redraw outside the topic segment does nothing', () => {
+  it('select-topic ignores an id that is not a candidate', () => {
+    const { effects } = run(inTopic().state, [
+      { type: 'select-topic', topicId: 'e', nowMs: at(TOPIC_START_MS + 1_000) },
+    ]);
+    expect(effects).toEqual([]);
+  });
+
+  it('picks one of the candidates automatically after the choice time', () => {
+    const before = run(inTopic().state, [
+      { type: 'tick', nowMs: at(TOPIC_START_MS + CHOICE_MS - 1) },
+    ]);
+    const after = run(before.state, [{ type: 'tick', nowMs: at(TOPIC_START_MS + CHOICE_MS) }]);
+    expect(sent(before.effects, 'show:topic')).toEqual([]);
+    expect(sent(after.effects, 'show:topic')).toEqual([
+      {
+        type: 'send',
+        message: { type: 'show:topic', topicId: 'a', sentAt: at(TOPIC_START_MS + CHOICE_MS) },
+      },
+    ]);
+  });
+
+  it('does not auto-pick again once the host has chosen', () => {
+    const chosen = run(inTopic().state, [
+      { type: 'select-topic', topicId: 'b', nowMs: at(TOPIC_START_MS + 1_000) },
+      { type: 'tick', nowMs: at(TOPIC_START_MS + CHOICE_MS + 1_000) },
+    ]);
+    expect(sent(chosen.effects, 'show:topic')).toHaveLength(1);
+  });
+
+  it('select-topic outside the topic segment does nothing', () => {
     const { effects } = run(host(), [
       { type: 'start', nowMs: START },
-      { type: 'redraw', nowMs: at(1_000) },
+      { type: 'select-topic', topicId: 'a', nowMs: at(1_000) },
     ]);
     expect(sent(effects, 'show:topic')).toEqual([]);
   });
@@ -137,11 +174,18 @@ describe('host', () => {
     expect(effects.filter((e) => e.type === 'set-camera')).toEqual([]);
   });
 
+  it('ignores show:topic from the guest', () => {
+    const { state } = run(inTopic().state, [
+      peer({ type: 'show:topic', topicId: 'e', sentAt: 0 }, at(TOPIC_START_MS + 1_000)),
+    ]);
+    expect(state.topic?.chosenId).toBeNull();
+  });
+
   it('emits finished exactly once after the last segment', () => {
     const { effects } = run(host(), [
       { type: 'start', nowMs: START },
-      { type: 'tick', nowMs: at(300_000) },
-      { type: 'tick', nowMs: at(301_000) },
+      { type: 'tick', nowMs: at(180_000) },
+      { type: 'tick', nowMs: at(181_000) },
     ]);
     expect(effects.filter((e) => e.type === 'finished')).toHaveLength(1);
   });
@@ -149,9 +193,9 @@ describe('host', () => {
   it('ignores tick after finished', () => {
     const finished = run(host(), [
       { type: 'start', nowMs: START },
-      { type: 'tick', nowMs: at(300_000) },
+      { type: 'tick', nowMs: at(180_000) },
     ]).state;
-    expect(run(finished, [{ type: 'tick', nowMs: at(310_000) }]).effects).toEqual([]);
+    expect(run(finished, [{ type: 'tick', nowMs: at(182_000) }]).effects).toEqual([]);
   });
 });
 
@@ -164,23 +208,24 @@ describe('guest', () => {
   it('plays media only when the received index changes', () => {
     const { effects } = run(guest(), [
       { type: 'start', nowMs: START },
-      peer({ type: 'show:segment', index: 0, remainingMs: 25_000, sentAt: 0 }),
+      peer({ type: 'show:segment', index: 0, remainingMs: 33_000, sentAt: 0 }),
       peer({ type: 'show:segment', index: 0, remainingMs: 24_000, sentAt: 0 }),
-      peer({ type: 'show:segment', index: 2, remainingMs: 5_000, sentAt: 0 }),
+      peer({ type: 'show:segment', index: 4, remainingMs: 10_000, sentAt: 0 }),
     ]);
     expect(effects.filter((e) => e.type === 'play-media')).toEqual([
       { type: 'play-media', key: 'opening' },
-      { type: 'play-media', key: 'eyecatch' },
+      { type: 'play-media', key: 'ending' },
     ]);
   });
 
-  it('follows camera and show:topic', () => {
+  it('follows camera, show:topic-choices and show:topic', () => {
     const { state, effects } = run(guest(), [
       { type: 'start', nowMs: START },
+      peer({ type: 'show:topic-choices', topicIds: ['a', 'b'], sentAt: 0 }),
       peer({ type: 'show:topic', topicId: 'b', sentAt: 0 }),
       peer({ type: 'camera', cut: 'guest', sentAt: 0 }),
     ]);
-    expect(state.topic?.topicId).toBe('b');
+    expect(state.topic).toEqual({ choiceIds: ['a', 'b'], chosenId: 'b' });
     expect(effects).toContainEqual({ type: 'set-camera', cut: 'guest' });
   });
 
@@ -196,7 +241,7 @@ describe('guest', () => {
   it('emits finished when the last segment reaches 0', () => {
     const { effects } = run(guest(), [
       { type: 'start', nowMs: START },
-      peer({ type: 'show:segment', index: 6, remainingMs: 10_000, sentAt: 0 }, at(LAST_START_MS)),
+      peer({ type: 'show:segment', index: 4, remainingMs: 10_000, sentAt: 0 }, at(LAST_START_MS)),
       { type: 'tick', nowMs: at(LAST_START_MS + 10_000) },
     ]);
     expect(effects.filter((e) => e.type === 'finished')).toHaveLength(1);

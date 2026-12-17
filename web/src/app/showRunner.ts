@@ -10,7 +10,7 @@ import {
   type ShowState,
 } from '../show/showController';
 import type { TimelineSegment } from '../show/timeline';
-import { findTopic, type Topic } from '../show/topics';
+import { findTopic, TOPIC_CHOICE_MS, type Topic } from '../show/topics';
 import type { ShowOverlayState } from '../ui/showOverlay';
 
 export const MIN_SHOW_SPEED = 1;
@@ -82,8 +82,8 @@ export class ShowRunner {
     this.dispatch({ type: 'peer-message', message, nowMs });
   }
 
-  redraw(nowMs: number): void {
-    this.dispatch({ type: 'redraw', nowMs });
+  selectTopic(topicId: string, nowMs: number): void {
+    this.dispatch({ type: 'select-topic', topicId, nowMs });
   }
 
   levels(hostLevel: number, guestLevel: number, nowMs: number): void {
@@ -162,9 +162,13 @@ export class ShowRunner {
         ? state.hostClock?.totalRemainingMs(nowMs)
         : state.guestClock.totalRemainingMs(nowMs);
     if (!segment || remainingMs === null || remainingMs === undefined) return;
-    const topicText = state.topic
-      ? (findTopic(this.options.topics, state.topic.topicId)?.text ?? null)
-      : null;
+    const isTopicSegment = segment.kind === 'topic';
+    const topicText =
+      isTopicSegment && state.topic?.chosenId
+        ? (findTopic(this.options.topics, state.topic.chosenId)?.text ?? null)
+        : null;
+    const isChoosing = isTopicSegment && state.topic !== null && state.topic.chosenId === null;
+    const topicChoices = isChoosing ? this.resolveChoices(state.topic?.choiceIds ?? []) : [];
     outputs.overlay.render({
       kind: segment.kind,
       label: segment.label,
@@ -172,8 +176,30 @@ export class ShowRunner {
       remainingMs,
       role: state.role,
       guestProfile: state.guestProfile,
-      topicText: segment.kind === 'topic' ? topicText : null,
-      redrawsLeft: state.topic?.redraw.remaining ?? 0,
+      topicText,
+      topicChoices,
+      choiceRemainingMs: isChoosing
+        ? Math.max(0, TOPIC_CHOICE_MS - (segment.durationMs - this.segmentRemainingMs(nowMs)))
+        : 0,
     });
+  }
+
+  /** 未知の ID（相手の topics.json との食い違い）は黙って落とさず警告する */
+  private resolveChoices(ids: readonly string[]): Topic[] {
+    const choices: Topic[] = [];
+    for (const id of ids) {
+      const topic = findTopic(this.options.topics, id);
+      if (topic) choices.push(topic);
+      else console.warn(`[show] 未知のお題 ID を無視しました: ${id}`);
+    }
+    return choices;
+  }
+
+  private segmentRemainingMs(nowMs: number): number {
+    const position =
+      this.state.role === 'host'
+        ? this.state.hostClock?.current(nowMs)
+        : this.state.guestClock.current(nowMs);
+    return position && position !== 'finished' ? position.remainingMs : 0;
   }
 }

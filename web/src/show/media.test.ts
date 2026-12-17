@@ -3,17 +3,16 @@ import { MediaPlayer, parseMediaConfig, type MediaConfig, type MediaFetchFn } fr
 
 const validConfig: MediaConfig = {
   opening: '/audio/op.wav',
-  eyecatch: '/audio/eyecatch.wav',
   ending: '/audio/ending.wav',
 };
 
 describe('parseMediaConfig', () => {
-  it('3 つのキーが同一オリジンの絶対パスなら受け付ける', () => {
+  it('2 つのキーが同一オリジンの絶対パスなら受け付ける', () => {
     expect(parseMediaConfig(validConfig)).toEqual(validConfig);
   });
 
   it('キーが欠けていると拒否する', () => {
-    expect(() => parseMediaConfig({ opening: '/a.wav', eyecatch: '/b.wav' })).toThrow();
+    expect(() => parseMediaConfig({ opening: '/a.wav' })).toThrow();
   });
 
   it.each(['http://example.com/a.wav', 'https://example.com/a.wav', '//host/x', 'audio/x.wav'])(
@@ -90,7 +89,7 @@ describe('MediaPlayer', () => {
     const { context, sources } = createFakeAudioContext();
     const player = new MediaPlayer(context, validConfig);
     await player.load(okFetch);
-    player.play('eyecatch');
+    player.play('ending');
 
     player.stopAll();
 
@@ -124,6 +123,6 @@ describe('MediaPlayer', () => {
         throw new Error('network down');
       }),
     ).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledTimes(3);
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 });

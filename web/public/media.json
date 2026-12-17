@@ -1,5 +1,4 @@
 {
-  "opening": "/audio/op.wav",
-  "eyecatch": "/audio/eyecatch.wav",
+  "opening": "/audio/theme.wav",
   "ending": "/audio/ending.wav"
 }

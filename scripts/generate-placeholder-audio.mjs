@@ -17,7 +17,6 @@ const outputDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'web', 'pu
 
 const TRACKS = [
   { file: 'op.wav', seconds: 25 },
-  { file: 'eyecatch.wav', seconds: 5 },
   { file: 'ending.wav', seconds: 10 },
 ];
 

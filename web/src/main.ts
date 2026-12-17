@@ -35,7 +35,7 @@ import { parseShowSpeed, ShowRunner, type ShowDebugInfo } from './app/showRunner
 import {
   getShowOverlay,
   hideShowOverlay,
-  onRedrawClick,
+  onTopicChoose,
   renderShowOverlay,
 } from './ui/showOverlay';
 import type { CallState } from './app/callLogic';
@@ -440,7 +440,7 @@ function createSession(options: SessionOptions): Session {
     endCall();
     showTop();
   });
-  onRedrawClick(showOverlay, () => runner?.redraw(performance.now()));
+  onTopicChoose(showOverlay, (topicId) => runner?.selectTopic(topicId, performance.now()));
   lobby.skipButton.addEventListener('click', () => call?.skip());
   // 自動再生ブロックの解除はユーザー操作の中でしか通らない。画面のどこをクリックしても再開する
   window.addEventListener('pointerdown', () => {

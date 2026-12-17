@@ -2,16 +2,9 @@ import type { PeerMessage, Role } from '@tetsuko/shared';
 import { CameraDirector, type CameraCut } from './cameraDirector';
 import { GuestShowClock, HostShowClock, type SegmentPosition } from './showClock';
 import { SHOW_TIMELINE, type SegmentKind, type TimelineSegment } from './timeline';
-import {
-  canRedraw,
-  consumeRedraw,
-  createRedrawState,
-  pickTopic,
-  type RedrawState,
-  type Topic,
-} from './topics';
+import { pickTopic, pickTopicChoices, TOPIC_CHOICE_MS, type Topic } from './topics';
 
-export type MediaKey = 'opening' | 'eyecatch' | 'ending';
+export type MediaKey = 'opening' | 'ending';
 
 export interface GuestProfile {
   name: string;
@@ -23,7 +16,7 @@ export type ShowEvent =
   | { type: 'start'; nowMs: number }
   | { type: 'tick'; nowMs: number }
   | { type: 'peer-message'; message: PeerMessage; nowMs: number }
-  | { type: 'redraw'; nowMs: number }
+  | { type: 'select-topic'; topicId: string; nowMs: number }
   | { type: 'levels'; hostLevel: number; guestLevel: number; nowMs: number }
   | { type: 'reset' };
 
@@ -35,8 +28,10 @@ export type ShowEffect =
   | { type: 'finished' };
 
 export interface ShowTopicState {
-  topicId: string;
-  redraw: RedrawState;
+  /** 4 択の候補（出た順） */
+  choiceIds: readonly string[];
+  /** 選ばれたお題。null の間は選択中 */
+  chosenId: string | null;
 }
 
 export interface ShowConfig {
@@ -111,7 +106,6 @@ function initialState(role: Role, config: ShowConfig): ShowState {
 
 const MEDIA_BY_KIND: Partial<Record<SegmentKind, MediaKey>> = {
   opening: 'opening',
-  eyecatch: 'eyecatch',
   ending: 'ending',
 };
 
@@ -133,8 +127,8 @@ export function transitionShow(state: ShowState, event: ShowEvent): ShowTransiti
       return tick(state, event.nowMs);
     case 'peer-message':
       return peerMessage(state, event.message, event.nowMs);
-    case 'redraw':
-      return redraw(state, event.nowMs);
+    case 'select-topic':
+      return selectTopic(state, event.topicId, event.nowMs);
     case 'levels':
       return levels(state, event);
   }
@@ -171,11 +165,32 @@ function tick(state: ShowState, nowMs: number): ShowTransition {
 
 function hostTick(state: ShowState, nowMs: number): ShowTransition {
   const result = state.hostClock?.tick(nowMs) ?? null;
-  if (result === null) return noop(state);
-  if (result === 'finished') {
-    return finish(state);
-  }
-  return enterHostSegment(state, result, nowMs);
+  if (result === 'finished') return finish(state);
+  const entered = result === null ? noop(state) : enterHostSegment(state, result, nowMs);
+  const autoSelected = autoSelectTopic(entered.state, nowMs);
+  return { state: autoSelected.state, effects: [...entered.effects, ...autoSelected.effects] };
+}
+
+/** 選択時間を過ぎても司会が選ばなかったら、候補からランダムで決める */
+function autoSelectTopic(state: ShowState, nowMs: number): ShowTransition {
+  const { topic, config } = state;
+  if (!topic || topic.chosenId !== null || !state.hostClock) return noop(state);
+  const position = state.hostClock.current(nowMs);
+  if (position === 'finished') return noop(state);
+  const segment = config.timeline[position.index];
+  if (segment?.kind !== 'topic') return noop(state);
+  if (segment.durationMs - position.remainingMs < TOPIC_CHOICE_MS) return noop(state);
+
+  const candidates = config.topics.filter((item) => topic.choiceIds.includes(item.id));
+  return chooseTopic(state, pickTopic(candidates, config.random).id, nowMs);
+}
+
+function chooseTopic(state: ShowState, topicId: string, nowMs: number): ShowTransition {
+  if (!state.topic) return noop(state);
+  return {
+    state: { ...state, topic: { ...state.topic, chosenId: topicId } },
+    effects: [{ type: 'send', message: { type: 'show:topic', topicId, sentAt: nowMs } }],
+  };
 }
 
 function finish(state: ShowState): ShowTransition {
@@ -206,11 +221,11 @@ function enterHostSegment(
   ];
   let topic = state.topic;
   if (config.timeline[position.index]?.kind === 'topic') {
-    const picked = pickTopic(config.topics, config.random);
-    topic = { topicId: picked.id, redraw: createRedrawState() };
+    const choiceIds = pickTopicChoices(config.topics, config.random).map((item) => item.id);
+    topic = { choiceIds, chosenId: null };
     effects.push({
       type: 'send',
-      message: { type: 'show:topic', topicId: picked.id, sentAt: nowMs },
+      message: { type: 'show:topic-choices', topicIds: choiceIds, sentAt: nowMs },
     });
   }
   return { state: { ...state, segmentIndex: position.index, topic }, effects };
@@ -231,10 +246,15 @@ function peerMessage(state: ShowState, message: PeerMessage, nowMs: number): Sho
   switch (message.type) {
     case 'show:segment':
       return guestSegment(state, message.index, message.remainingMs, nowMs);
+    case 'show:topic-choices':
+      return {
+        state: { ...state, topic: { choiceIds: message.topicIds, chosenId: null } },
+        effects: [],
+      };
     case 'show:topic': {
       const topic: ShowTopicState = {
-        topicId: message.topicId,
-        redraw: state.topic?.redraw ?? createRedrawState(0),
+        choiceIds: state.topic?.choiceIds ?? [],
+        chosenId: message.topicId,
       };
       return { state: { ...state, topic }, effects: [] };
     }
@@ -263,17 +283,13 @@ function guestSegment(
   return { state: finished.state, effects: [...effects, ...finished.effects] };
 }
 
-function redraw(state: ShowState, nowMs: number): ShowTransition {
+function selectTopic(state: ShowState, topicId: string, nowMs: number): ShowTransition {
   const { topic, segmentIndex, config } = state;
   if (state.role !== 'host' || !topic || segmentIndex === null) return noop(state);
   if (config.timeline[segmentIndex]?.kind !== 'topic') return noop(state);
-  if (!canRedraw(topic.redraw)) return noop(state);
-
-  const picked = pickTopic(config.topics, config.random, topic.topicId);
-  return {
-    state: { ...state, topic: { topicId: picked.id, redraw: consumeRedraw(topic.redraw) } },
-    effects: [{ type: 'send', message: { type: 'show:topic', topicId: picked.id, sentAt: nowMs } }],
-  };
+  // 一度決めたら変えない。候補にないお題（古いボタンの押下など）も受けない
+  if (topic.chosenId !== null || !topic.choiceIds.includes(topicId)) return noop(state);
+  return chooseTopic(state, topicId, nowMs);
 }
 
 function levels(

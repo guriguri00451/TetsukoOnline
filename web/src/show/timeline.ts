@@ -1,4 +1,4 @@
-export type SegmentKind = 'opening' | 'greeting' | 'eyecatch' | 'topic' | 'closing' | 'ending';
+export type SegmentKind = 'opening' | 'greeting' | 'topic' | 'closing' | 'ending';
 
 export interface TimelineSegment {
   kind: SegmentKind;
@@ -6,14 +6,13 @@ export interface TimelineSegment {
   label: string;
 }
 
-/** SPEC 6.1 の構成表。秒数の調整はこの配列だけで済ませる。 */
+/** SPEC 6.1 の構成表（合計 3 分）。秒数の調整はこの配列だけで済ませる。 */
 export const SHOW_TIMELINE: readonly TimelineSegment[] = [
-  { kind: 'opening', durationMs: 25_000, label: 'オープニング' },
-  { kind: 'greeting', durationMs: 35_000, label: 'ごあいさつ' },
-  { kind: 'eyecatch', durationMs: 5_000, label: 'アイキャッチ' },
-  { kind: 'topic', durationMs: 150_000, label: 'お題トーク' },
-  { kind: 'eyecatch', durationMs: 5_000, label: 'アイキャッチ' },
-  { kind: 'closing', durationMs: 70_000, label: '締め' },
+  { kind: 'opening', durationMs: 33_000, label: 'オープニング' },
+  { kind: 'greeting', durationMs: 27_000, label: 'ごあいさつ' },
+  // 冒頭の TOPIC_CHOICE_MS（topics.ts）は 4 択を選ぶ時間で、残りがトーク
+  { kind: 'topic', durationMs: 90_000, label: 'お題トーク' },
+  { kind: 'closing', durationMs: 20_000, label: '締め' },
   { kind: 'ending', durationMs: 10_000, label: 'エンディング' },
 ];
 

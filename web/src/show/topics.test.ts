@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  REDRAW_LIMIT,
-  canRedraw,
-  consumeRedraw,
-  createRedrawState,
   findTopic,
   loadTopics,
   parseTopics,
   pickTopic,
+  pickTopicChoices,
   type Topic,
 } from './topics';
 
@@ -45,13 +42,11 @@ describe('parseTopics', () => {
 });
 
 describe('pickTopic', () => {
-  it('picks a topic different from excludeId', () => {
-    for (const value of [0, 0.34, 0.5, 0.99]) {
-      expect(pickTopic(topics, () => value, 'a').id).not.toBe('a');
-    }
+  it('picks the topic at the random position', () => {
+    expect(pickTopic(topics, () => 0.5).id).toBe('b');
   });
-  it('returns the same topic when only one exists', () => {
-    expect(pickTopic([topics[0]!], () => 0.5, 'a').id).toBe('a');
+  it('throws when the list is empty', () => {
+    expect(() => pickTopic([], () => 0)).toThrow(/空/);
   });
   it('does not overflow when random returns 1', () => {
     expect(pickTopic(topics, () => 1).id).toBe('c');
@@ -67,12 +62,21 @@ describe('findTopic', () => {
   });
 });
 
-describe('redraw state', () => {
-  it('rejects redraw once the limit is used up', () => {
-    let state = createRedrawState();
-    for (let i = 0; i < REDRAW_LIMIT; i++) state = consumeRedraw(state);
-    expect(canRedraw(state)).toBe(false);
-    expect(() => consumeRedraw(state)).toThrow();
+describe('pickTopicChoices', () => {
+  const many: Topic[] = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({
+    id,
+    text: id.toUpperCase(),
+  }));
+
+  it.each([0, 0.3, 0.99, 1])('returns 4 distinct topics (random=%s)', (value) => {
+    const ids = pickTopicChoices(many, () => value).map((topic) => topic.id);
+    expect(new Set(ids).size).toBe(4);
+  });
+  it('returns all topics when fewer than 4 exist', () => {
+    expect(pickTopicChoices(topics, () => 0)).toHaveLength(3);
+  });
+  it('throws when the list is empty', () => {
+    expect(() => pickTopicChoices([], () => 0)).toThrow(/空/);
   });
 });
 

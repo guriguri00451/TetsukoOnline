@@ -1,9 +1,9 @@
-import { TOPIC_ID_MAX_LENGTH } from '@tetsuko/shared';
+import { TOPIC_CHOICE_COUNT, TOPIC_ID_MAX_LENGTH } from '@tetsuko/shared';
 import { z } from 'zod';
 
 export const TOPIC_TEXT_MAX_LENGTH = 100;
-// 仮。SPEC 6.1「司会は 1 回だけ引き直せる（仮）」
-export const REDRAW_LIMIT = 1;
+/** お題トークの冒頭で司会が 4 択を選べる時間。過ぎたら候補からランダムで決める */
+export const TOPIC_CHOICE_MS = 10_000;
 export const TOPICS_URL = '/topics.json';
 
 const topicSchema = z.object({
@@ -60,41 +60,33 @@ export async function loadTopics(fetchFn: FetchFn): Promise<Topic[]> {
   }
 }
 
-/** random は 0 以上 1 未満を返す関数。excludeId と違うお題を選ぶ（候補が 1 件ならそれを返す）。 */
-export function pickTopic(
-  topics: readonly Topic[],
-  random: () => number,
-  excludeId?: string,
-): Topic {
+/** random は 0 以上 1 未満を返す関数 */
+export function pickTopic(topics: readonly Topic[], random: () => number): Topic {
   if (topics.length === 0) {
     throw new Error('お題が空です');
   }
-  const candidates = topics.filter((topic) => topic.id !== excludeId);
-  const pool = candidates.length > 0 ? candidates : topics;
-  const index = Math.min(Math.floor(random() * pool.length), pool.length - 1);
-  return pool[index]!;
+  const index = Math.min(Math.floor(random() * topics.length), topics.length - 1);
+  return topics[index]!;
+}
+
+/** 重複なしで最大 count 件（リストが少なければ全件）。部分 Fisher-Yates */
+export function pickTopicChoices(
+  topics: readonly Topic[],
+  random: () => number,
+  count: number = TOPIC_CHOICE_COUNT,
+): Topic[] {
+  if (topics.length === 0) {
+    throw new Error('お題が空です');
+  }
+  const pool = [...topics];
+  const size = Math.min(count, pool.length);
+  for (let i = 0; i < size; i++) {
+    const j = i + Math.min(Math.floor(random() * (pool.length - i)), pool.length - i - 1);
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  return pool.slice(0, size);
 }
 
 export function findTopic(topics: readonly Topic[], id: string): Topic | null {
   return topics.find((topic) => topic.id === id) ?? null;
-}
-
-export interface RedrawState {
-  readonly remaining: number;
-}
-
-export function createRedrawState(limit: number = REDRAW_LIMIT): RedrawState {
-  return { remaining: limit };
-}
-
-export function canRedraw(state: RedrawState): boolean {
-  return state.remaining > 0;
-}
-
-/** 残り 0 のときは例外。呼び出し側は canRedraw で先に確認する。 */
-export function consumeRedraw(state: RedrawState): RedrawState {
-  if (!canRedraw(state)) {
-    throw new Error('引き直しの残り回数がありません');
-  }
-  return { remaining: state.remaining - 1 };
 }

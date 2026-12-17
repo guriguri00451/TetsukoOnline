@@ -16,9 +16,11 @@ export interface ShowOverlayState {
   role: Role;
   /** 未受信なら null */
   guestProfile: GuestProfile | null;
-  /** 表示中のお題本文。お題トーク以外・未決定なら null */
+  /** 決まったお題の本文。お題トーク以外・選択中なら null */
   topicText: string | null;
-  redrawsLeft: number;
+  /** 選択中の 4 択。選択中でなければ空 */
+  topicChoices: readonly { id: string; text: string }[];
+  choiceRemainingMs: number;
 }
 
 export interface ShowOverlay {
@@ -28,10 +30,11 @@ export interface ShowOverlay {
   opening: HTMLElement;
   openingTitle: HTMLElement;
   cue: HTMLElement;
-  eyecatch: HTMLElement;
   topic: HTMLElement;
   topicText: HTMLElement;
-  redrawButton: HTMLButtonElement;
+  choices: HTMLElement;
+  choicePrompt: HTMLElement;
+  choiceList: HTMLElement;
   ending: HTMLElement;
 }
 
@@ -74,18 +77,62 @@ export function getShowOverlay(): ShowOverlay {
     opening: requireElement('show-opening'),
     openingTitle: requireElement('show-opening-title'),
     cue: requireElement('show-cue'),
-    eyecatch: requireElement('show-eyecatch'),
     topic: requireElement('show-topic'),
     topicText: requireElement('show-topic-text'),
-    redrawButton: requireElement<HTMLButtonElement>('show-redraw'),
+    choices: requireElement('show-topic-choices'),
+    choicePrompt: requireElement('show-choice-prompt'),
+    choiceList: requireElement('show-choice-list'),
     ending: requireElement('show-ending'),
   };
 }
 
-/** 引き直しボタンのコールバックを登録する。解除関数を返す */
-export function onRedrawClick(overlay: ShowOverlay, callback: () => void): () => void {
-  overlay.redrawButton.addEventListener('click', callback);
-  return () => overlay.redrawButton.removeEventListener('click', callback);
+/** 4 択ボタンの選択を受け取る。ボタンは描画のたびに作り直すので、親要素で受ける。解除関数を返す */
+export function onTopicChoose(
+  overlay: ShowOverlay,
+  callback: (topicId: string) => void,
+): () => void {
+  const listener = (event: Event): void => {
+    const button = (event.target as Element | null)?.closest<HTMLButtonElement>(
+      'button[data-topic-id]',
+    );
+    if (button && !button.disabled) callback(button.dataset.topicId ?? '');
+  };
+  overlay.choiceList.addEventListener('click', listener);
+  return () => overlay.choiceList.removeEventListener('click', listener);
+}
+
+function renderChoices(overlay: ShowOverlay, state: ShowOverlayState): void {
+  const isChoosing = state.topicChoices.length > 0;
+  overlay.choices.hidden = !isChoosing;
+  if (!isChoosing) {
+    overlay.choiceList.replaceChildren();
+    delete overlay.choiceList.dataset.key;
+    return;
+  }
+  const isHost = state.role === 'host';
+  const seconds = Math.ceil(Math.max(0, state.choiceRemainingMs) / 1000);
+  overlay.choicePrompt.textContent = isHost
+    ? `お題を選んでください（あと ${seconds} 秒）`
+    : `司会がお題を選んでいます（あと ${seconds} 秒）`;
+
+  // 毎フレーム呼ばれるので、候補が変わったときだけボタンを作り直す（押下中に消えないように）
+  const key = state.topicChoices.map((choice) => choice.id).join('\n');
+  if (overlay.choiceList.dataset.key !== key) {
+    overlay.choiceList.dataset.key = key;
+    overlay.choiceList.replaceChildren(
+      ...state.topicChoices.map((choice) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.topicId = choice.id;
+        button.textContent = choice.text;
+        return button;
+      }),
+    );
+  }
+  // 選べるのは司会だけ。ゲストには候補を見せるだけ
+  for (const button of overlay.choiceList.querySelectorAll('button')) {
+    button.disabled = !isHost;
+  }
 }
 
 /** 状態を受けて表示を出し分ける。文字は textContent だけで入れる（相手のプロフィールを含むため） */
@@ -101,13 +148,9 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
   overlay.cue.hidden = state.kind !== 'opening' || !isHost;
   overlay.cue.textContent = overlay.cue.hidden ? '' : buildCueText(state.guestProfile);
 
-  overlay.eyecatch.hidden = state.kind !== 'eyecatch';
-  overlay.eyecatch.textContent = state.kind === 'eyecatch' ? SHOW_TITLE : '';
-
-  overlay.topic.hidden = state.kind !== 'topic';
+  overlay.topic.hidden = state.topicText === null;
   overlay.topicText.textContent = state.topicText ?? '';
-  overlay.redrawButton.hidden = !isHost;
-  overlay.redrawButton.disabled = state.redrawsLeft <= 0;
+  renderChoices(overlay, state);
 
   overlay.ending.hidden = state.kind !== 'ending';
 }

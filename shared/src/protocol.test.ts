@@ -258,12 +258,19 @@ describe('matching messages', () => {
 describe('show messages in parsePeerMessage', () => {
   const segment = { type: 'show:segment', index: 2, remainingMs: 1500, sentAt: 1 };
   const topic = { type: 'show:topic', topicId: 'food-01', sentAt: 1 };
+  const choices = { type: 'show:topic-choices', topicIds: ['a', 'b', 'c', 'd'], sentAt: 1 };
   const camera = { type: 'camera', cut: 'host', sentAt: 1 };
   const profile = { type: 'guest:profile', name: '山田', title: '会社員', intro: 'よろしく' };
   const ok = (value: unknown): boolean => parsePeerMessage(json(value)).ok;
 
-  it('accepts the four valid messages', () => {
-    expect([segment, topic, camera, profile].map(ok)).toEqual([true, true, true, true]);
+  it('accepts the five valid messages', () => {
+    expect([segment, topic, choices, camera, profile].map(ok)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 
   it.each([
@@ -274,6 +281,10 @@ describe('show messages in parsePeerMessage', () => {
     ['unknown cut', { ...camera, cut: 'closeup' }],
     ['empty topicId', { ...topic, topicId: '' }],
     ['65-char topicId', { ...topic, topicId: 'a'.repeat(65) }],
+    ['empty topicIds', { ...choices, topicIds: [] }],
+    ['5 topicIds', { ...choices, topicIds: ['a', 'b', 'c', 'd', 'e'] }],
+    ['empty id in topicIds', { ...choices, topicIds: ['a', ''] }],
+    ['unknown field on choices', { ...choices, extra: 1 }],
     ['empty name', { ...profile, name: '' }],
     ['21-char name', { ...profile, name: 'a'.repeat(GUEST_NAME_MAX_LENGTH + 1) }],
     ['21-char title', { ...profile, title: 'a'.repeat(GUEST_TITLE_MAX_LENGTH + 1) }],

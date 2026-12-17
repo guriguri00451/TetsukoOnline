@@ -19,6 +19,8 @@ export const GUEST_TITLE_MAX_LENGTH = 20;
 export const GUEST_INTRO_MAX_LENGTH = 60;
 // お題本文は送らず ID だけ送る（両者が同じ topics.json を持つ）。
 export const TOPIC_ID_MAX_LENGTH = 64;
+// 司会が選ぶお題の候補数（4 択）。
+export const TOPIC_CHOICE_COUNT = 4;
 
 const finiteNumber = z.number().finite();
 const expressionWeight = z.number().min(0).max(1);
@@ -81,11 +83,17 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
     sentAt: finiteNumber,
   }),
   z.strictObject({ type: z.literal('face:lost'), sentAt: finiteNumber }),
-  // 以下 4 種の向き（司会→ゲスト / ゲスト→司会）は受信側で検査する。スキーマは向きを問わない。
+  // 以下 5 種の向き（司会→ゲスト / ゲスト→司会）は受信側で検査する。スキーマは向きを問わない。
   z.strictObject({
     type: z.literal('show:segment'),
     index: z.number().int().min(0),
     remainingMs: finiteNumber.min(0),
+    sentAt: finiteNumber,
+  }),
+  // 4 択の候補（司会→ゲスト）。選んだ結果は show:topic で送る。
+  z.strictObject({
+    type: z.literal('show:topic-choices'),
+    topicIds: z.array(z.string().min(1).max(TOPIC_ID_MAX_LENGTH)).min(1).max(TOPIC_CHOICE_COUNT),
     sentAt: finiteNumber,
   }),
   z.strictObject({
