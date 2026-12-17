@@ -62,3 +62,5 @@
 | 2026-12-17 | T-351 | Sonnet | 1 | completed | protocol.ts の差分を読んで確認。統合後 lint/typecheck/test(497) 成功 |
 | 2026-12-17 | T-353 | Sonnet | 1 | 差し戻し(1回目) | 報告は typecheck 通過だったが、統合後 web の typecheck が audioMix.test.ts:48,65 で TS2532。orch/m3.5 に一時的に赤。T-354 も統合済み(test 525 通過)。修正が入るまで新規ワーカーは起動しない |
 | 2026-12-17 | T-354 | Sonnet | 1 | completed | compositor.ts を読んで確認（描かないものを描かない・coverRect/wrapText は純粋関数）。統合後 lint/test(525) 成功 |
+| 2026-12-17 | T-353 | Sonnet | 1(2回目) | completed | firstSource ヘルパで解消。統合後 lint/typecheck/test(525)/build 成功 |
+| 2026-12-17 | T-355 | Sonnet | - | dispatched | 見た目は T-356 で人間確認 |
