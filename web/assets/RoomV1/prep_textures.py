@@ -16,8 +16,8 @@ JOBS = [
     ("polar_fleece", "carpet", (0.82, 0.62, 0.60), (512, 512), 1.0),
     ("beige_wall_001", "wall", (0.93, 0.68, 0.47), (512, 512), 1.0),
     ("floral_jacquard", "upholstery", (0.88, 0.79, 0.62), (512, 768), 1.4),
-    ("dark_wood", "wood_dark", (0.32, 0.16, 0.11), (512, 512), 1.6),
-    ("dark_wood", "wood_light", (0.72, 0.52, 0.34), (512, 512), 1.6),
+    ("dark_wood", "wood_dark", (0.50, 0.30, 0.21), (512, 512), 1.3),
+    ("dark_wood", "wood_light", (0.82, 0.64, 0.46), (512, 512), 1.3),
 ]
 # 法線を出力名と別名で保存するもの（同じ法線を複数の色で共有して GLB を軽くする）
 NOR_NAME = {"wood_dark": "wood", "wood_light": "wood"}
