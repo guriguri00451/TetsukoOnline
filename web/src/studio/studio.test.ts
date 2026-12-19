@@ -585,4 +585,48 @@ describe('camera cuts', () => {
     const studio = createStudioScene({} as HTMLCanvasElement);
     expect(() => studio.setCameraCut('host')).toThrow(/seated/);
   });
+
+  describe('camera path', () => {
+    const path = [
+      { timeMs: 0, position: [0, 1, 5], target: [0, 1, 0], easing: 'linear' },
+      { timeMs: 1000, position: [4, 1, 5], target: [4, 1, 0], easing: 'linear' },
+    ] as const;
+
+    it('overrides the fixed cut while a path is set', () => {
+      const studio = createStudio();
+      studio.setCameraPath(path);
+      studio.updateCameraPath(500);
+      studio.setCameraCut('host');
+      expect(studio.camera.position.toArray()).toEqual([2, 1, 5]);
+    });
+
+    it('restores the last fixed cut when the path is cleared', () => {
+      const studio = createStudio();
+      studio.setCameraCut('host');
+      const hostPosition = studio.camera.position.clone();
+      studio.setCameraPath(path);
+      studio.updateCameraPath(1000);
+      studio.setCameraPath(undefined);
+      expect(studio.camera.position.distanceTo(hostPosition)).toBeLessThan(1e-6);
+    });
+
+    it('applies a cut chosen during the path once the path is cleared', () => {
+      const studio = createStudio();
+      studio.setCameraPath(path);
+      studio.setCameraCut('guest');
+      studio.setCameraPath(undefined);
+      const expected = findCameraNodes(studio.scene).guest.getWorldPosition(new Vector3());
+      expect(studio.camera.position.distanceTo(expected)).toBeLessThan(1e-6);
+    });
+
+    it('throws when the path keyframes are not ascending', () => {
+      const studio = createStudio();
+      expect(() => studio.setCameraPath([path[1], path[0]])).toThrow(/昇順/);
+    });
+
+    it('throws on updateCameraPath without a path', () => {
+      const studio = createStudio();
+      expect(() => studio.updateCameraPath(0)).toThrow(/カメラパス/);
+    });
+  });
 });
