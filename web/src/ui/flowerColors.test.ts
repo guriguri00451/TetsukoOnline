@@ -3,7 +3,11 @@ import { FLOWER_COLORS, pickFlowerColors } from './flowerColors';
 
 const sequence = (values: number[]) => {
   let index = 0;
-  return () => values[index++ % values.length];
+  return () => {
+    const value = values[index++ % values.length];
+    if (value === undefined) throw new Error('sequence must not be empty');
+    return value;
+  };
 };
 
 describe('pickFlowerColors', () => {

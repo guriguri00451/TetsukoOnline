@@ -21,7 +21,10 @@ export function pickFlowerColors(random: () => number, count: number): string[] 
     // 直前の色を除いた候補から選ぶ（引き直しだと乱数の消費回数が不定になるため）
     const candidates = FLOWER_COLORS.filter((color) => color !== previous);
     const picked = Math.min(Math.floor(random() * candidates.length), candidates.length - 1);
-    colors.push(candidates[picked]);
+    // 候補は 7 色以上あるので undefined にはならない。noUncheckedIndexedAccess を満たすための分岐
+    const color = candidates[picked];
+    if (color === undefined) throw new Error('flower color candidates are empty');
+    colors.push(color);
   }
   return colors;
 }
