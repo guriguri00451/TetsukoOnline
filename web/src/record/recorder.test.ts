@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   pickMimeType,
   ShowRecorder,
@@ -29,6 +29,8 @@ class FakeMediaRecorder {
   state: 'inactive' | 'recording' = 'inactive';
   ondataavailable: ((event: { data: Blob }) => void) | null = null;
   onstop: (() => void) | null = null;
+  onerror: ((event: unknown) => void) | null = null;
+  stopBehavior: 'normal' | 'throw' | 'silent' = 'normal';
   timeslice: number | undefined;
   constructor(
     readonly stream: unknown,
@@ -41,6 +43,8 @@ class FakeMediaRecorder {
     this.timeslice = timeslice;
   }
   stop(): void {
+    if (this.stopBehavior === 'throw') throw new Error('stop failed');
+    if (this.stopBehavior === 'silent') return;
     this.state = 'inactive';
     this.onstop?.();
   }
@@ -91,5 +95,45 @@ describe('ShowRecorder', () => {
     FakeMediaRecorder.last.emit('ab');
     recorder.discard();
     expect([FakeMediaRecorder.last.state, (await recorder.stop()).size]).toEqual(['inactive', 0]);
+  });
+
+  describe('stop() が onstop に依存できない場合', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('resolves with collected chunks when onerror fires', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const recorder = createRecorder();
+      recorder.start();
+      FakeMediaRecorder.last.emit('ab');
+      FakeMediaRecorder.last.stopBehavior = 'silent';
+      const pending = recorder.stop();
+      FakeMediaRecorder.last.onerror?.(new Event('error'));
+      expect((await pending).size).toBe(2);
+    });
+
+    it('resolves with collected chunks when recorder.stop() throws', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const recorder = createRecorder();
+      recorder.start();
+      FakeMediaRecorder.last.emit('ab');
+      FakeMediaRecorder.last.stopBehavior = 'throw';
+      expect((await recorder.stop()).size).toBe(2);
+      expect(warn).toHaveBeenCalled();
+    });
+
+    it('resolves after 5 seconds when onstop never fires', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const recorder = createRecorder();
+      recorder.start();
+      FakeMediaRecorder.last.emit('ab');
+      FakeMediaRecorder.last.stopBehavior = 'silent';
+      const pending = recorder.stop();
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect((await pending).size).toBe(2);
+    });
   });
 });
