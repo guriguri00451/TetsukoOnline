@@ -180,3 +180,46 @@ body.is-mirror #mirror {
 body.is-mirror #stage {
   transform: scaleX(-1);
 }
+
+/* 狭い画面では 3 枚（鏡・フォーム・着せ替え）を縦に積む。
+   鏡は上部、フォームは中段、着せ替えパネルは下部のシート（look-editor.css）。
+   鏡と着せ替えは position: fixed で独立しているので、ここで #lobby の上下の余白を空けてフォームを避けさせる */
+@media (max-width: 960px) {
+  #mirror {
+    top: 44px;
+    height: 22vh;
+    max-width: 70vw;
+    border-width: 8px;
+    transform: translateX(-50%);
+  }
+  #mirror::before {
+    inset: -24px;
+    padding: 14px;
+  }
+  #lobby {
+    box-sizing: border-box;
+    justify-content: center;
+    padding: var(--tetsuko-space-2);
+  }
+  /* 鏡（top 44px + 高さ 22vh + 電球ぶん）の下から始める */
+  body.is-mirror #lobby {
+    padding-top: calc(44px + 22vh + 32px);
+  }
+  /* 着せ替えを開いている間は、下の約 38vh をパネルに譲る（look-editor.css の max-height と揃える） */
+  body:has(#look-editor:not([hidden])) #lobby {
+    padding-bottom: calc(38vh + var(--tetsuko-space-3));
+  }
+  #lobby-form,
+  #lobby-waiting {
+    margin-top: 0;
+    width: 360px;
+    max-width: 100%;
+    max-height: 100%;
+  }
+}
+@media (max-width: 480px) {
+  #lobby-form,
+  #lobby-waiting {
+    width: 100%;
+  }
+}
