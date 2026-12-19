@@ -1,4 +1,6 @@
-import type { PeerMessage, ServerMessage } from '@tetsuko/shared';
+import type { GuestLook, PeerMessage, ServerMessage } from '@tetsuko/shared';
+
+type GuestLookMessage = Extract<PeerMessage, { type: 'guest:look' }>;
 import type { ExpressionWeights } from '../face/expression';
 import type { Role } from '../net/signalingState';
 import { encodePose, shouldSendPose } from './remotePose';
@@ -137,4 +139,20 @@ function transitionByServerMessage(state: CallState, message: ServerMessage): Ca
     default:
       return { state, effects: [] };
   }
+}
+
+/** チャネル open 直後にゲストだけが 1 回送る見た目。司会・役割未確定のときは送らない */
+export function createGuestLookMessage(
+  role: Role | null,
+  look: GuestLook,
+  nowMs: number,
+): GuestLookMessage | null {
+  if (role !== 'guest') return null;
+  return { type: 'guest:look', look, sentAt: nowMs };
+}
+
+/** guest:look を受けてよいのは司会だけ（ゲスト→司会の向き）。ゲストが受けたものは捨てる */
+export function acceptGuestLook(role: Role | null, message: PeerMessage): GuestLook | null {
+  if (role !== 'host' || message.type !== 'guest:look') return null;
+  return message.look;
 }
