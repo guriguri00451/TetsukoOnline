@@ -80,8 +80,9 @@ export function buildCueText(profile: GuestProfile | null): string {
   const name = profile.name.trim();
   const title = profile.title.trim();
   const intro = profile.intro.trim();
-  const guest = title ? `${title}の${name}さん` : `${name}さん`;
-  return `本日のゲストは、${guest}。${intro}`;
+  const guest = title ? `${title}の${name}` : name;
+  // 司会がゲストの代理で読むので、紹介は「〜だそうです」と繋がる前提。空なら語尾ごと省く
+  return intro ? `${guest}です。${intro}だそうです。` : `${guest}です。`;
 }
 
 /** 名前テロップの文言。文言の組み立てはここ 1 か所（呼び名は textContent で入れること） */
