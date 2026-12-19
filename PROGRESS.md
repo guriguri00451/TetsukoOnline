@@ -98,3 +98,5 @@
 | 2026-12-19 | T-603 | Sonnet | - | dispatched | 土台は orch/m6-2（T-601・T-602 統合済み） |
 | 2026-12-19 | T-603 | Sonnet | 1,2 | needs-human-review | tokens.css/base.css/index.html/main.ts の差分を確認（新しい生の色コード無し、Google Fonts は link で読む）。統合後 lint/typecheck/test(689)/build 終了コード 0。見た目はワーカーが / で壁の背景と #stage 非遮蔽を確認、.tk-* は一時ページで確認済み。人間確認は T-604 以降の画面と合わせて |
 | 2026-12-19 | T-604/T-605/T-606 | Sonnet | - | dispatched | 土台は orch/m6-2（T-603 統合済み）。T-607 は 3 体上限のため後から |
+| 2026-12-19 | T-604 | Sonnet | 1,2 | needs-human-review | 差分は entry.css/base.css(#error)/index.html(#entry-*,#error)のみ・新しい生の色コード無し。統合後 lint/typecheck/test(689)/build 終了コード 0。ワーカーが 1280px/375px で 5 画面を確認（静的ページにビルド済み CSS を当てた確認で、実機 dev での通しは人間）。375px のはみ出しは解消。「入室」の文言はテストが「はじめる」前提のため変更なし（PLAN の記述は「はじめる」が正） |
+| 2026-12-19 | T-607 | Sonnet | - | dispatched | T-604 の統合で枠が空いたので起動 |
