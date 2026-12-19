@@ -37,3 +37,29 @@ generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-19T00:00:00Z }
 - 複製したらマテリアルも複製する（`SkeletonUtils.clone` はマテリアルを共有するため）
 - 見た目の保存は localStorage の `tetsuko-online.guestLook.v1`（M5.5 でも変えない）。読むときも同じ zod スキーマで検証し、壊れていれば既定値。`handAcc` の無い M5 当時の保存値もここで弾かれて既定値に戻る
 - 規模：全パーツ合計で約 2.0 万三角形・約 1.1MB（上限 1.5MB）
+
+## リグとアニメーション（Issue #14・入場演出）
+
+OP でゲストが歩いて入場するため、`guest-parts.glb` に骨とクリップを足す。**叩き台**で、A1（Blender）の判断で変わった点は A1 が追記する。
+
+- Armature は 1 つ。ボーン：`Hips` > `Spine` > `Neck` > `Head`、`Hips` > `Thigh.L/R` > `Shin.L/R` > `Foot.L/R`、`Spine` > `UpperArm.L/R` > `Forearm.L/R`（手ボーンの有無は A1 が判断）
+- 既存ノード名（`Neck`・`Head`・`FaceAnchor`・`Hair_*`・`HeadAcc_*`・`EarAcc_*`・`FaceAcc_*` …）は名前と親子関係をそのまま守る。`Neck`・`Head` はボーンになる
+- `Torso`・`Body`・`Top_*`・`Bottom` はスキンメッシュ。体型の X・Z スケールが効くこと（効かなければ適用方法を A1 が決めて追記）
+- `HandAcc_*` は歩行中の扱い（手ボーンへ付け替え or 歩行中は隠す）を A1 が決める
+- クリップ名：`Walk`（ループ）・`SitDown`（立ち→着席、1 回）・`Seated`（座りの待機）。レストポーズは座り姿勢のままか立ち姿勢かを A1 が決める
+- 検証は不足ボーン・不足クリップもまとめてエラーにする。glb が無い・アニメの無い glb は仮パーツの簡易表現（移動＋少し上下に揺れる）にフォールバックし、約束違反は起動を止める
+- アニメは `AnimationMixer.setTime` で毎フレーム動かす（`update(delta)` は使わない）。OP の経過時間から決まるので、通信を増やさずに両端末で同じ見た目になる
+
+### 入場タイムライン（`web/src/show/guestEntrance.ts` の定数に集約）
+
+座標は glTF（+Z がカメラ側）。時刻は OP の経過時間。
+
+| 項目 | 値 |
+|---|---|
+| 袖（画面左の外） | x≈-3.4、z=1.0 |
+| 経路 | +X へ歩き、ガラステーブル（中心 x≈-2.3・z≈0.28、幅 1.3m）の手前（z≥0.9）を通り、座面右側 x≈-0.4 で向きを変えて座面 `SEAT_LAYOUT.guest` へ。回避座標は C が実測して確定 |
+| 入場開始 | 3.0s |
+| 着席動作（`SitDown`）開始 | 15.0s |
+| 着席完了 | 18.0s（以降は `Seated`、自動カメラ切り替えへ戻る） |
+
+紹介の台本（`buildOpeningScript`）の時刻は変えず、入場と並行で進める。司会は座ったまま（司会のリグは入れない）。
