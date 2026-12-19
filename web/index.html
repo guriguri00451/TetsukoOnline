@@ -19,12 +19,26 @@
     <pre id="debug"></pre>
     <div id="notice" hidden></div>
     <button id="audio-prompt" type="button" hidden>クリックで相手の声を再生</button>
-    <div id="lobby" hidden>
-      <form id="lobby-form">
+    <div id="lobby" class="lobby" hidden>
+      <form id="lobby-form" class="tk-panel tk-panel--flat">
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>
         <div id="preview-role" role="group" aria-label="プレビューする役割">
-          <button type="button" id="preview-role-host" aria-pressed="true">徹子</button>
-          <button type="button" id="preview-role-guest" aria-pressed="false">ゲスト</button>
+          <button
+            type="button"
+            id="preview-role-host"
+            class="tk-button tk-button--secondary"
+            aria-pressed="true"
+          >
+            徹子
+          </button>
+          <button
+            type="button"
+            id="preview-role-guest"
+            class="tk-button tk-button--secondary"
+            aria-pressed="false"
+          >
+            ゲスト
+          </button>
         </div>
         <fieldset>
           <legend>ゲストで待機する場合だけ入力</legend>
@@ -34,17 +48,36 @@
           <div id="lobby-errors" hidden></div>
         </fieldset>
         <div id="lobby-buttons">
-          <button type="submit" id="lobby-host" name="role" value="host">徹子（司会）で待機</button>
-          <button type="submit" id="lobby-guest" name="role" value="guest">ゲストで待機</button>
+          <button type="submit" id="lobby-host" class="tk-button" name="role" value="host">
+            徹子（司会）で待機
+          </button>
+          <button
+            type="submit"
+            id="lobby-guest"
+            class="tk-button tk-button--secondary"
+            name="role"
+            value="guest"
+          >
+            ゲストで待機
+          </button>
         </div>
       </form>
-      <div id="lobby-waiting" hidden>
+      <div id="lobby-waiting" class="tk-panel tk-panel--flat" hidden>
         <p id="lobby-waiting-text"></p>
-        <button type="button" id="lobby-cancel">やめる</button>
+        <button type="button" id="lobby-cancel" class="tk-button tk-button--secondary">
+          やめる
+        </button>
+      </div>
+      <div id="lobby-flowers" aria-hidden="true" hidden>
+        <span class="lobby-flower"></span>
+        <span class="lobby-flower"></span>
+        <span class="lobby-flower"></span>
       </div>
     </div>
-    <button id="lobby-skip" type="button" hidden>スキップ</button>
-    <div id="look-editor" hidden></div>
+    <button id="lobby-skip" class="tk-button tk-button--secondary" type="button" hidden>
+      スキップ
+    </button>
+    <div id="look-editor" class="tk-panel tk-panel--flat" hidden></div>
     <div id="show" hidden>
       <div id="show-status"><span id="show-segment"></span> <span id="show-clock"></span></div>
       <button type="button" id="show-skip" hidden>次のパートへ（開発用）</button>
