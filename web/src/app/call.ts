@@ -129,6 +129,11 @@ export function startCall(options: CallOptions): Call {
 
   const sender = new PoseSender((message) => peer.sendPeerMessage(message));
 
+  // play() の完了前に srcObject を差し替えると前の play() が AbortError で reject される。
+  // 後から呼んだ play() が結果を報告するので、置き換えられた側はエラー扱いにしない
+  const isSupersededPlay = (error: unknown): boolean =>
+    error instanceof DOMException && error.name === 'AbortError';
+
   const playRemoteAudio = (): void => {
     options.remoteAudio.play().then(
       () => options.onAudioBlocked(false),
@@ -138,6 +143,7 @@ export function startCall(options: CallOptions): Call {
           console.warn(AUDIO_PLAY_PROMPT);
           return;
         }
+        if (isSupersededPlay(error)) return;
         reportError('相手の音声を再生できませんでした', String(error));
       },
     );
@@ -148,7 +154,10 @@ export function startCall(options: CallOptions): Call {
       options.remoteVideo.srcObject = new MediaStream([track]);
       options.remoteVideo.play().then(
         () => options.onRemoteVideoActive(true),
-        (error: unknown) => reportError('相手の映像を再生できませんでした', String(error)),
+        (error: unknown) => {
+          if (isSupersededPlay(error)) return;
+          reportError('相手の映像を再生できませんでした', String(error));
+        },
       );
       return;
     }
@@ -213,6 +222,8 @@ export function startCall(options: CallOptions): Call {
   };
 
   const peer: Peer = createPeer({
+    // URL に ?relay=1 を付けたときだけ TURN 固定。LAN 内で P2P が通らない環境の確認用
+    forceRelay: new URLSearchParams(globalThis.location?.search).get('relay') === '1',
     videoTrack,
     audioTrack: options.microphoneTrack,
     sendSignal: (payload) => signaling.sendSignal(payload),

@@ -38,6 +38,8 @@ export interface PeerOptions {
   /** デバッグ表示用。failed の検知は onConnectionFailed を使う。 */
   onConnectionStateChange?: (state: RTCPeerConnectionState) => void;
   onError: (reason: string) => void;
+  /** true なら P2P を試さず TURN 経由に固定する。TURN の動作確認用（通常は false）。 */
+  forceRelay?: boolean;
 }
 
 export interface Peer {
@@ -96,7 +98,10 @@ export function createPeer(options: PeerOptions): Peer {
 
   const ensureConnection = (): RTCPeerConnection => {
     if (connection) return connection;
-    const created = new RTCPeerConnection({ iceServers });
+    const created = new RTCPeerConnection({
+      iceServers,
+      iceTransportPolicy: options.forceRelay === true ? 'relay' : 'all',
+    });
     options.videoTrack.contentHint = VIDEO_CONTENT_HINT;
     created.addTrack(options.videoTrack);
     created.addTrack(options.audioTrack);

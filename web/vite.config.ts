@@ -7,6 +7,8 @@ const WRANGLER_DEV_ORIGIN = 'http://localhost:8787';
 
 export default defineConfig({
   server: {
+    // scripts/start-tunnel.sh の cloudflared quick tunnel 経由のアクセスを通す（未許可ホストは Vite が 403 にする）
+    allowedHosts: ['.trycloudflare.com'],
     proxy: { '/ws': { target: WRANGLER_DEV_ORIGIN, ws: true } },
   },
   build: {
