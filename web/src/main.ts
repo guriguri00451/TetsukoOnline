@@ -354,7 +354,7 @@ async function main(): Promise<void> {
         status === 'LOST' ? null : { target, expression: targetExpression },
         nowMs,
       );
-      stage.stepRemote(activeCall.takeRemotePose(nowMs));
+      stage.stepRemote(activeCall.takeRemotePose(nowMs), frameDtMs);
     } else {
       setHeadPose(previewNodes[preview.getRole()], current);
       previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.setExpression(currentExpression);
