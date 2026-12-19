@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import {
   MAX_TRANSLATION_METERS,
+  POSE_SMOOTHING_ALPHA,
   computeHeadTarget,
   createLostTarget,
   createRestTarget,
   determineFaceStatus,
   stepTowardTarget,
 } from './headTarget';
+import { MAX_FRAME_DT_MS, frameAlpha } from '../face/math';
 
 function matrixData(yawRad: number, translationCm: Vector3): number[] {
   const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yawRad);
@@ -66,7 +68,7 @@ describe('createLostTarget', () => {
 describe('stepTowardTarget', () => {
   it('moves the rotation closer to the target without overshooting', () => {
     const { target } = computeHeadTarget(matrixData(Math.PI / 3, new Vector3()), null);
-    const next = stepTowardTarget(createRestTarget(), target, 0.5);
+    const next = stepTowardTarget(createRestTarget(), target, 1000 / 60);
     expect(next.head.angleTo(target.head)).toBeLessThan(new Quaternion().angleTo(target.head));
   });
   it('returns to the front after repeated steps toward the lost target', () => {
@@ -74,5 +76,27 @@ describe('stepTowardTarget', () => {
     let current = target;
     for (let i = 0; i < 60; i++) current = stepTowardTarget(current, createLostTarget());
     expect(current.head.angleTo(new Quaternion())).toBeLessThan(1e-3);
+  });
+  it('uses the base alpha at 60Hz', () => {
+    const target = { ...createRestTarget(), translation: new Vector3(0.01, 0, 0) };
+    const next = stepTowardTarget(createRestTarget(), target, 1000 / 60);
+    expect(next.translation.x).toBeCloseTo(0.01 * POSE_SMOOTHING_ALPHA, 12);
+  });
+  it('converges to about the same value after 200ms at 30/60/120Hz (tolerance 1e-9)', () => {
+    const target = { ...createRestTarget(), translation: new Vector3(0.02, 0, 0) };
+    const [x30, x60, x120] = [30, 60, 120].map((hz) => {
+      let current = createRestTarget();
+      for (let i = 0; i < Math.round(0.2 * hz); i++) {
+        current = stepTowardTarget(current, target, 1000 / hz);
+      }
+      return current.translation.x;
+    });
+    expect(Math.abs(x30! - x60!)).toBeLessThan(1e-9);
+    expect(Math.abs(x120! - x60!)).toBeLessThan(1e-9);
+  });
+  it('treats dt above the limit as the limit', () => {
+    const target = { ...createRestTarget(), translation: new Vector3(1, 0, 0) };
+    const next = stepTowardTarget(createRestTarget(), target, 10_000);
+    expect(next.translation.x).toBeCloseTo(frameAlpha(POSE_SMOOTHING_ALPHA, MAX_FRAME_DT_MS), 12);
   });
 });

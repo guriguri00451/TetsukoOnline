@@ -6,6 +6,7 @@ import {
   smoothQuaternion,
   splitNeckHead,
 } from '../face/pose';
+import { REFERENCE_FRAME_MS, frameAlpha } from '../face/math';
 
 /** 頭の揺れ程度にだけ使う平行移動の上限（m）。仮の値（実測で決め直す） */
 export const MAX_TRANSLATION_METERS = 0.03;
@@ -59,12 +60,13 @@ export function computeHeadTarget(
   return { target: { neck, head, translation }, yawDeg, pitchDeg, baseline: nextBaseline };
 }
 
-/** current を target へ alpha だけ近づけた新しい値を返す */
+/** current を target へ近づけた新しい値を返す。dtMs 省略時は 60Hz 相当（従来の固定 alpha） */
 export function stepTowardTarget(
   current: HeadTarget,
   target: HeadTarget,
-  alpha: number = POSE_SMOOTHING_ALPHA,
+  dtMs: number = REFERENCE_FRAME_MS,
 ): HeadTarget {
+  const alpha = frameAlpha(POSE_SMOOTHING_ALPHA, dtMs);
   return {
     neck: smoothQuaternion(current.neck, target.neck, alpha),
     head: smoothQuaternion(current.head, target.head, alpha),
