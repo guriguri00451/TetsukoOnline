@@ -6,6 +6,7 @@ import './styles/look-editor.css';
 import './styles/show.css';
 import './styles/record.css';
 import './styles/entry.css';
+import './styles/mobile.css';
 // 字幕用に同梱（SIL OFL）。日本語は unicode-range で分割されていて、使う文字のぶんだけ読み込まれる
 import '@fontsource/m-plus-rounded-1c/japanese-500.css';
 import '@fontsource/m-plus-rounded-1c/latin-500.css';
@@ -97,6 +98,8 @@ import {
 } from './ui/lobbyScreen';
 
 const MIRROR_KEY = 'm';
+// キーボードの表示アニメーションが終わってから scrollIntoView しないと位置がずれる
+const KEYBOARD_SETTLE_MS = 300;
 const RECORD_NOTICE_MS = 6000;
 
 type FaceTrackerCallback = ConstructorParameters<typeof FaceTracker>[1];
@@ -248,6 +251,16 @@ async function main(): Promise<void> {
     if (event.key.toLowerCase() !== MIRROR_KEY || event.repeat) return;
     toggleMirrorFlip(document.body);
   });
+  // ソフトキーボードで画面が縮んだあと、フォーカス中の入力欄を見える位置へ寄せる
+  window.addEventListener('focusin', (event) => {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const input = event.target;
+    window.setTimeout(() => input.scrollIntoView({ block: 'center' }), KEYBOARD_SETTLE_MS);
+  });
+  // タッチ端末には M キーが無いので、同じ切り替えをボタンからも呼べるようにする
+  requireElement('mirror-flip', HTMLButtonElement).addEventListener('click', () => {
+    toggleMirrorFlip(document.body);
+  });
 
   let target: HeadTarget = createRestTarget();
   let current: HeadTarget = createRestTarget();
@@ -338,7 +351,11 @@ async function main(): Promise<void> {
       isRequestingCamera = false;
     }
   };
-  onStartClick(() => void requestCamera());
+  onStartClick(() => {
+    // ユーザー操作の中でしか呼べない。拒否・未対応（iOS 等）でも遊べるので握りつぶす
+    void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    void requestCamera();
+  });
   onRetryClick(() => void requestCamera());
   showEntryScreen({ kind: 'title' });
 
@@ -454,6 +471,7 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
       isVisible = next;
       // 楽屋の鏡に映った自分に見せる（反転と鏡の枠は CSS）。番組・録画の映像には影響しない
       document.body.classList.toggle('is-mirror', next);
+      requireElement('mirror-flip', HTMLButtonElement).hidden = !next;
       sync();
     },
   };

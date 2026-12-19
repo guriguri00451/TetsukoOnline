@@ -2,7 +2,11 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- interactive-widget: ソフトキーボードが出たら表示領域ごと縮める（入力欄が隠れない） -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -20,6 +24,12 @@
     <div id="notice" hidden></div>
     <button id="audio-prompt" type="button" hidden>クリックで相手の声を再生</button>
     <div id="mirror" aria-hidden="true"></div>
+    <button id="mirror-flip" class="tk-button tk-button--secondary" type="button" hidden>
+      鏡像 切替
+    </button>
+    <div id="rotate-guide" role="alert">
+      <p>画面を横向きにしてください</p>
+    </div>
     <div id="lobby" class="lobby" hidden>
       <form id="lobby-form" class="tk-panel tk-panel--flat">
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>

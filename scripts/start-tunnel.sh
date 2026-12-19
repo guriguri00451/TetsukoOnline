@@ -18,7 +18,7 @@ assert_port_free() {
   local pid
   pid=$(lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | head -n1 || true)
   if [ -n "$pid" ]; then
-    echo "[tunnel] ポート $1 が使用中（PID $pid）。先に止めてから再実行してね" >&2
+    echo "[tunnel] ポート $1 が使用中（PID ${pid}）。先に止めてから再実行してね" >&2
     exit 1
   fi
 }
