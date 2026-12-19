@@ -1,6 +1,7 @@
 import type { Caption } from '../show/script';
 import {
   CAPTION_BAND_COLOR,
+  CAPTION_BAND_PADDING_X,
   CAPTION_BOTTOM_MARGIN,
   CAPTION_CELL_HEIGHT,
   CAPTION_CELL_WIDTH,
@@ -16,8 +17,8 @@ import {
 export const CAPTION_FONT = `${CAPTION_FONT_WEIGHT} ${CAPTION_FONT_PX}px ${CAPTION_FONT_FAMILY}`;
 
 /**
- * 960×540 の字幕プレーンに字幕を描く。帯は行ごとに文字幅ぴったり（角丸なし）、
- * 文字は 1 文字ずつ 40×60 のセル中央に置く（等幅グリッド。letterSpacing の対応差を避ける）。
+ * 960×540 の字幕プレーンに字幕を描く。帯は行ごとに文字幅＋左右の余白（角丸なし）、
+ * 文字は 1 文字ずつセル中央に置く（等幅グリッド。letterSpacing の対応差を避ける）。
  */
 export function drawCaptionPlane(ctx: CanvasRenderingContext2D, caption: Caption | null): void {
   ctx.clearRect(0, 0, CAPTION_PLANE_WIDTH, CAPTION_PLANE_HEIGHT);
@@ -32,11 +33,13 @@ export function drawCaptionPlane(ctx: CanvasRenderingContext2D, caption: Caption
     CAPTION_PLANE_HEIGHT - CAPTION_BOTTOM_MARGIN - CAPTION_CELL_HEIGHT * caption.rows.length;
   caption.rows.forEach((row, rowIndex) => {
     const chars = Array.from(row);
-    const width = chars.length * CAPTION_CELL_WIDTH;
-    const left = (CAPTION_PLANE_WIDTH - width) / 2;
+    const textWidth = chars.length * CAPTION_CELL_WIDTH;
+    const bandWidth = textWidth + CAPTION_BAND_PADDING_X * 2;
+    const bandLeft = (CAPTION_PLANE_WIDTH - bandWidth) / 2;
+    const left = bandLeft + CAPTION_BAND_PADDING_X;
     const rowTop = top + CAPTION_CELL_HEIGHT * rowIndex;
     ctx.fillStyle = CAPTION_BAND_COLOR;
-    ctx.fillRect(left, rowTop, width, CAPTION_CELL_HEIGHT);
+    ctx.fillRect(bandLeft, rowTop, bandWidth, CAPTION_CELL_HEIGHT);
     chars.forEach((char, charIndex) => {
       const x = left + CAPTION_CELL_WIDTH * (charIndex + 0.5);
       const y = rowTop + CAPTION_CELL_HEIGHT / 2;
