@@ -23,7 +23,11 @@ export interface ConsentFlowOptions {
   send: (message: PeerMessage) => boolean;
   /** 決まったあとに呼ぶ。司会では rec:decision の送信より後なので、ここで番組を始めてよい */
   onDecided: (isRecording: boolean) => void;
+  /** ダイアログの回答時刻の取得元。テストで固定時刻を入れるために注入できる */
+  now?: () => number;
 }
+
+const defaultNow = (): number => performance.now();
 
 /** 同意の状態機械（record/consent）とダイアログ・送信・番組開始を結ぶ */
 export class ConsentFlow {
@@ -41,7 +45,8 @@ export class ConsentFlow {
     if (this.state.stage !== 'idle') return;
     this.dispatch({ type: 'start', nowMs });
     this.options.ui.show({
-      onAnswer: (accepted) => this.dispatch({ type: 'answer', accepted, nowMs: performance.now() }),
+      onAnswer: (accepted) =>
+        this.dispatch({ type: 'answer', accepted, nowMs: (this.options.now ?? defaultNow)() }),
     });
   }
 
