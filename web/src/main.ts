@@ -20,6 +20,7 @@ import {
 } from './app/headTarget';
 import { LOST_EXPRESSION, stepExpression } from './app/expression';
 import type { ExpressionWeights } from './face/expression';
+import { REFERENCE_FRAME_MS } from './face/math';
 import { FaceTracker } from './face/tracker';
 import { FaceUnwrapper } from './face/unwrap';
 import {
@@ -337,10 +338,14 @@ async function main(): Promise<void> {
   onRetryClick(() => void requestCamera());
   showEntryScreen({ kind: 'title' });
 
+  let lastFrameMs: number | null = null;
   const renderLoop = (nowMs: number): void => {
     renderFps.tick(nowMs);
-    current = stepTowardTarget(current, target);
-    currentExpression = stepExpression(currentExpression, targetExpression);
+    // 初回フレームは前回時刻がないので 60Hz 相当として扱う（上限クランプは frameAlpha 側）
+    const frameDtMs = lastFrameMs === null ? REFERENCE_FRAME_MS : nowMs - lastFrameMs;
+    lastFrameMs = nowMs;
+    current = stepTowardTarget(current, target, frameDtMs);
+    currentExpression = stepExpression(currentExpression, targetExpression, frameDtMs);
     const activeCall = session?.getCall() ?? null;
     session?.tickShow(performance.now());
     if (activeCall) {
@@ -349,7 +354,7 @@ async function main(): Promise<void> {
         status === 'LOST' ? null : { target, expression: targetExpression },
         nowMs,
       );
-      stage.stepRemote(activeCall.takeRemotePose(nowMs));
+      stage.stepRemote(activeCall.takeRemotePose(nowMs), frameDtMs);
     } else {
       setHeadPose(previewNodes[preview.getRole()], current);
       previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.setExpression(currentExpression);
