@@ -124,3 +124,7 @@
 
 **#5**：(1) ShowRecorder.stop は onerror・stop() の throw・5 秒タイムアウトでも 1 回だけ resolve。(2) peer.ts は close() 前に積まれたタスクだけ捨てる世代方式（同じ peer で次のマッチをするため永久フラグにしない）、bitrate 失敗は warn で続行、send 例外は warn で false を返す。(3) 初期化失敗時に releaseCameraStream でカメラトラックを停止。各テスト追加。
 残った懸念：peer の close() 時点で実行中のタスクは、その後 SDP を送る可能性がある（実害は小さいので未対応）。
+| 2026-12-19 | I6-02 | Sonnet | 1 | needs-human-review | shouldShowDebug を追加。DEV か ?debug=1 以外は #debug を hidden にし毎フレーム更新も止める。統合後 test(717)/build 0。実機確認：dev では表示、ビルド成果物では ?debug=1 のときだけ表示 |
+| 2026-12-19 | I6-01 | Sonnet | 1 | needs-human-review | compositor を clamp でなく tokens から読んだクリーム地(glass)＋金枠＋ink＋明朝に変更、ENDING_TEXT は showOverlay.ts に共有（index.html の #show-ending-text は直書きのまま同一文言）。canvas のフォールバック色は compositor.ts にのみ。実機の録画で見た目確認が必要 |
+| 2026-12-19 | I6-03 | Sonnet | 1 | needs-human-review | 色グループをスウォッチ（aria-pressed）に。select 前提の既存テスト 1 件をスウォッチのクリック版に置換（理由：仕様変更）。統合後 lint/typecheck/test(722)/build 0。375px/1280px の見た目は未確認（人間） |
+| 2026-12-19 | I6-04 | Sonnet | - | dispatched | I6-03 統合後から。#3 は Q1（Vercel の意味）待ち、#7 は I6 完了後にタスク化 |
