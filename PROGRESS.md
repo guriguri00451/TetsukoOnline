@@ -78,3 +78,4 @@
 | 2026-12-19 | T-404 | Sonnet | 1,2 | needs-human-review | main.ts の差分を読んで確認（トラッカー失敗は致命的エラーのまま、通知は effect→onStateChange の順で消えない）。統合後 lint/typecheck/test(620)/build 成功。/ =200・avatar.glb 無しで仮モデル。1280px でタイトル画面を撮って崩れなし。カメラが使えない画面はヘッドレスで撮れず人間確認。dev は別プロセス(PID 79328, main/web)が既に 5173 で動いていたので触っていない |
 | 2026-12-19 | T-405 | Sonnet | 1 | completed | docs 9 ファイルのみ。TECH 8.1 の glb 記述を確認。lint 成功、grep 残り 0 件。TECH 9.1 の独自ドメイン記述も「公開時に決める」に変更（範囲内の整合） |
 | 2026-12-19 | T-501 | Sonnet | 1 | completed | shared/guestLook.ts と guest:look。統合後 lint/typecheck/test(643) 成功。README (1).md の prettier 警告は M4 未コミット分のコミット由来なので整形して解消 |
+| 2026-12-19 | T-504 | Sonnet | 1 | needs-human-review | lookStorage/lookEditor を確認（innerHTML 無し）。統合後 lint/typecheck/test(656)/build 成功。見た目は T-506 で確認 |
