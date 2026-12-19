@@ -110,3 +110,7 @@
 | 2026-12-19 | I4-01 | Sonnet | 1 | completed | Torso に Y スケール、Neck/Head は baseY×身長。HandAcc_* に逆スケール（指示外だが Torso 子で回転なしのため許容）。統合後 test(702)/build 0 |
 | 2026-12-19 | I5-02 | Sonnet | - | dispatched | |
 | 2026-12-19 | I5-03 | Sonnet | - | dispatched | main.ts が I4-02 と重なるため I4-02 は I5-03 の統合後に起動 |
+| 2026-12-19 | I5-02 | Sonnet | 1 | 差し戻し(1回目) | close() で永久に isClosed を立てると、call.ts が同じ peer で次のマッチをする（release-peer→requeue）際に接続が作れなくなる。世代カウンタ方式へ変更を指示 |
+| 2026-12-19 | I5-02 | Sonnet | 1(2回目) | completed | close 前に積まれたタスクだけ捨てる世代方式を確認。統合後 lint/typecheck/test(709)/build 0 |
+| 2026-12-19 | I5-03 | Sonnet | 1 | completed | catch で releaseCameraStream し cameraStream=null。統合後 test(704)/build 0 |
+| 2026-12-19 | I4-02 | Sonnet | - | dispatched | I5-03 統合後の orch/issues-1219 から |
