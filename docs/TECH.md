@@ -203,7 +203,7 @@ Blender で作る人とコードの間の取り決め。**この名前さえ守�
 
 ### 8.3 ゲストの着せ替えパーツ（SPEC 6.4 章の実装）
 
-**見た目のデータ**：`GuestLook` は「カタログの ID と色の番号」だけ（`shared/src/guestLook.ts`）。カタログ（髪型 6・服 4・帽子類 3・メガネ 2・イヤリング 2、パレットは髪 8・服 10・肌 6、体型・背は各 3 段階）、`guestLookSchema`（zod・strictObject・色番号はパレット範囲内）、`DEFAULT_GUEST_LOOK`、`randomGuestLook` はここ 1 か所に置き、web・glb の検証・UI が全部これを見る。ID を足すときは `guest-parts.glb` のノード名も揃える。
+**見た目のデータ**：`GuestLook` は「カタログの ID と色の番号」だけ（`shared/src/guestLook.ts`）。カタログ（髪型 7・服 7・帽子類 5・メガネ 3・イヤリング 2・手に持つもの 5、パレットは髪 10・服 10・肌 6、体型・背は各 3 段階）、`guestLookSchema`（zod・strictObject・色番号はパレット範囲内）、`DEFAULT_GUEST_LOOK`、`randomGuestLook` はここ 1 か所に置き、web・glb の検証・UI が全部これを見る。ID を足すときは `guest-parts.glb` のノード名も揃える。
 
 **パーツは 1 つの `web/public/models/guest-parts.glb`**（元は `web/assets/GuestV1/`。書き出しは `export_guest_parts.py`）に全種類を入れ、表示の切り替えと色の差し替えで組む。パーツごとに glb を分けないのは、読み込みが 1 回で済み、ノード名だけで約束できるため。座標は `avatar.glb` と同じ（原点は座面・m・Y-up）。
 
@@ -213,11 +213,12 @@ Blender で作る人とコードの間の取り決め。**この名前さえ守�
 | `Body` | `Torso` | 首・手など肌の出る部分 |
 | `Top_<id>` | `Torso` | 服。体型スケールに一緒に乗る |
 | `Neck` > `Head` > `FaceAnchor` | ルート | 8.1 と同じ。`Neck` は `Torso` の子にしない（X・Z だけのスケールの下で回すと歪むため） |
-| `Hair_<id>` / `HeadAcc_<id>` / `EarAcc_<id>` | `Head` | 髪・帽子類・イヤリング。髪の前面は徹子 V3 と同じく顔の窓を開ける |
+| `Hair_<id>` / `HeadAcc_<id>` / `EarAcc_<id>` | `Head` | 髪・帽子類・イヤリング。髪の前面は徹子 V3 と同じく顔の窓を開ける。`Hair_<id>` は glTF の extras `hatLift` を持つ |
 | `FaceAcc_<id>` | `FaceAnchor` | メガネ。canonical face の cm 座標で置くので、顔メッシュの大きさに追従する |
+| `HandAcc_<id>` | `Torso` | 手に持つもの。膝の上で組んだ手の位置に置く。体型スケールに手と一緒に乗る（多少の潰れは許容） |
 
 - 色を差し替えるマテリアルは名前で決める：`Hair`・`TopMain`・`Skin`。ほかは固定色
-- 帽子は全髪型の上に乗る大きさで 1 種類だけ作る（髪型ごとの専用版は作らない。多少のめり込みは許容）
+- 帽子は `short` に合わせた大きさで 1 種類だけ作る（髪型ごとの専用版は作らない）。高さは `Hair_<id>` の `hatLift`（m・`Head` ローカルで上方向。無ければ 0）で変える：`applyGuestLook` は表示中の髪の `hatLift` だけ帽子類を元の位置から上へずらす。元の位置からの差で付けるので、何回呼んでも足し算にならない。アフロ・盛り髪の上では小さく乗る、モヒカン・ちょんまげの上にちょこんと乗るのはネタとして許容
 - 背の高さはルートの一様スケール（`HEIGHT_SCALES`）。原点が座面なので座る位置はずれず、寄りのカメラは `FaceAnchor` を狙うので追従する
 - 約束の外の追加ノード：`Bottom`（ズボン・靴。`Torso` の子、固定色）。検証の対象外で、あっても無くても動く
 - 詳細（ノード名の一覧・検証の挙動）は wiki の [guest-parts-contract](./wiki/tech/guest-parts-contract.md)
