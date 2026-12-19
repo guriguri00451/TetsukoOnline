@@ -44,6 +44,8 @@
   max-width: 480px;
   max-height: 100%;
   overflow-y: auto;
+  /* 999px のままだと幅広の箱が半円になって文字が欠けるので、アーチの高さを固定する */
+  border-radius: 96px 96px var(--tetsuko-radius) var(--tetsuko-radius);
   /* アーチの曲がりで文字が欠けないよう、上だけ余白を多めに取る */
   padding-top: var(--tetsuko-space-5);
   overflow-wrap: anywhere;
