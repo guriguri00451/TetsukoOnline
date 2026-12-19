@@ -382,6 +382,78 @@ for i in range(7 if DECOR_FLOWERS else 0):
 box("lace_stool", (2.78 + HOST_SIDE_SHIFT_X, -0.18, 0.26), (0.52, 0.48, 0.52), LACE, C_FURN, bevel=0.03)
 
 # ============================================================
+# DECOR MODELS (Office_2 の FBX。パレット1枚のテクスチャを共有)
+# 花の球の代わりに置く暫定案。高さ(m)は実寸ではなく見た目で決めた値
+# ============================================================
+DECOR_DIR = os.path.join(OUT, "decor")
+DECOR_MODELS = os.environ.get("DECOR_MODELS", "1") == "1"
+
+def _palette_material():
+    m = bpy.data.materials.new("office2_palette")
+    m.use_nodes = True
+    tex = m.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(os.path.join(DECOR_DIR, "Texture.png"))
+    tex.interpolation = 'Closest'  # パレットの色境界がにじまないように
+    bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Roughness"].default_value = 0.9
+    m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+def place_decor(name, fbx, loc, height, rot_z=0.0, coll=C_FLOW):
+    """FBX を読み込み、高さ height に正規化して、底面中心を loc に置く"""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=os.path.join(DECOR_DIR, fbx))
+    imported = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in imported if o.type == 'MESH']
+    bpy.context.view_layer.update()
+    for o in imported:
+        if o.type != 'MESH':
+            bpy.data.objects.remove(o)
+    pts = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    k = height / (hi.z - lo.z)
+    root = empty(name, (0, 0, 0), coll=coll)
+    for o in meshes:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = mw
+        o.parent = root
+        o.data.materials.clear()
+        o.data.materials.append(DECOR_MAT)
+        for c in list(o.users_collection):
+            c.objects.unlink(o)
+        coll.objects.link(o)
+    centre = (lo + hi) / 2
+    offset = Vector((-centre.x, -centre.y, -lo.z)) * k
+    offset.rotate(Euler((0, 0, rot_z)))
+    root.scale = (k, k, k)
+    root.rotation_euler = (0, 0, rot_z)
+    root.location = Vector(loc) + offset
+    return root
+
+if DECOR_MODELS:
+    from mathutils import Euler
+    DECOR_MAT = _palette_material()
+    # 花台の上: 白い杯形の鉢にピンクの木
+    place_decor("decor_pedestal_urn", "Flowerpot_008.fbx", (0.28, 1.02, 0.56), 0.35)
+    place_decor("decor_pedestal_tree", "Flower_005.fbx", (0.28, 1.02, 0.88), 0.85)
+    # ガラステーブル: 低く、ゲストの視線を塞がない
+    place_decor("decor_glass_pot", "Flowerpot_014.fbx", (-2.25 + GUEST_SIDE_SHIFT_X, -0.28, 0.44), 0.13)
+    place_decor("decor_glass_flower", "Flower_016.fbx", (-2.25 + GUEST_SIDE_SHIFT_X, -0.28, 0.55), 0.28)
+    # 徹子側の丸テーブル
+    place_decor("decor_round_pot", "Flowerpot_023.fbx", (1.02 + HOST_SIDE_SHIFT_X, 0.08, 0.68), 0.11)
+    place_decor("decor_round_flower", "Flower_013.fbx", (1.02 + HOST_SIDE_SHIFT_X, 0.08, 0.77), 0.24)
+    # コンソール
+    place_decor("decor_console_pot", "Flowerpot_042.fbx", (3.55, 1.18, 0.80), 0.12)
+    place_decor("decor_console_flower", "Flower_015.fbx", (3.55, 1.18, 0.90), 0.30)
+    # 窓柱の飾り: 垂れる蔦
+    for i, x in enumerate([-3.65, -2.30, -0.95]):
+        place_decor(f"decor_ivy_{i}", "Flower_025.fbx", (x, WALL_Y - 0.22, 1.2), 1.3)
+    # ゲスト側の床置きランプ
+    place_decor("decor_floor_lamp", "Lamp_Floor_005.fbx", (-2.85, 1.30, 0.0), 1.45)
+
+# ============================================================
 # LIGHTS / CAMERAS
 # ============================================================
 def light(name, loc, energy, size=3.0, target=(0, 0.6, 1.0)):
