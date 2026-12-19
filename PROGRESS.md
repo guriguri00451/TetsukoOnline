@@ -173,3 +173,4 @@
 | 2026-12-20 | I14-A1 | Sonnet | - | 承認待ち | Blender MCP の権限確認で停止。人間が worker のチャットで承認する必要あり |
 | 2026-12-20 | I14-D1 | Sonnet | - | 実行中 | 型エラーのない 4e9310e から起動 |
 | 2026-12-20 | I14-C（修正） | Sonnet | 1 | 完了 | 原因は typecheck の出力を tail で切って終了コードを見落としたこと。統合ブランチで lint・typecheck・test（855）・build すべて 0 |
+| 2026-12-20 | I14-D1 | Sonnet | 1 | 完了 | 統合ブランチで lint・typecheck・test（871）・build すべて 0。マージ済み |
