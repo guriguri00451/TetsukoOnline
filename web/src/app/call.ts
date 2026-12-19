@@ -1,9 +1,11 @@
-import type { PeerMessage, ServerMessage } from '@tetsuko/shared';
+import type { GuestLook, PeerMessage, ServerMessage } from '@tetsuko/shared';
 import { connectQueueSignaling, type QueueRequest, type QueueSignaling } from '../net/signaling';
 import { createPeer, VIDEO_CAPTURE_FPS, type Peer } from '../net/peer';
 import { extractCallStats, type CallDebugInfo, type StatsEntry } from '../ui/debugOverlay';
 import {
+  acceptGuestLook,
   AUDIO_PLAY_PROMPT,
+  createGuestLookMessage,
   describeServerError,
   describeSignalingClose,
   INITIAL_CALL_STATE,
@@ -31,6 +33,11 @@ export interface CallOptions extends QueueRequest {
   remoteAudio: HTMLAudioElement;
   /** 待機中 / 通話中、役割が変わるたびに呼ばれる */
   onStateChange: (state: CallState) => void;
+  /**
+   * 通話中に相手の退出・切断（サーバの peer-left）で待機に戻ったときだけ呼ばれる。
+   * 自分のスキップ・stop・接続失敗では呼ばれない。司会が抜けて guest→host に変わる場合も呼ばれる
+   */
+  onPeerLeft?: () => void;
   /** 相手の映像が有効かどうか。false のとき相手のアバターから顔を外す */
   onRemoteVideoActive: (isActive: boolean) => void;
   onError: (context: string, detail: string) => void;
@@ -38,6 +45,10 @@ export interface CallOptions extends QueueRequest {
   onChannelOpen?: () => void;
   /** 番組用の PeerMessage（show:segment / show:topic / camera / guest:profile）。向きの検証は受け側 */
   onShowMessage?: (message: ShowPeerMessage) => void;
+  /** ゲストとして送る自分の見た目。チャネル open 直後に 1 回送る（司会では送らない） */
+  getOwnLook?: () => GuestLook;
+  /** 司会が受けたゲストの見た目（guest:look）。向きの検証は call 側でする */
+  onGuestLook?: (look: GuestLook) => void;
   /** 録画の同意（rec:consent / rec:decision）。向きの検証は受け側 */
   onRecMessage?: (message: RecPeerMessage) => void;
   /**
@@ -174,6 +185,9 @@ export function startCall(options: CallOptions): Call {
       case 'release-peer':
         releasePeer();
         return;
+      case 'notify-peer-left':
+        options.onPeerLeft?.();
+        return;
     }
   };
 
@@ -190,7 +204,10 @@ export function startCall(options: CallOptions): Call {
     const nowMs = performance.now();
     if (message.type === 'pose') poseBuffer.push(decodePose(message), nowMs);
     else if (message.type === 'face:lost') poseBuffer.push(createLostPoseSample(), nowMs);
-    else if (isRecMessage(message)) options.onRecMessage?.(message);
+    else if (message.type === 'guest:look') {
+      const look = acceptGuestLook(callState.role, message);
+      if (look !== null) options.onGuestLook?.(look);
+    } else if (isRecMessage(message)) options.onRecMessage?.(message);
     else if (isShowMessage(message)) options.onShowMessage?.(message);
   };
 
@@ -200,7 +217,18 @@ export function startCall(options: CallOptions): Call {
     sendSignal: (payload) => signaling.sendSignal(payload),
     onRemoteTrack: attachRemoteTrack,
     onPeerMessage: handlePeerMessage,
-    onChannelOpen: () => options.onChannelOpen?.(),
+    onChannelOpen: () => {
+      // 番組開始の合図より先に送る（司会が描画前に見た目を知れるように）
+      if (options.getOwnLook !== undefined) {
+        const lookMessage = createGuestLookMessage(
+          callState.role,
+          options.getOwnLook(),
+          performance.now(),
+        );
+        if (lookMessage !== null) peer.sendPeerMessage(lookMessage);
+      }
+      options.onChannelOpen?.();
+    },
     onConnectionStateChange: (state) => {
       connectionState = state;
     },

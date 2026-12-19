@@ -6,10 +6,33 @@ export {
   type PlaceholderAvatarOptions,
 } from './avatar';
 export {
+  AVATAR_MODEL_URL,
+  createAvatarFactory,
+  isGlb,
+  loadAvatarTemplate,
+  type AvatarFactory,
+  type AvatarFetch,
+  type AvatarParser,
+  type ParsedAvatarModel,
+} from './avatarModel';
+export {
+  applyGuestLook,
+  createGuestAvatarFactory,
+  createPlaceholderGuestParts,
+  GUEST_PARTS_URL,
+  loadGuestPartsTemplate,
+  validateGuestParts,
+  type GuestAvatarFactory,
+} from './guestAvatar';
+export { loadRoom, ROOM_MODEL_URL, type ParsedRoomModel, type RoomParser } from './roomModel';
+export {
   createSeats,
+  SEAT_LAYOUT,
+  type SeatPlacement,
   findSeatNodes,
   SEAT_NODE_NAMES,
   seatAvatars,
+  type SeatAvatarFactories,
   type SeatedAvatars,
   type SeatNodes,
 } from './seats';

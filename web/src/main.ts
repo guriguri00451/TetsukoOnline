@@ -1,4 +1,5 @@
-import { CanvasTexture } from 'three';
+import { CanvasTexture, type Group } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   computeHeadTarget,
   createLostTarget,
@@ -15,10 +16,15 @@ import { FaceTracker } from './face/tracker';
 import { FaceUnwrapper } from './face/unwrap';
 import {
   createFaceMesh,
-  createPlaceholderAvatar,
+  applyGuestLook,
+  createAvatarFactory,
+  createGuestAvatarFactory,
   createStudioScene,
   createVideoFaceTexture,
   findRequiredNodes,
+  loadAvatarTemplate,
+  loadGuestPartsTemplate,
+  loadRoom,
   resolveExpressionStrength,
   resolveMaxJawDropCm,
   resolveMouthStyle,
@@ -54,15 +60,20 @@ import {
   onTopicChoose,
   renderShowOverlay,
 } from './ui/showOverlay';
-import type { CallState } from './app/callLogic';
+import { PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS, type CallState } from './app/callLogic';
+import { detectBrowserSupport } from './app/browserSupport';
+import { describeCameraError } from './app/cameraError';
+import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from './ui/entryScreens';
 import { createCallStage, type CallStage } from './app/callStage';
 import { parsePoseDelay } from './app/remotePose';
 import { MIC_CONSTRAINTS } from './net/peer';
 import { FpsCounter, formatDebugText } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
-import type { Role } from '@tetsuko/shared';
+import { DEFAULT_GUEST_LOOK, type GuestLook, type Role } from '@tetsuko/shared';
 import type { CameraCut } from './show/cameraDirector';
 import type { GuestProfile } from './ui/lobbyForm';
+import { loadGuestLook, saveGuestLook } from './app/lookStorage';
+import { mountLookEditor, type LookEditor } from './ui/lookEditor';
 import {
   getLobbyScreen,
   parseLobbyRole,
@@ -74,28 +85,31 @@ import {
 const MIRROR_KEY = 'm';
 const RECORD_NOTICE_MS = 6000;
 
+type FaceTrackerCallback = ConstructorParameters<typeof FaceTracker>[1];
+
 function requireElement<T extends HTMLElement>(id: string, type: new () => T): T {
   const element = document.getElementById(id);
   if (!(element instanceof type)) throw new Error(`#${id} not found or wrong element type`);
   return element;
 }
 
+/** 失敗はそのまま投げる（describeCameraError が DOMException.name で分類するため、包まない） */
 async function startCamera(video: HTMLVideoElement): Promise<MediaStream> {
-  let stream: MediaStream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 1280, height: 720 },
-      audio: false,
-    });
-  } catch (error) {
-    throw new Error(
-      `カメラを開けませんでした（許可が拒否されたか、デバイスが使えません）: ${String(error)}`,
-      { cause: error },
-    );
-  }
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { width: 1280, height: 720 },
+    audio: false,
+  });
   video.srcObject = stream;
   await video.play();
   return stream;
+}
+
+function canUseWebGL(): boolean {
+  try {
+    return document.createElement('canvas').getContext('webgl2') !== null;
+  } catch {
+    return false;
+  }
 }
 
 /** 待機ボタンを押したときに初めて取る。拒否は理由付きで呼び出し側に伝える */
@@ -120,11 +134,42 @@ async function main(): Promise<void> {
   const canvas = requireElement('stage', HTMLCanvasElement);
   const debugElement = requireElement('debug', HTMLPreElement);
 
+  const support = detectBrowserSupport({
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+    hasGetUserMedia: typeof navigator.mediaDevices?.getUserMedia === 'function',
+    hasWebGL: canUseWebGL(),
+    hasPeerConnection: typeof RTCPeerConnection !== 'undefined',
+  });
+  if (!support.ok) {
+    showEntryScreen({ kind: 'unsupported', reason: support.reason });
+    return;
+  }
+
+  // glb は 1 回だけ読み、プレビュー・司会席・ゲスト席は複製で作る。無ければ仮モデル
+  const loader = new GLTFLoader();
+  const template = await loadAvatarTemplate(
+    (url) => fetch(url),
+    (bytes) => loader.parseAsync(bytes, ''),
+  );
+  const createHostAvatar = createAvatarFactory(template);
+  // glb が無ければ仮パーツ（読み込み側が 404 と壊れたファイルを区別する）
+  const createGuestAvatar = createGuestAvatarFactory(
+    await loadGuestPartsTemplate(
+      (url) => fetch(url),
+      (bytes) => loader.parseAsync(bytes, ''),
+    ),
+  );
+  const room = await loadRoom(
+    (url) => fetch(url),
+    (bytes) => loader.parseAsync(bytes, ''),
+  );
+
   let studio;
   let unwrapper;
   try {
     // 席とステージは最初から作り、トップでは隠してカメラを 1 体用にする
-    studio = createStudioScene(canvas, { seated: true });
+    studio = createStudioScene(canvas, { seated: true, createHostAvatar, createGuestAvatar, room });
     unwrapper = new FaceUnwrapper();
   } catch (error) {
     throw new Error(`WebGL を初期化できませんでした: ${String(error)}`, { cause: error });
@@ -138,20 +183,45 @@ async function main(): Promise<void> {
     expressionStrength: resolveExpressionStrength(window.location.search),
   };
   // トップ（M0 と同じ 1 体のプレビュー）と 2 席のステージを両方持ち、表示だけ切り替える
-  if (!studio.seatedAvatars) throw new Error('seated スタジオにアバターがありません');
+  const seatedAvatars = studio.seatedAvatars;
+  if (!seatedAvatars) throw new Error('seated スタジオにアバターがありません');
   const remoteVideo = requireElement('remote-video', HTMLVideoElement);
   const remoteTexture = createVideoFaceTexture(remoteVideo);
   const stage = createCallStage({
-    avatars: studio.seatedAvatars,
+    avatars: seatedAvatars,
     localTexture: faceTexture,
     remoteTexture,
     faceMeshOptions,
   });
-  const previewAvatar = createPlaceholderAvatar();
-  studio.scene.add(previewAvatar);
-  const previewNodes = findRequiredNodes(previewAvatar);
-  const previewFaceMesh = createFaceMesh(faceTexture, faceMeshOptions);
-  previewNodes.faceAnchor.add(previewFaceMesh.mesh);
+  // トップのプレビューは役割ごとに 1 体ずつ持ち、選んでいるほうだけ出す
+  const ownLook: { current: GuestLook } = { current: loadGuestLook(localStorage) };
+  const previewHost = createHostAvatar({});
+  const previewGuest = createGuestAvatar();
+  applyGuestLook(previewGuest, ownLook.current);
+  const previewFaceMeshes = [previewHost, previewGuest].map((avatar) => {
+    studio.scene.add(avatar);
+    const faceMesh = createFaceMesh(faceTexture, faceMeshOptions);
+    findRequiredNodes(avatar).faceAnchor.add(faceMesh.mesh);
+    // カメラ許可前は顔の無いアバターを見せる（テクスチャがまだ空のため）
+    faceMesh.mesh.visible = false;
+    return faceMesh;
+  });
+  const previewNodes = {
+    host: findRequiredNodes(previewHost),
+    guest: findRequiredNodes(previewGuest),
+  };
+  const lookEditor = mountLookEditor(requireElement('look-editor', HTMLElement), {
+    initial: ownLook.current,
+    onChange: (look) => {
+      ownLook.current = look;
+      applyGuestLook(previewGuest, look);
+      saveGuestLook(localStorage, look);
+    },
+  });
+  const preview = createPreview({
+    avatars: { host: previewHost, guest: previewGuest },
+    lookEditor,
+  });
 
   const resize = (): void => studio.resize(window.innerWidth, window.innerHeight);
   resize();
@@ -165,8 +235,6 @@ async function main(): Promise<void> {
     canvas.style.transform = isMirrored ? 'scaleX(-1)' : '';
   });
 
-  const cameraStream = await startCamera(video);
-
   let target: HeadTarget = createRestTarget();
   let current: HeadTarget = createRestTarget();
   let baseline: TranslationBaseline = null;
@@ -178,7 +246,7 @@ async function main(): Promise<void> {
   const inferenceFps = new FpsCounter();
   const renderFps = new FpsCounter();
 
-  const tracker = new FaceTracker(video, (result, sourceVideo) => {
+  const handleTrackerResult: FaceTrackerCallback = (result, sourceVideo) => {
     inferenceFps.tick(performance.now());
     if (result.kind === 'lost') {
       target = createLostTarget();
@@ -204,31 +272,62 @@ async function main(): Promise<void> {
     // 描かなかったフレームは前回の絵のままなので、テクスチャを再アップロードしない
     if (isDrawn) faceTexture.needsUpdate = true;
     status = determineFaceStatus(true, isDrawn);
-  });
+  };
 
-  try {
-    await tracker.start();
-  } catch (error) {
-    throw new Error(
-      `Face Landmarker の初期化に失敗しました（モデル/wasm の読み込み等）: ${String(error)}`,
-      { cause: error },
-    );
-  }
+  let cameraStream: MediaStream | null = null;
+  let tracker: FaceTracker | null = null;
+  let session: Session | null = null;
+  let isRequestingCamera = false;
 
-  const session = createSession({
-    stage,
-    studio,
-    previewAvatar,
-    faceCanvas: unwrapper.canvas,
-    remoteVideo,
-  });
+  const requestCamera = async (): Promise<void> => {
+    if (isRequestingCamera || session !== null) return;
+    isRequestingCamera = true;
+    showEntryScreen({ kind: 'camera-request' });
+    try {
+      try {
+        cameraStream = await startCamera(video);
+      } catch (error) {
+        showEntryScreen({ kind: 'camera-error', ...describeCameraError(error) });
+        return;
+      }
+      // MediaPipe の初期化失敗は許可の問題ではないので、今までどおり致命的エラー
+      const newTracker = new FaceTracker(video, handleTrackerResult);
+      try {
+        await newTracker.start();
+      } catch (error) {
+        throw new Error(
+          `Face Landmarker の初期化に失敗しました（モデル/wasm の読み込み等）: ${String(error)}`,
+          { cause: error },
+        );
+      }
+      tracker = newTracker;
+      for (const faceMesh of previewFaceMeshes) faceMesh.mesh.visible = true;
+      hideEntryScreens();
+      session = createSession({
+        stage,
+        studio,
+        preview,
+        ownLook,
+        guestSeatAvatar: seatedAvatars.guest,
+        faceCanvas: unwrapper.canvas,
+        remoteVideo,
+      });
+    } catch (error) {
+      showFatalError(requireElement('error', HTMLElement), '起動に失敗しました', error);
+    } finally {
+      isRequestingCamera = false;
+    }
+  };
+  onStartClick(() => void requestCamera());
+  onRetryClick(() => void requestCamera());
+  showEntryScreen({ kind: 'title' });
 
   const renderLoop = (nowMs: number): void => {
     renderFps.tick(nowMs);
     current = stepTowardTarget(current, target);
     currentExpression = stepExpression(currentExpression, targetExpression);
-    const activeCall = session.getCall();
-    session.tickShow(performance.now());
+    const activeCall = session?.getCall() ?? null;
+    session?.tickShow(performance.now());
     if (activeCall) {
       stage.applyLocal(current, currentExpression);
       activeCall.sendLocalFace(
@@ -237,12 +336,12 @@ async function main(): Promise<void> {
       );
       stage.stepRemote(activeCall.takeRemotePose(nowMs));
     } else {
-      setHeadPose(previewNodes, current);
-      previewFaceMesh.setExpression(currentExpression);
+      setHeadPose(previewNodes[preview.getRole()], current);
+      previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.setExpression(currentExpression);
     }
     studio.render();
     // WebGL の描画バッファは次フレームで消えるので、render と同じフレーム内で合成 canvas へ写す
-    session.drawRecording(canvas);
+    session?.drawRecording(canvas);
     debugElement.textContent = formatDebugText({
       inferenceFps: inferenceFps.fps,
       renderFps: renderFps.fps,
@@ -251,28 +350,71 @@ async function main(): Promise<void> {
       jawOpen: currentExpression.jawOpen,
       mouthPucker: currentExpression.mouthPucker,
       mouthSmile: currentExpression.mouthSmile,
-      jawDropCm: activeCall ? stage.getLocalJawDropCm() : previewFaceMesh.getJawDropCm(),
+      jawDropCm: activeCall
+        ? stage.getLocalJawDropCm()
+        : (previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.getJawDropCm() ?? 0),
       status,
       isMirrored,
       call: activeCall?.getDebugInfo(),
-      show: session.getShowDebugInfo() ?? undefined,
-      record: session.getRecordDebugInfo() ?? undefined,
+      show: session?.getShowDebugInfo() ?? undefined,
+      record: session?.getRecordDebugInfo() ?? undefined,
     });
     requestAnimationFrame(renderLoop);
   };
   requestAnimationFrame(renderLoop);
 
   window.addEventListener('pagehide', () => {
-    session.dispose();
-    for (const track of cameraStream.getTracks()) track.stop();
-    tracker.stop();
+    session?.dispose();
+    for (const track of cameraStream?.getTracks() ?? []) track.stop();
+    tracker?.stop();
     unwrapper.dispose();
     stage.dispose();
-    previewFaceMesh.dispose();
+    for (const faceMesh of previewFaceMeshes) faceMesh.dispose();
     remoteTexture.dispose();
     faceTexture.dispose();
     studio.dispose();
   });
+}
+
+interface Preview {
+  getRole: () => Role;
+  /** トップの役割の選択。表示中なら見た目とパネルもすぐ切り替える */
+  select: (role: Role) => void;
+  /** トップを出している間だけ true。待機・通話中はプレビューも着せ替えパネルも隠す */
+  setVisible: (isVisible: boolean) => void;
+}
+
+/** トップのプレビュー 2 体（徹子・着せ替え）の出し分け。着せ替えパネルはゲストのときだけ出す */
+function createPreview(options: { avatars: Record<Role, Group>; lookEditor: LookEditor }): Preview {
+  const toggleButtons: Record<Role, HTMLButtonElement> = {
+    host: requireElement('preview-role-host', HTMLButtonElement),
+    guest: requireElement('preview-role-guest', HTMLButtonElement),
+  };
+  let role: Role = 'host';
+  let isVisible = false;
+  const sync = (): void => {
+    options.avatars.host.visible = isVisible && role === 'host';
+    options.avatars.guest.visible = isVisible && role === 'guest';
+    options.lookEditor.setVisible(isVisible && role === 'guest');
+    for (const key of ['host', 'guest'] as const) {
+      toggleButtons[key].setAttribute('aria-pressed', String(key === role));
+    }
+  };
+  const select = (next: Role): void => {
+    role = next;
+    sync();
+  };
+  toggleButtons.host.addEventListener('click', () => select('host'));
+  toggleButtons.guest.addEventListener('click', () => select('guest'));
+  sync();
+  return {
+    getRole: () => role,
+    select,
+    setVisible: (next) => {
+      isVisible = next;
+      sync();
+    },
+  };
 }
 
 interface SessionOptions {
@@ -281,7 +423,10 @@ interface SessionOptions {
     setSeatsVisible: (isVisible: boolean) => void;
     setCameraCut: (cut: CameraCut) => void;
   };
-  previewAvatar: { visible: boolean };
+  preview: Preview;
+  /** 自分の着せ替え。ゲストのとき通話に出す。編集中は main 側で更新される */
+  ownLook: { current: GuestLook };
+  guestSeatAvatar: Group;
   faceCanvas: HTMLCanvasElement;
   remoteVideo: HTMLVideoElement;
 }
@@ -345,10 +490,18 @@ function createSession(options: SessionOptions): Session {
 
   const showTop = (): void => {
     options.studio.setSeatsVisible(false);
-    options.previewAvatar.visible = true;
+    options.preview.setVisible(true);
     setLobbyState(lobby, 'form');
     setNotice(noticeElement, null);
     setButtonsDisabled(false);
+  };
+
+  // ゲスト席は、自分がゲストなら自分の見た目、司会なら相手が来るまで既定の見た目
+  const showGuestSeatDefault = (role: Role): void => {
+    applyGuestLook(
+      options.guestSeatAvatar,
+      role === 'guest' ? options.ownLook.current : DEFAULT_GUEST_LOOK,
+    );
   };
 
   const applyState = (state: CallState): void => {
@@ -358,7 +511,8 @@ function createSession(options: SessionOptions): Session {
       setNotice(noticeElement, null);
     } else {
       setLobbyState(lobby, 'waiting');
-      setNotice(noticeElement, null);
+      showGuestSeatDefault(state.role ?? 'host');
+      // 退出通知は onStateChange の直前に出るので、ここでは消さない（タイマーで消える）
       consent?.reset();
       // 司会がエンディングの終わりで先に leave すると、ゲストには退出として届く。番組の終わりとして扱う
       const isFinal = runner?.isInFinalSegment() ?? false;
@@ -376,13 +530,13 @@ function createSession(options: SessionOptions): Session {
     setRecordingIndicator(indicator);
   };
 
-  const showRecordNotice = (text: string): void => {
+  const showTimedNotice = (text: string, durationMs: number): void => {
     if (recordNoticeTimer !== null) clearTimeout(recordNoticeTimer);
     setNotice(noticeElement, text);
     recordNoticeTimer = setTimeout(() => {
       recordNoticeTimer = null;
       setNotice(noticeElement, null);
-    }, RECORD_NOTICE_MS);
+    }, durationMs);
   };
 
   const startRecording = (): void => {
@@ -393,7 +547,10 @@ function createSession(options: SessionOptions): Session {
     // 録画できない端末があっても番組は止めない
     if (!result.ok) {
       console.warn(`[rec] 録画を始められませんでした: ${result.reason}`);
-      showRecordNotice(`この端末では録画できないため、録画なしで続けます（${result.reason}）`);
+      showTimedNotice(
+        `この端末では録画できないため、録画なしで続けます（${result.reason}）`,
+        RECORD_NOTICE_MS,
+      );
     }
     syncRecordingIndicator();
   };
@@ -535,8 +692,10 @@ function createSession(options: SessionOptions): Session {
       microphone = await startMicrophone();
       const microphoneTrack = microphone.getAudioTracks()[0];
       if (microphoneTrack === undefined) throw new Error('マイクのトラックを取得できませんでした');
-      options.previewAvatar.visible = false;
+      options.preview.select(role);
+      options.preview.setVisible(false);
       options.studio.setSeatsVisible(true);
+      showGuestSeatDefault(role);
       lobby.waitingText.textContent = waitingMessage(role);
       setLobbyState(lobby, 'waiting');
       currentRole = role;
@@ -568,6 +727,7 @@ function createSession(options: SessionOptions): Session {
         remoteVideo: options.remoteVideo,
         remoteAudio,
         onStateChange: applyState,
+        onPeerLeft: () => showTimedNotice(PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS),
         onRemoteVideoActive: (isActive) => options.stage.setRemoteVideoActive(isActive),
         onError: (context, detail) => showFatalError(errorElement, context, new Error(detail)),
         onAudioBlocked: (isBlocked) => {
@@ -577,6 +737,8 @@ function createSession(options: SessionOptions): Session {
         onChannelOpen: () => consent?.start(performance.now()),
         onRecMessage: (message) => consent?.receive(message, performance.now()),
         onShowMessage: (message) => runner?.receive(message, performance.now()),
+        getOwnLook: () => options.ownLook.current,
+        onGuestLook: (look) => applyGuestLook(options.guestSeatAvatar, look),
       });
     } catch (error) {
       endCall();

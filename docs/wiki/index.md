@@ -16,7 +16,8 @@ okf_version: "0.2"
 
 体験の流れ順。
 
-1. [ユーザーフロー](/spec/user-flow.md) — トップ → 役割選択 → 待機 → 本編 → 保存
+1. [ユーザーフロー](/spec/user-flow.md) — タイトル → トップ（役割選択）→ 待機 → 本編 → 保存
+   - [画面と遷移](/spec/screens.md) — 完成形の画面一覧と遷移図（PC 基準）
 2. [マッチング](/spec/matching.md) — 誰と誰が組まれるか
 3. [番組構成](/spec/show-structure.md) — 約 3 分・3 コーナーとお題
 4. [ゲスト紹介のカンペ](/spec/cue-card-intro.md) — 初見読み上げと OP BGM
@@ -37,7 +38,7 @@ okf_version: "0.2"
 ## 技術（参照用）
 
 - 全体：[技術スタック](/tech/tech-stack.md) · [リポジトリ構成](/tech/repo-layout.md) · [構成図](/tech/architecture-diagrams.md)
-- 顔・3D：[UV 展開](/tech/uv-unwrap.md) · [頭部姿勢](/tech/head-pose.md) · [口まわりの表情](/tech/mouth-expression.md) · [顔メッシュの描画](/tech/face-mesh-rendering.md) · [ノード名の約束](/tech/avatar-node-contract.md)
+- 顔・3D：[UV 展開](/tech/uv-unwrap.md) · [頭部姿勢](/tech/head-pose.md) · [口まわりの表情](/tech/mouth-expression.md) · [顔メッシュの描画](/tech/face-mesh-rendering.md) · [ノード名の約束](/tech/avatar-node-contract.md) · [着せ替えパーツの約束](/tech/guest-parts-contract.md)
 - 通信：[シグナリングと Lobby](/tech/signaling-lobby.md) · [WebRTC](/tech/webrtc.md) · [DataChannel メッセージ](/tech/datachannel-messages.md)
 - 音声・録画：[音声と録画の実装](/tech/audio-recording.md)
 - 運用：[インフラとデプロイ](/tech/deployment.md) · [性能の見積もりと測り方](/tech/performance.md)

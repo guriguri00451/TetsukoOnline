@@ -71,3 +71,23 @@
 | 2026-12-17 | T-356-docs | Sonnet | 1 | completed | docs 8 ファイルのみ。lint 成功。未対応：wiki/spec/matching.md に古い「収録 OK/NG で点数」の記述が残る（範囲外） → 人間に報告 |
 | 2026-12-17 | T-356 | Sonnet | 1 | needs-human-review | main.ts/call.ts/showEnd.ts の差分を読んで確認（開始順は司会=decision 送信直後・ゲスト=受信後、途切れ時は shouldRequeue で待機に並ばない、leave→stop→teardown の順）。統合後 lint/typecheck/test(580)/build 成功。指示役が dev:worker と dev を起動し / =200・/ws=101 を確認後、自分で起動した PID だけ停止。2 ウィンドウでの録画確認は人間 |
 | 2026-12-17 | M3.5 | 人間の指示 | - | main へ反映 | ローカル main を orch/m3.5 へ fast-forward（d1cab9e まで）。push はしていない |
+| 2026-12-19 | M4 計画 | 指示役(Opus) | - | 承認 | 人間の回答：名称は変えない／OP BGM・セットは M4 から外す／glb はローダーだけ先に／非対応判定は UA で Chrome を見ず機能と iOS で判定。orch/m4 を orch/m3.5(7be619e) から作成し、docs 下書きと PLAN を ce893a2 でコミット |
+| 2026-12-19 | T-403 | Sonnet | 1 | completed | callLogic に notify-peer-left effect を追加（in-call の peer-left のみ）。signalingState は変更なし。統合後 lint/typecheck/test/build 成功。orch/m4 にマージ済み |
+| 2026-12-19 | T-402 | Sonnet | 1 | completed | avatarModel.ts を読んで確認。404 以外の非 OK（500 等）は例外にする挙動を採用（黙って仮モデルにしない）。統合後 lint/typecheck/test/build 成功 |
+| 2026-12-19 | T-401 | Sonnet | 1 | needs-human-review | browserSupport/cameraError/entryScreens を読んで確認（textContent のみ）。統合後 lint/typecheck/test(620)/build 成功。見た目は T-404 で確認 |
+| 2026-12-19 | T-404 | Sonnet | 1,2 | needs-human-review | main.ts の差分を読んで確認（トラッカー失敗は致命的エラーのまま、通知は effect→onStateChange の順で消えない）。統合後 lint/typecheck/test(620)/build 成功。/ =200・avatar.glb 無しで仮モデル。1280px でタイトル画面を撮って崩れなし。カメラが使えない画面はヘッドレスで撮れず人間確認。dev は別プロセス(PID 79328, main/web)が既に 5173 で動いていたので触っていない |
+| 2026-12-19 | T-405 | Sonnet | 1 | completed | docs 9 ファイルのみ。TECH 8.1 の glb 記述を確認。lint 成功、grep 残り 0 件。TECH 9.1 の独自ドメイン記述も「公開時に決める」に変更（範囲内の整合） |
+| 2026-12-19 | T-501 | Sonnet | 1 | completed | shared/guestLook.ts と guest:look。統合後 lint/typecheck/test(643) 成功。README (1).md の prettier 警告は M4 未コミット分のコミット由来なので整形して解消 |
+| 2026-12-19 | T-504 | Sonnet | 1 | needs-human-review | lookStorage/lookEditor を確認（innerHTML 無し）。統合後 lint/typecheck/test(656)/build 成功。見た目は T-506 で確認 |
+| 2026-12-19 | T-503 | Sonnet | 1 | completed | guestAvatar.ts（複製時にマテリアルも複製）・seats/scene の factory 分離を確認。統合後 lint/typecheck/test(671)/build 成功。scene.ts の旧 createAvatar オプションは互換で残存→T-506 で main.ts を移したら削除 |
+| 2026-12-19 | T-505 | Sonnet | 1 | completed | callLogic/call.ts の guest:look を確認（ゲストのみ送信・司会のみ受理）。統合後 lint/typecheck/test(676)/build 成功。main.ts への結線は T-506 |
+| 2026-12-19 | T-502 | Sonnet | 1 | needs-human-review | guest-parts.glb（685KB・約1.2万三角）を実 glb で loadGuestPartsTemplate＋createGuestAvatarFactory＋applyGuestLook に通して検証OK（一時テストは削除）。preview_all.jpg で作風は徹子と揃い、髪は顔の窓を塞がない。懸念：short/bob/ponytail は正面だと似ている。追加ノード Bottom（ズボン・靴）は Torso の子。統合後 lint/test/build 成功 |
+| 2026-12-19 | T-506 | Sonnet | 1,2 | needs-human-review | main.ts 結線を確認（旧 createAvatar 削除済み）。範囲外の追加2点を許容：index.html に徹子/ゲストのプレビュー切替ボタン（トップに役割選択が無かったため）、guestAvatar.ts の空配列 add() ガード。統合後 lint/typecheck/test(676)/build 成功。1280px のゲスト画面（仮パーツ時）でパネル崩れ無し。実 glb での見た目・リロード保持・2ウィンドウ・メガネ位置・寄りカメラは人間確認。徹子プレビューが近すぎる件は既存挙動 |
+| 2026-12-19 | T-507 | Sonnet | 1 | completed | docs 10 ファイルのみ。guest-parts-contract.md の内容を確認。統合後 lint/typecheck/test/build 成功 |
+| 2026-12-19 | M5.5 計画 | 指示役(Opus) | - | 承認 | 人間の回答：ネタ髪型・肩書き系の衣装・手の小物と帽子のネタ化／ネタ全振り／既存 ID は消してよい。orch/m5-neta を orch/m5(1096c0c) から作成。帽子の高さは髪ごとの hatLift（glb extras）で合わせる |
+| 2026-12-19 | T-551 | Sonnet | 1 | completed | lint/typecheck/test(684)/build 成功を自分で確認。必要なテスト（古い形の拒否・HandAcc不足・Torsoの子・hatLift非加算・none・エディタ）あり。orch/m5-neta にマージ（統合用 worktree: ../m55-integration）。実 glb は T-554 待ち |
+| 2026-12-19 | T-552 | Sonnet | 1 | completed | preview_all.jpg を確認。regent を 1 回差し戻し→平たいキャップ状に変わり、リーゼントらしさは弱いが他の髪と区別できるので通過。人間確認項目に「regent の見え方」。hatLift: afro 0.5/regent 0.4/chonmage 0.4/mohawk 0.55/moriage 1.05。render_preview.py の HERE を __file__ 基準に修正（許容） |
+| 2026-12-19 | T-553 | Sonnet | 1 | completed | preview_all.jpg でメガネ3種・手の小物5種が見分けられ、手からのはみ出し無しと判断（マイクは細め・星サングラスは小さめ）。orch/m5-neta にマージ |
+| 2026-12-19 | T-554 | Sonnet | 1,2,3 | completed(人間確認済み) | preview_all.jpg で服7種を見分けられると判断。glb 1.13MB・19,898 三角形。ワーカーの一時テスト（全ID・hatLift・294組）成功・削除済み。統合後 lint/typecheck/test(684)/build 成功。人間確認：パーツ切替・寄りカメラ・鼻メガネと顔映像・regentの見え方。Blender はコマンドライン実行（MCP 不使用） |
+| 2026-12-19 | T-555 | Sonnet | 1 | completed | docs 7 ファイル。古い ID の grep 0 件、lint 成功。orch/m5-neta にマージ。M5.5 全タスク完了（T-554 は人間確認待ち） |
+| 2026-12-19 | M5.5 | 人間 | 3 | OK | 人間が `/` のゲストプレビューで目視確認。M5.5 完了。統合用ブランチ orch/m5-neta（main へのマージは人間） |

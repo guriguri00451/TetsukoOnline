@@ -110,6 +110,18 @@
         font-size: 12px;
         white-space: pre-line;
       }
+      #preview-role {
+        display: flex;
+        gap: 8px;
+      }
+      #preview-role button {
+        flex: 1;
+        cursor: pointer;
+      }
+      #preview-role button[aria-pressed='true'] {
+        font-weight: bold;
+        outline: 2px solid #fff;
+      }
       #lobby-buttons {
         display: flex;
         gap: 8px;
@@ -121,6 +133,85 @@
         position: fixed;
         right: 16px;
         bottom: 16px;
+      }
+      /* 着せ替えパネル。トップのロビーと同じ黒い半透明のカード。狭い画面では下に寄せて幅いっぱいにする */
+      #look-editor {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        box-sizing: border-box;
+        width: 360px;
+        max-width: calc(100% - 32px);
+        max-height: calc(100% - 32px);
+        overflow-y: auto;
+        padding: 12px;
+        font: 14px/1.5 sans-serif;
+        color: #fff;
+        background: rgba(0, 0, 0, 0.75);
+        border-radius: 8px;
+      }
+      #look-editor[hidden] {
+        display: none;
+      }
+      #look-editor button {
+        font: inherit;
+        color: #fff;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        border-radius: 6px;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      #look-editor .look-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-bottom: 10px;
+      }
+      #look-editor .look-tab {
+        padding: 4px 10px;
+        min-height: 36px;
+      }
+      #look-editor .look-tab.is-active {
+        background: rgba(255, 255, 255, 0.35);
+        border-color: #fff;
+      }
+      #look-editor .look-group + .look-group {
+        margin-top: 10px;
+      }
+      #look-editor .look-group-title {
+        margin-bottom: 4px;
+        font-size: 12px;
+        opacity: 0.8;
+      }
+      #look-editor .look-options,
+      #look-editor .look-swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      #look-editor .look-option {
+        padding: 4px 12px;
+        min-height: 40px;
+      }
+      #look-editor .look-swatch {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-width: 2px;
+      }
+      #look-editor .is-selected {
+        border-color: #fff;
+        box-shadow: 0 0 0 2px #e3c04a;
+      }
+      #look-editor .look-option.is-selected {
+        background: rgba(227, 192, 74, 0.45);
+      }
+      #look-editor .look-random {
+        display: block;
+        width: 100%;
+        margin-top: 12px;
+        min-height: 40px;
       }
       /* 番組表示。カメラ映像を隠しすぎないよう、縁と下部に小さく出す */
       #show {
@@ -267,6 +358,52 @@
       #save-warning {
         color: #ffd27a;
       }
+      /* 入口の画面。3D スタジオを背景に透かして重ねる */
+      .entry-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        box-sizing: border-box;
+        background: rgba(0, 0, 0, 0.55);
+        font: 14px/1.6 sans-serif;
+        color: #fff;
+      }
+      .entry-panel {
+        width: 100%;
+        max-width: 480px;
+        max-height: 100%;
+        overflow-y: auto;
+        box-sizing: border-box;
+        padding: 24px;
+        background: rgba(0, 0, 0, 0.8);
+        border-radius: 8px;
+        overflow-wrap: anywhere;
+      }
+      .entry-panel h1,
+      .entry-panel h2 {
+        margin: 0 0 12px;
+      }
+      .entry-panel h1 {
+        font-size: 24px;
+      }
+      .entry-panel h2 {
+        font-size: 18px;
+      }
+      .entry-panel p,
+      .entry-panel ul {
+        margin: 0 0 12px;
+      }
+      .entry-panel ul {
+        padding-left: 20px;
+      }
+      .entry-panel button {
+        padding: 8px 24px;
+        font-size: 16px;
+      }
       [hidden] {
         display: none !important;
       }
@@ -293,10 +430,13 @@
     <pre id="debug"></pre>
     <div id="notice" hidden></div>
     <button id="audio-prompt" type="button" hidden>クリックで相手の声を再生</button>
-    <div id="lobby">
+    <div id="lobby" hidden>
       <form id="lobby-form">
-        <p>イヤホン推奨（BGM がマイクに回り込むのを防ぐため）</p>
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>
+        <div id="preview-role" role="group" aria-label="プレビューする役割">
+          <button type="button" id="preview-role-host" aria-pressed="true">徹子</button>
+          <button type="button" id="preview-role-guest" aria-pressed="false">ゲスト</button>
+        </div>
         <fieldset>
           <legend>ゲストで待機する場合だけ入力</legend>
           <label>呼び名（必須・20文字まで）<input type="text" id="lobby-name" /></label>
@@ -315,6 +455,7 @@
       </div>
     </div>
     <button id="lobby-skip" type="button" hidden>スキップ</button>
+    <div id="look-editor" hidden></div>
     <div id="show" hidden>
       <div id="show-status"><span id="show-segment"></span> <span id="show-clock"></span></div>
       <button type="button" id="show-skip" hidden>次のパートへ（開発用）</button>
@@ -370,6 +511,40 @@
           <button type="button" id="save-requeue">待機に戻る</button>
           <button type="button" id="save-top">トップへ</button>
         </div>
+      </div>
+    </div>
+    <div id="entry-unsupported" class="entry-screen" hidden>
+      <div class="entry-panel">
+        <h2>このブラウザでは遊べません</h2>
+        <p id="entry-unsupported-reason"></p>
+      </div>
+    </div>
+    <div id="entry-title" class="entry-screen" hidden>
+      <div class="entry-panel">
+        <h1 id="entry-title-name"></h1>
+        <p>知らない人と、顔と声だけでつながる 3 分間のトーク番組です。</p>
+        <h2>ご利用にあたって</h2>
+        <ul>
+          <li>知らない人とランダムにつながります</li>
+          <li>相手に届くのは顔だけです</li>
+          <li>サーバは映像を保存しません</li>
+          <li>録画は双方が OK のときだけ行います</li>
+        </ul>
+        <p>イヤホン推奨（BGM がマイクに回り込むのを防ぐため）</p>
+        <button type="button" id="entry-start">はじめる</button>
+      </div>
+    </div>
+    <div id="entry-camera-request" class="entry-screen" hidden>
+      <div class="entry-panel">
+        <h2>カメラを使います</h2>
+        <p>ブラウザの許可ダイアログで、カメラを「許可」してください。</p>
+      </div>
+    </div>
+    <div id="entry-camera-error" class="entry-screen" hidden>
+      <div class="entry-panel">
+        <h2 id="entry-camera-error-title"></h2>
+        <p id="entry-camera-error-howto"></p>
+        <button type="button" id="entry-retry">もう一度</button>
       </div>
     </div>
     <div id="error" hidden></div>

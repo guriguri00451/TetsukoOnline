@@ -1,10 +1,14 @@
-import type { PeerMessage } from '@tetsuko/shared';
+import { DEFAULT_GUEST_LOOK, type PeerMessage } from '@tetsuko/shared';
 import { describe, expect, it } from 'vitest';
 import { createRestTarget } from './headTarget';
 import {
+  acceptGuestLook,
+  createGuestLookMessage,
   describeServerError,
   describeSignalingClose,
   INITIAL_CALL_STATE,
+  PEER_LEFT_NOTICE,
+  PEER_LEFT_NOTICE_MS,
   PoseSender,
   seatForRole,
   transitionCall,
@@ -117,8 +121,36 @@ describe('transitionCall', () => {
 
   it('peer-left で相手を外して自動で queue を送り直す', () => {
     const { state, effects } = transitionCall(inCall, peerLeftEvent);
-    expect(effects).toEqual(['release-peer', 'send-queue']);
+    expect(effects).toEqual(['release-peer', 'send-queue', 'notify-peer-left']);
     expect(state).toEqual(INITIAL_CALL_STATE);
+  });
+
+  it('司会が退出した guest も peer-left で通知し、待機に戻る（次は host になりうる）', () => {
+    const guestInCall: CallState = { phase: 'in-call', role: 'guest' };
+    const { state, effects } = transitionCall(guestInCall, peerLeftEvent);
+    expect(effects).toContain('notify-peer-left');
+    expect(state.role).toBeNull();
+    const rematched = transitionCall(state, {
+      type: 'server',
+      message: { type: 'matched', role: 'host', iceServers: [] },
+    });
+    expect(rematched.state).toEqual({ phase: 'in-call', role: 'host' });
+  });
+
+  it('自分の skip・stop・接続失敗では通知しない', () => {
+    for (const event of [
+      { type: 'skip' },
+      { type: 'stop' },
+      { type: 'connection-failed' },
+    ] as const) {
+      expect(transitionCall(inCall, event).effects).not.toContain('notify-peer-left');
+    }
+  });
+
+  it('待機中の peer-left では通知しない', () => {
+    expect(transitionCall(INITIAL_CALL_STATE, peerLeftEvent).effects).not.toContain(
+      'notify-peer-left',
+    );
   });
 
   it('接続 failed で leave してから相手を外して queue を送り直す', () => {
@@ -150,5 +182,40 @@ describe('transitionCall', () => {
     const { state, effects } = transitionCall(stopped, event);
     expect(effects).toEqual([]);
     expect(state).toBe(stopped);
+  });
+});
+
+describe('peer-left notice', () => {
+  it('文言と表示時間が仕様どおり', () => {
+    expect(PEER_LEFT_NOTICE).toBe('相手が退出しました');
+    expect(PEER_LEFT_NOTICE_MS).toBe(4000);
+  });
+});
+
+describe('guest:look の送受信', () => {
+  const look = DEFAULT_GUEST_LOOK;
+  const lookMessage: PeerMessage = { type: 'guest:look', look, sentAt: 5 };
+
+  it('ゲストはチャネル open で guest:look を作る', () => {
+    expect(createGuestLookMessage('guest', look, 5)).toEqual(lookMessage);
+  });
+
+  it('司会と役割未確定では guest:look を作らない', () => {
+    expect([
+      createGuestLookMessage('host', look, 5),
+      createGuestLookMessage(null, look, 5),
+    ]).toEqual([null, null]);
+  });
+
+  it('司会が受けた guest:look は見た目として取り出す', () => {
+    expect(acceptGuestLook('host', lookMessage)).toEqual(look);
+  });
+
+  it('ゲストが受けた guest:look は無視する', () => {
+    expect(acceptGuestLook('guest', lookMessage)).toBeNull();
+  });
+
+  it('guest:look 以外のメッセージは無視する', () => {
+    expect(acceptGuestLook('host', { type: 'face:lost', sentAt: 1 })).toBeNull();
   });
 });

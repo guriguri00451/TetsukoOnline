@@ -11,16 +11,32 @@ sources:
   - resource: docs/TECH.md
     id: tech11
     title: TECH 11 章
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-14T00:00:00Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-19T00:00:00Z }
 ---
 
 # 仕様
 
-- OP BGM の本番曲（それまでは仮の曲。[カンペ](/spec/cue-card-intro.md)）
+- OP BGM の本番曲（M4 の範囲外。それまでは仮の曲。[カンペ](/spec/cue-card-intro.md)）
+- 徹子の体モデル（`avatar.glb`）の作り込み（M4 はローダーまで、V3 を置いてある。[ノード名の約束](/tech/avatar-node-contract.md)）
+- セットのオリジナル化（M4 の範囲外。名称は変えないと決定済み。[リスク](/spec/risks.md)）
+- 独自ドメイン（公開するときに決める）
 - お題リストの中身（[番組構成](/spec/show-structure.md)）
 - 各コーナーの秒数（テストプレイで調整）
-- 収録同意の取り消しの扱い（利用規約で定める。[収録](/spec/recording.md)）
+- 番組中に「トップへ戻る」ボタンを置くか（[画面と遷移](/spec/screens.md)）
 - YouTube へ直接アップロードするか（Google の審査コスト次第）
+
+# 確認待ち（M5・人間が実機で見る）
+
+- リロードしても着せ替えが保持されるか
+- 2 ウィンドウで、ゲストの見た目が司会の画面のゲスト席に出るか
+- メガネの位置が顔メッシュに合っているか（`FaceAcc_*` は canonical face の cm 座標。[約束](/tech/guest-parts-contract.md)）
+- 寄りカメラで顔・髪・帽子が崩れず収まるか
+- ネタパーツ（M5.5）：7 種の髪・7 種の服が正面で見分けられるか／寄りカメラで帽子・手の小物が切れないか／鼻メガネ（鼻・ひげは顔の映像の前に出る）が顔の映像に合っているか
+- 徹子のプレビューが近すぎる（既存の挙動）
+
+# 本公開するときに決める
+
+- 収録同意の取り消しの扱いと利用規約（ハッカソン版は作らない。[収録](/spec/recording.md)）
 
 # 技術（いずれも実測で決める）
 
