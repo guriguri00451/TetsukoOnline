@@ -7,8 +7,10 @@ export const MAX_CONNECTIONS = 200;
 // 不正メッセージをこの回数受けたら切断する。プロトコル違反の連打を打ち切りつつ、バグによる単発の誤送信は許す
 export const MAX_INVALID_MESSAGES = 5;
 
-// signal は ICE 候補が連続して届くため、通常利用でも瞬間的に数十件に達しうる。1 秒 30 件はその余裕を見た値
-export const RATE_LIMIT_MESSAGES = 30;
+// ICE 候補が映像・音声・DataChannel の 3 トランスポート分まとめて届くので、1 秒 30 件では足りない
+// （NIC の多い環境でも最大 30〜40 件程度）。100 はその 2〜3 倍の余裕で、機械的な連打は打ち切れる。
+// 単一クライアントが多数接続すれば総量は増えるが、パース前の判定と 32KB のサイズ上限があるので許容する
+export const RATE_LIMIT_MESSAGES = 100;
 export const RATE_LIMIT_WINDOW_MS = 1000;
 
 // RFC 6455 の Policy Violation
