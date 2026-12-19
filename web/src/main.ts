@@ -432,6 +432,7 @@ interface SessionOptions {
   studio: {
     setSeatsVisible: (isVisible: boolean) => void;
     setCameraCut: (cut: CameraCut) => void;
+    refreshGuestCamera: () => void;
   };
   preview: Preview;
   /** 自分の着せ替え。ゲストのとき通話に出す。編集中は main 側で更新される */
@@ -512,6 +513,7 @@ function createSession(options: SessionOptions): Session {
       options.guestSeatAvatar,
       role === 'guest' ? options.ownLook.current : DEFAULT_GUEST_LOOK,
     );
+    options.studio.refreshGuestCamera();
   };
 
   const applyState = (state: CallState): void => {
@@ -748,7 +750,10 @@ function createSession(options: SessionOptions): Session {
         onRecMessage: (message) => consent?.receive(message, performance.now()),
         onShowMessage: (message) => runner?.receive(message, performance.now()),
         getOwnLook: () => options.ownLook.current,
-        onGuestLook: (look) => applyGuestLook(options.guestSeatAvatar, look),
+        onGuestLook: (look) => {
+          applyGuestLook(options.guestSeatAvatar, look);
+          options.studio.refreshGuestCamera();
+        },
       });
     } catch (error) {
       endCall();
