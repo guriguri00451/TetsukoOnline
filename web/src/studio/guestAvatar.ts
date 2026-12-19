@@ -13,6 +13,7 @@ import {
   type GuestLook,
 } from '@tetsuko/shared';
 import {
+  type AnimationClip,
   BoxGeometry,
   Bone,
   BufferGeometry,
@@ -28,7 +29,13 @@ import {
 } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { FACE_ANCHOR_SCALE } from './avatar';
-import type { AvatarFetch, AvatarParser } from './avatarModel';
+import type { AvatarFetch } from './avatarModel';
+import {
+  createFallbackAnimator,
+  createRiggedAnimator,
+  GUEST_CLIP_NAMES,
+  type GuestAnimator,
+} from './guestAnimator';
 import { loadOptionalGlb, validateLoadedGlb } from './glbLoader';
 import { findRequiredNodes } from './nodes';
 
@@ -42,7 +49,29 @@ const RECOLORED_MATERIAL_NAMES = [HAIR_MATERIAL, TOP_MATERIAL, SKIN_MATERIAL] as
 
 const TORSO_NODE = 'Torso';
 
+/** GLTFLoader.parseAsync の結果のうち使う部分。animations は無い glb・テストでは省略できる */
+export type GuestPartsParser = (
+  bytes: ArrayBuffer,
+) => Promise<{ scene: Group; animations?: AnimationClip[] }>;
+
 export type GuestAvatarFactory = () => Group;
+export type AnimatedGuestAvatarFactory = () => { avatar: Group; animator: GuestAnimator };
+
+/** Neck・Head は既存の必須ノードとして別に検証される。ここは歩き・着席のために増える骨 */
+const RIG_BONE_NAMES = [
+  'Hips',
+  'Spine',
+  'Thigh.L',
+  'Thigh.R',
+  'Shin.L',
+  'Shin.R',
+  'Foot.L',
+  'Foot.R',
+  'UpperArm.L',
+  'UpperArm.R',
+  'Forearm.L',
+  'Forearm.R',
+];
 
 const hairNode = (id: string): string => `Hair_${id}`;
 const topNode = (id: string): string => `Top_${id}`;
@@ -77,13 +106,25 @@ function collectMaterialNames(root: Object3D): Set<string> {
   return names;
 }
 
-/** 不足は差し替えの往復を避けるため、名前をまとめて並べてエラーにする */
-export function validateGuestParts(root: Object3D): void {
+/**
+ * 不足は差し替えの往復を避けるため、名前をまとめて並べてエラーにする。
+ * リグ（骨かクリップが 1 つでもある）なら骨 12 本とクリップ 3 つを全部要求する。
+ * 1 つも無ければアニメ無しの glb として通し、呼び出し側が仮の簡易表現にフォールバックする。
+ */
+export function validateGuestParts(
+  root: Object3D,
+  clips: readonly AnimationClip[] = root.animations,
+): void {
   const required = [TORSO_NODE, ...CATALOG_NODE_NAMES];
   const missingNodes = required.filter((name) => root.getObjectByName(name) === undefined);
+  const missingRig = missingRigParts(root, clips);
   const materialNames = collectMaterialNames(root);
   const missingMaterials = RECOLORED_MATERIAL_NAMES.filter((name) => !materialNames.has(name));
-  const missing = [...missingNodes, ...missingMaterials.map((name) => `マテリアル ${name}`)];
+  const missing = [
+    ...missingNodes,
+    ...missingMaterials.map((name) => `マテリアル ${name}`),
+    ...missingRig,
+  ];
   try {
     findRequiredNodes(root);
   } catch (cause) {
@@ -92,16 +133,40 @@ export function validateGuestParts(root: Object3D): void {
   if (missing.length > 0) throw new Error(`着せ替えパーツが足りない: ${missing.join(', ')}`);
 }
 
+function missingRigParts(root: Object3D, clips: readonly AnimationClip[]): string[] {
+  const presentBones = RIG_BONE_NAMES.filter((name) => root.getObjectByName(name) !== undefined);
+  if (presentBones.length === 0 && clips.length === 0) return [];
+  const missingBones = RIG_BONE_NAMES.filter((name) => !presentBones.includes(name));
+  const clipNames = new Set(clips.map((clip) => clip.name));
+  const missingClips = GUEST_CLIP_NAMES.filter((name) => !clipNames.has(name));
+  return [
+    ...missingBones.map((name) => `ボーン ${name}`),
+    ...missingClips.map((name) => `クリップ ${name}`),
+  ];
+}
+
 /**
  * guest-parts.glb を 1 回だけ読む。無ければ null（仮パーツを使う）。
  * あるのに壊れている・約束のノードやマテリアルが無いときは、差し替えの失敗に気づけるよう例外で止める。
  */
 export async function loadGuestPartsTemplate(
   fetchFn: AvatarFetch,
-  parse: AvatarParser,
+  parse: GuestPartsParser,
 ): Promise<Group | null> {
-  const scene = await loadOptionalGlb(GUEST_PARTS_URL, fetchFn, parse, '仮パーツを使います');
+  // gltf.animations は scene の外にあるので、scene.animations に載せて 1 つの値として持ち回す
+  let parsedClips: readonly AnimationClip[] = [];
+  const scene = await loadOptionalGlb(
+    GUEST_PARTS_URL,
+    fetchFn,
+    async (bytes) => {
+      const parsed = await parse(bytes);
+      parsedClips = parsed.animations ?? [];
+      return parsed;
+    },
+    '仮パーツを使います',
+  );
   if (scene === null) return null;
+  scene.animations = [...parsedClips];
   validateLoadedGlb(GUEST_PARTS_URL, 'の約束を満たしていない', () => validateGuestParts(scene));
   return scene;
 }
@@ -278,6 +343,24 @@ export function createGuestAvatarFactory(template: Group | null): GuestAvatarFac
     const avatar = clone(source) as Group;
     cloneMaterials(avatar);
     return avatar;
+  };
+}
+
+/**
+ * 呼ぶたびに独立したアバターと、その姿勢を決める animator を返す。
+ * リグとクリップのある glb ならミキサー、無ければ（仮パーツ含む）簡易表現。
+ * 検証済み（validateGuestParts）の template を渡すこと。
+ */
+export function createAnimatedGuestAvatarFactory(
+  template: Group | null,
+): AnimatedGuestAvatarFactory {
+  const createAvatar = createGuestAvatarFactory(template);
+  const clips = template?.animations ?? [];
+  return () => {
+    const avatar = createAvatar();
+    const animator =
+      clips.length > 0 ? createRiggedAnimator(avatar, clips) : createFallbackAnimator(avatar);
+    return { avatar, animator };
   };
 }
 
