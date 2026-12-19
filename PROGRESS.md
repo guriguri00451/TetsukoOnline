@@ -129,3 +129,6 @@
 | 2026-12-19 | I6-03 | Sonnet | 1 | needs-human-review | 色グループをスウォッチ（aria-pressed）に。select 前提の既存テスト 1 件をスウォッチのクリック版に置換（理由：仕様変更）。統合後 lint/typecheck/test(722)/build 0。375px/1280px の見た目は未確認（人間） |
 | 2026-12-19 | I6-04 | Sonnet | - | dispatched | I6-03 統合後から。#3 は Q1（Vercel の意味）待ち、#7 は I6 完了後にタスク化 |
 | 2026-12-19 | I6-04 | Sonnet | 1,2 | needs-human-review | lobby.css/look-editor.css に @media(max-width:960px) を追加。ワーカーの 375/768/1280px 静的ページのスクショを指示役が 375・768 で確認：3 パネルの重なり無し（375px はフォームが狭く内部スクロール）。統合後 test(722)/build 0。実機（WebGL・タッチ）は人間 |
+| 2026-12-19 | I7-03 | Sonnet | 1 | completed | unwrap.ts: uv/index バッファを保持して dispose で解放、link 後に deleteShader（失敗時 deleteProgram）。版数一致テストは ?raw で package.json を読む。統合後 test(726)/build 0 |
+| 2026-12-19 | I7-04 | Sonnet | - | 質問→回答 | #preview-role の矢印キー対応には main.ts createPreview と lobbyScreen.ts の変更が要る。Issue m-6 の対象（index.html:26-47）に含まれるため許可（根拠：Issue 本文）。main.ts の鏡反転箇所（I7-01 が触る）は触らせない |
+| 2026-12-19 | I7-06 | Sonnet | - | dispatched | |
