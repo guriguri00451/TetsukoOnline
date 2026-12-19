@@ -74,4 +74,18 @@ describe('CameraDirector', () => {
     director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: 5400 });
     expect(director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: 6000 })).toBeNull();
   });
+
+  it('returns null and ignores levels while suspended', () => {
+    const director = new CameraDirector();
+    director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: 0, isSuspended: true });
+    expect(
+      director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: SUSTAIN_MS, isSuspended: true }),
+    ).toBeNull();
+  });
+
+  it('does not count suspended time toward the sustain window', () => {
+    const director = new CameraDirector();
+    director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: 0, isSuspended: true });
+    expect(director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: SUSTAIN_MS })).toBeNull();
+  });
 });
