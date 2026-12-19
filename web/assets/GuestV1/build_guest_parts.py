@@ -20,7 +20,8 @@ COLL_NAME = "GuestV1"
 HAIR_IDS = ["short", "afro", "regent", "chonmage", "mohawk", "moriage", "bald"]
 TOP_IDS = ["tshirt", "shirt", "sweater", "jacket"]
 HEAD_ACC_IDS = ["silkhat", "crown", "hardhat", "catears", "partyhat"]
-FACE_ACC_IDS = ["round_glasses", "square_glasses"]
+FACE_ACC_IDS = ["round_glasses", "hana_megane", "star_sunglasses"]
+HAND_ACC_IDS = ["bouquet", "sensu", "mic", "temiyage", "bear"]
 EAR_ACC_IDS = ["hoop", "stud"]
 
 BIG = (16, 10)
@@ -101,6 +102,27 @@ def build_materials():
         "PartyStripe": material("PartyStripe", (0.98, 0.84, 0.20), 0.6),
         "Pom": material("Pom", (0.95, 0.30, 0.55), 0.8),
         "HairTie": material("HairTie", (0.80, 0.15, 0.20), 0.5),
+        "FakeNose": material("FakeNose", (0.92, 0.45, 0.40), 0.5),
+        "Mustache": material("Mustache", (0.10, 0.08, 0.07), 0.8),
+        "StarLens": material("StarLens", (0.16, 0.10, 0.34), 0.2),
+        "StarRim": material("StarRim", (0.95, 0.78, 0.20), 0.3, 0.6),
+        "FlowerRed": material("FlowerRed", (0.90, 0.18, 0.26), 0.6),
+        "FlowerYellow": material("FlowerYellow", (0.98, 0.82, 0.18), 0.6),
+        "FlowerPink": material("FlowerPink", (0.97, 0.55, 0.72), 0.6),
+        "Leaf": material("Leaf", (0.22, 0.55, 0.28), 0.7),
+        "WrapPaper": material("WrapPaper", (0.97, 0.93, 0.88), 0.7),
+        "FanRed": material("FanRed", (0.82, 0.14, 0.18), 0.6),
+        "FanGold": material("FanGold", (0.96, 0.80, 0.30), 0.5),
+        "FanRib": material("FanRib", (0.40, 0.25, 0.14), 0.7),
+        "MicGrip": material("MicGrip", (0.14, 0.14, 0.16), 0.5),
+        "MicMetal": material("MicMetal", (0.72, 0.74, 0.78), 0.3, 0.8),
+        "BoxPaper": material("BoxPaper", (0.86, 0.66, 0.36), 0.65),
+        "BoxRibbon": material("BoxRibbon", (0.78, 0.12, 0.16), 0.5),
+        "Noshi": material("Noshi", (0.98, 0.97, 0.94), 0.6),
+        "BearFur": material("BearFur", (0.62, 0.40, 0.22), 0.9),
+        "BearMuzzle": material("BearMuzzle", (0.90, 0.76, 0.56), 0.9),
+        "BearBlack": material("BearBlack", (0.08, 0.06, 0.06), 0.5),
+        "BearBow": material("BearBow", (0.85, 0.15, 0.30), 0.6),
     }
 
 
@@ -183,6 +205,18 @@ class Builder:
             for k in range(4):
                 face = self.bm.faces.new((a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]))
                 face.material_index = self._slot(mat)
+
+    def prism(self, points_xz, y_front, thickness, mat):
+        """XZ 面の凸／凹多角形を Y 方向（奥）へ厚みだけ押し出した板（星・扇の紙）"""
+        verts = [self.bm.verts.new(Vector((x, y_front, z))) for x, z in points_xz]
+        face = self.bm.faces.new(verts)
+        extruded = bmesh.ops.extrude_face_region(self.bm, geom=[face])
+        moved = [e for e in extruded["geom"] if isinstance(e, bmesh.types.BMVert)]
+        bmesh.ops.translate(self.bm, verts=moved, vec=(0, thickness, 0))
+        bmesh.ops.recalc_face_normals(self.bm, faces=list(self.bm.faces))
+        slot = self._slot(mat)
+        for f in {f for v in moved + verts for f in v.link_faces}:
+            f.material_index = slot
 
     def add_mesh_object(self, obj, mat):
         """別オブジェクト（ブーリアン済み）の面をこのメッシュに取り込む"""
@@ -564,18 +598,139 @@ def build_faceacc_round_glasses(m, coll):
     return b.to_object(coll, space="FaceAnchor")
 
 
-def build_faceacc_square_glasses(m, coll):
-    b = Builder("FaceAcc_square_glasses")
-    half_w, half_h, t = 2.45, 1.75, 0.2
+def build_faceacc_hana_megane(m, coll):
+    """丸メガネ＋大きな鼻＋ひげ。鼻・ひげは顔の映像（鼻の高さ約 5）より手前へ出す"""
+    b = Builder("FaceAcc_hana_megane")
+    for side in (-1, 1):
+        b.ring(anchor_point(side * EYE_X, EYE_Y, FRAME_DEPTH), 2.25, 0.2, m["Frame"], "XZ", 16)
+    glasses_common(b, m, 0.9)
+    b.ellipsoid(anchor_point(0, -0.2, 7.2), (2.4, 2.3, 2.3), m["FakeNose"], MID)
+    for side in (-1, 1):
+        b.ellipsoid(anchor_point(side * 2.7, -3.1, 6.0), (2.9, 1.0, 0.8), m["Mustache"], SMALL,
+                    rotation=(0, -18 * side, 0))
+    return b.to_object(coll, space="FaceAnchor")
+
+
+def star_points(center_x, center_z, outer, inner_ratio=0.5, points=5):
+    result = []
+    for i in range(points * 2):
+        radius = outer if i % 2 == 0 else outer * inner_ratio
+        angle = math.pi / 2 + math.pi * i / points
+        result.append((center_x + radius * math.cos(angle), center_z + radius * math.sin(angle)))
+    return result
+
+
+def build_faceacc_star_sunglasses(m, coll):
+    b = Builder("FaceAcc_star_sunglasses")
     for side in (-1, 1):
         cx = side * EYE_X
-        c = lambda dx, dz: anchor_point(cx + dx, EYE_Y + dz, FRAME_DEPTH)
-        b.bar(c(-half_w, half_h), c(half_w, half_h), t, m["Frame"])
-        b.bar(c(-half_w, -half_h), c(half_w, -half_h), t, m["Frame"])
-        b.bar(c(-half_w, -half_h), c(-half_w, half_h), t, m["Frame"])
-        b.bar(c(half_w, -half_h), c(half_w, half_h), t, m["Frame"])
-    glasses_common(b, m, 0.7)
+        # 金の縁（大）の手前に濃色のレンズ（小）を重ねる
+        b.prism(star_points(cx, EYE_Y, 3.3), -FRAME_DEPTH, 0.5, m["StarRim"])
+        b.prism(star_points(cx, EYE_Y, 2.55), -FRAME_DEPTH - 0.15, 0.5, m["StarLens"])
+    b.bar(anchor_point(-EYE_X + 1.2, EYE_Y + 0.5, FRAME_DEPTH + 0.2),
+          anchor_point(EYE_X - 1.2, EYE_Y + 0.5, FRAME_DEPTH + 0.2), 0.2, m["StarRim"])
+    for side in (-1, 1):
+        start = anchor_point(side * (EYE_X + 2.7), EYE_Y + 0.3, FRAME_DEPTH)
+        end = anchor_point(side * TEMPLE_END[0], TEMPLE_END[1], TEMPLE_END[2])
+        b.bar(start, end, 0.17, m["StarRim"])
     return b.to_object(coll, space="FaceAnchor")
+
+
+# ---------- hand accessories ----------
+# 膝の上で組んだ手（WRIST の先、約 (0, -0.40, 0.60)）に持たせる。Torso の子なので体型と一緒に動く
+HAND_CENTER = Vector((0.0, -0.43, 0.60))
+# 正面のバストアップ（腰から上）でも何か分かるよう、手元を軸に大きめへ拡大して焼き込む
+HAND_ACC_SCALE = 1.3
+
+
+def enlarge_about_hands(obj):
+    obj.data.transform(Matrix.Translation(HAND_CENTER) @ Matrix.Scale(HAND_ACC_SCALE, 4)
+                       @ Matrix.Translation(-HAND_CENTER))
+    return obj
+
+
+def build_handacc_bouquet(m, coll):
+    b = Builder("HandAcc_bouquet")
+    cx, cy, cz = HAND_CENTER
+    # 包み紙（下すぼまりの円錐）と緑の茎・葉、上に花
+    b.frustum((cx, cy, cz + 0.12), 0.03, 0.15, 0.24, m["WrapPaper"], 10)
+    b.frustum((cx, cy, cz + 0.015), 0.025, 0.04, 0.04, m["Leaf"], 8)
+    for dx, dz, mat in ((-0.09, 0.31, "FlowerRed"), (0.09, 0.31, "FlowerYellow"), (0.0, 0.34, "FlowerPink"),
+                        (-0.05, 0.27, "FlowerYellow"), (0.05, 0.27, "FlowerRed")):
+        b.ellipsoid((cx + dx, cy - 0.03, cz + dz), (0.055, 0.04, 0.055), m[mat], MID)
+    for dx in (-0.14, 0.14):
+        b.ellipsoid((cx + dx, cy - 0.01, cz + 0.25), (0.05, 0.02, 0.025), m["Leaf"], SMALL,
+                    rotation=(0, 30 * math.copysign(1, dx), 0))
+    return b.to_object(coll)
+
+
+def build_handacc_sensu(m, coll):
+    """開いた扇子。要を手元に置き、赤と金の紙を扇形に広げて正面へ向ける"""
+    b = Builder("HandAcc_sensu")
+    pivot = Vector((HAND_CENTER.x, HAND_CENTER.y - 0.02, HAND_CENTER.z - 0.02))
+    radius, half_span, blades = 0.34, 78, 5
+    inner = 0.05
+    step = 2 * half_span / blades
+    for i in range(blades):
+        a0 = math.radians(-half_span + step * i)
+        a1 = math.radians(-half_span + step * (i + 1))
+        mat = m["FanRed"] if i % 2 == 0 else m["FanGold"]
+        outer0 = (pivot.x + radius * math.sin(a0), pivot.z + radius * math.cos(a0))
+        outer1 = (pivot.x + radius * math.sin(a1), pivot.z + radius * math.cos(a1))
+        inner1 = (pivot.x + inner * math.sin(a1), pivot.z + inner * math.cos(a1))
+        inner0 = (pivot.x + inner * math.sin(a0), pivot.z + inner * math.cos(a0))
+        b.prism([inner0, outer0, outer1, inner1], pivot.y, 0.008, mat)
+    for i in (0, blades):
+        angle = math.radians(-half_span + step * i)
+        tip = (pivot.x + (radius + 0.01) * math.sin(angle), pivot.y, pivot.z + (radius + 0.01) * math.cos(angle))
+        b.bar((pivot.x, pivot.y, pivot.z - 0.03), tip, 0.011, m["FanRib"])
+    b.ellipsoid((pivot.x, pivot.y, pivot.z), (0.02, 0.02, 0.02), m["FanRib"], SMALL)
+    return b.to_object(coll)
+
+
+def build_handacc_mic(m, coll):
+    """立てて持つマイク。握りの上に網目の丸い頭"""
+    b = Builder("HandAcc_mic")
+    cx, cy, cz = HAND_CENTER
+    b.frustum((cx, cy, cz + 0.07), 0.02, 0.028, 0.26, m["MicGrip"], 10)
+    b.frustum((cx, cy, cz + 0.205), 0.034, 0.034, 0.02, m["MicMetal"], 10)
+    b.ellipsoid((cx, cy, cz + 0.275), (0.062, 0.062, 0.066), m["MicMetal"], MID)
+    b.frustum((cx, cy, cz + 0.268), 0.064, 0.064, 0.016, m["MicGrip"], 10)
+    return b.to_object(coll)
+
+
+def build_handacc_temiyage(m, coll):
+    """菓子折り。胸の前に立てて抱える角箱に、赤い掛け紐と白い熨斗"""
+    b = Builder("HandAcc_temiyage")
+    cx, cy, cz = HAND_CENTER
+    center = (cx, cy - 0.02, cz + 0.11)
+    b.block(center, (0.17, 0.04, 0.11), m["BoxPaper"])
+    b.block((cx, cy - 0.062, cz + 0.11), (0.012, 0.002, 0.112), m["BoxRibbon"])
+    b.block((cx, cy - 0.062, cz + 0.11), (0.172, 0.002, 0.012), m["BoxRibbon"])
+    b.block((cx - 0.065, cy - 0.066, cz + 0.17), (0.04, 0.003, 0.03), m["Noshi"])
+    b.block((cx - 0.065, cy - 0.070, cz + 0.17), (0.012, 0.002, 0.012), m["BoxRibbon"])
+    return b.to_object(coll)
+
+
+def build_handacc_bear(m, coll):
+    """膝の上に座らせたくまのぬいぐるみ。顔を正面へ向ける"""
+    b = Builder("HandAcc_bear")
+    cx, cy, cz = HAND_CENTER
+    fur, muzzle, black = m["BearFur"], m["BearMuzzle"], m["BearBlack"]
+    b.ellipsoid((cx, cy, cz + 0.08), (0.10, 0.08, 0.11), fur, MID)
+    b.ellipsoid((cx, cy - 0.06, cz + 0.07), (0.06, 0.03, 0.07), muzzle, SMALL)
+    head_z = cz + 0.25
+    b.ellipsoid((cx, cy, head_z), (0.095, 0.08, 0.085), fur, MID)
+    b.ellipsoid((cx, cy - 0.065, head_z - 0.015), (0.04, 0.03, 0.03), muzzle, SMALL)
+    b.ellipsoid((cx, cy - 0.092, head_z - 0.003), (0.014, 0.01, 0.01), black, SMALL)
+    for side in (-1, 1):
+        b.ellipsoid((cx + 0.075 * side, cy - 0.01, head_z + 0.075), (0.035, 0.03, 0.035), fur, SMALL)
+        b.ellipsoid((cx + 0.04 * side, cy - 0.07, head_z + 0.025), (0.012, 0.01, 0.014), black, SMALL)
+        b.ellipsoid((cx + 0.12 * side, cy - 0.01, cz + 0.12), (0.035, 0.035, 0.07), fur, SMALL,
+                    rotation=(0, 20 * side, 0))
+        b.ellipsoid((cx + 0.06 * side, cy - 0.03, cz - 0.01), (0.04, 0.05, 0.035), fur, SMALL)
+    b.ellipsoid((cx, cy - 0.04, cz + 0.17), (0.04, 0.015, 0.02), m["BearBow"], SMALL)
+    return b.to_object(coll)
 
 
 def build_earacc_hoop(m, coll):
@@ -607,6 +762,8 @@ def build():
         globals()[f"build_faceacc_{acc}"](m, coll)
     for acc in EAR_ACC_IDS:
         globals()[f"build_earacc_{acc}"](m, coll)
+    for acc in HAND_ACC_IDS:
+        enlarge_about_hands(globals()[f"build_handacc_{acc}"](m, coll))
     bpy.context.scene.view_settings.view_transform = "Standard"
     triangles = sum(len(o.data.polygons) for o in coll.objects)  # 概算（四角は 2 三角）
     print("built", len(coll.objects), "parts, polygons", triangles)
