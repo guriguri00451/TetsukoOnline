@@ -1,7 +1,7 @@
 ---
 type: Roadmap
 title: ロードマップ
-description: M0〜M4 のマイルストーンと完了条件、M0 の依存関係と承認時の確認事項。
+description: M0〜M5 のマイルストーンと完了条件、M0 の依存関係と承認時の確認事項。
 tags: [milestones, plan]
 sources:
   - resource: docs/SPEC.md
@@ -10,7 +10,7 @@ sources:
   - resource: PLAN.md
     id: plan
     title: PLAN（M0）
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-14T00:00:00Z }
+generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-19T00:00:00Z }
 ---
 
 | # | 内容 | 完了条件 |
@@ -21,6 +21,23 @@ generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-14T00:00:00Z }
 | M3 | 番組演出 | 約 3 分 3 コーナー、OP のカンペ紹介、お題 4 択、自動カメラ、エンディング |
 | M3.5 | 収録 | 双方 OK のときだけ録画でき、WebM を YouTube に上げられる |
 | M4 | 公開準備 | 画面一式（非対応・タイトル・カメラ許可・カメラが使えない・退出通知）がそろい、自作の体モデル（glb）をファイル差し替えだけで使える（ローダーまで）。名称は変えない。OP BGM・セットのオリジナル化は範囲外 |
+| M5 | ゲストの着せ替え | ゲストが顔以外のパーツを選んで保存でき、司会の画面のゲスト席にも同じ見た目で出る。司会は徹子で固定 |
+
+# M5（統合ブランチ `orch/m5`）
+
+2026-12-19 に決まったこと：選べるのは髪・服・アクセサリー・体型・背・肌／パーツは Blender で徹子 V3 の作風に合わせて作る／司会は徹子で固定／見た目は localStorage に保存。
+
+| タスク | 内容 | 状態 |
+|---|---|---|
+| T-501 | `shared/src/guestLook.ts`（カタログ・スキーマ・既定値・おまかせ）と `guest:look` | 統合済み |
+| T-502 | `guest-parts.glb`（Blender。約 1.2 万三角形・685KB）。約束外の `Bottom` を追加 | 統合済み・見た目は人間確認待ち |
+| T-503 | 着せ替えアバターの組み立て（仮パーツ・検証・マテリアル複製） | 統合済み |
+| T-504 | 着せ替えパネルと保存（localStorage） | 統合済み |
+| T-505 | `guest:look` の送受信（ゲストが 1 回送り、司会が受理） | 統合済み |
+| T-506 | M5 統合（`main.ts` に結線。トップに徹子/ゲストのプレビュー切替ボタンを追加） | 統合済み・人間確認待ち |
+| T-507 | docs 更新 | 本ページ |
+
+約束と検証：[着せ替えパーツの約束](/tech/guest-parts-contract.md)。人間の確認待ち項目は[未決事項](/open-questions.md)。
 
 # M4（統合ブランチ `orch/m4`）
 
