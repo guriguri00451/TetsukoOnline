@@ -1,0 +1,68 @@
+/* アバターのプレビューは画面中央に出るので、フォームは上寄せにして重ならないようにする */
+#lobby {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  font: 14px/1.5 sans-serif;
+  color: #fff;
+}
+#lobby-form,
+#lobby-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  width: 360px;
+  max-width: calc(100% - 32px);
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.75);
+  border-radius: 8px;
+}
+#lobby p {
+  margin: 0;
+}
+#lobby fieldset {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+#lobby label {
+  display: block;
+}
+#lobby input[type='text'] {
+  box-sizing: border-box;
+  width: 100%;
+}
+#lobby-errors {
+  margin-top: 6px;
+  color: #ffb4b4;
+  font-size: 12px;
+  white-space: pre-line;
+}
+#preview-role {
+  display: flex;
+  gap: 8px;
+}
+#preview-role button {
+  flex: 1;
+  cursor: pointer;
+}
+#preview-role button[aria-pressed='true'] {
+  font-weight: bold;
+  outline: 2px solid #fff;
+}
+#lobby-buttons {
+  display: flex;
+  gap: 8px;
+}
+#lobby-buttons button {
+  flex: 1;
+}
+#lobby-skip {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+}
