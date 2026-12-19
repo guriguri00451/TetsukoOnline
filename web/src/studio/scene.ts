@@ -17,6 +17,8 @@ import { WIDE_SHOT } from './wide';
 
 const CAMERA_FOV_DEG = 30;
 const MAX_PIXEL_RATIO = 2;
+// スマホは推論・録画と GPU を取り合うので描画解像度を抑える。実機で足りなければさらに下げる
+const MAX_PIXEL_RATIO_TOUCH = 1.5;
 const STUDIO_BACKGROUND = 0x202733;
 // トップのプレビューは楽屋の鏡に映った壁（tokens.css の --tetsuko-wall-deep）。暗いと鏡に見えない
 const PREVIEW_BACKGROUND = 0xe4b285;
@@ -61,7 +63,10 @@ export function createStudioScene(
   options: StudioSceneOptions = {},
 ): StudioScene {
   const renderer = new WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+  const isTouchDevice = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio, isTouchDevice ? MAX_PIXEL_RATIO_TOUCH : MAX_PIXEL_RATIO),
+  );
 
   const scene = new Scene();
   scene.background = new Color(options.seated ? PREVIEW_BACKGROUND : STUDIO_BACKGROUND);

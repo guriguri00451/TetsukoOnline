@@ -1,0 +1,182 @@
+/*
+ * スマホ（Android Chrome・横持ち）用。他の CSS より後に読み込んで上書きする。
+ * 横持ちのスマホは幅が 800〜900px あるので max-width では判定できない。高さで見る。
+ */
+
+/* 縦持ちのタッチ端末は案内だけ出して先へ進めない。PC の縦長ウィンドウは対象外（pointer: coarse） */
+#rotate-guide {
+  display: none;
+}
+@media (orientation: portrait) and (pointer: coarse) {
+  #rotate-guide {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--tetsuko-wall-gradient);
+    color: var(--tetsuko-cream);
+    font: 800 20px/1.6 var(--tetsuko-font-title);
+    text-align: center;
+  }
+}
+
+#mirror-flip {
+  position: fixed;
+  right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
+  bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
+  z-index: 5;
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  /* ノッチ・ジェスチャーバーを避ける。画面全体を覆う層は padding で内側に寄せる */
+  .entry-screen,
+  #consent,
+  #save-screen {
+    padding: calc(var(--tetsuko-space-2) + env(safe-area-inset-top))
+      calc(var(--tetsuko-space-2) + env(safe-area-inset-right))
+      calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom))
+      calc(var(--tetsuko-space-2) + env(safe-area-inset-left));
+  }
+  .entry-panel,
+  #consent-panel,
+  #save-panel {
+    max-width: 640px;
+    padding: var(--tetsuko-space-3) var(--tetsuko-space-4);
+    border-radius: var(--tetsuko-radius);
+    line-height: 1.5;
+  }
+  #consent-title,
+  #save-title {
+    margin-bottom: var(--tetsuko-space-2);
+    font-size: 16px;
+  }
+  .entry-panel .tk-button,
+  #consent-panel .tk-button,
+  #save-panel .tk-button {
+    margin-top: var(--tetsuko-space-2);
+  }
+  #consent-buttons .tk-button {
+    flex: 1;
+    min-width: 120px;
+  }
+  /* 「ご利用にあたって」は 2 カラムにして高さを稼ぐ（収まらなければパネル内スクロール） */
+  #entry-title ul {
+    columns: 2;
+    column-gap: var(--tetsuko-space-4);
+  }
+  .entry-panel p,
+  .entry-panel ul {
+    margin-bottom: var(--tetsuko-space-2);
+  }
+
+  /* トップ：フォーム（左）・鏡（中央）・着せ替え（右）を横に並べる。縦積みの 960px 設定を打ち消す */
+  #mirror {
+    top: 50%;
+    height: calc(100% - 2 * var(--tetsuko-space-3));
+    max-width: 36vw;
+    border-width: 8px;
+    transform: translate(-50%, -50%);
+  }
+  #mirror::before {
+    inset: -20px;
+    padding: 12px;
+  }
+  #lobby {
+    justify-content: flex-start;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom)
+      calc(var(--tetsuko-space-2) + env(safe-area-inset-left));
+  }
+  body.is-mirror #lobby,
+  body:has(#look-editor:not([hidden])) #lobby {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  #lobby-form,
+  #lobby-waiting {
+    width: 30vw;
+    min-width: 260px;
+    max-width: none;
+    margin-top: var(--tetsuko-space-2);
+    max-height: calc(100% - 2 * var(--tetsuko-space-2));
+    padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+    overscroll-behavior: contain;
+  }
+  #lobby input[type='text'] {
+    min-height: 44px;
+  }
+  #lobby-form .tk-button,
+  #lobby-waiting .tk-button,
+  #lobby-skip {
+    min-height: 44px;
+  }
+  #lobby-skip {
+    right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
+    bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
+  }
+  #look-editor {
+    top: calc(var(--tetsuko-space-2) + env(safe-area-inset-top));
+    right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
+    bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
+    left: auto;
+    width: 30vw;
+    min-width: 240px;
+    max-height: none;
+    padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+  }
+  body:has(#lobby-skip:not([hidden])) #look-editor,
+  body:has(#mirror-flip:not([hidden])) #look-editor {
+    bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom) + 56px);
+    max-height: none;
+  }
+  #look-editor .look-random {
+    min-height: 44px;
+  }
+  #mirror-flip {
+    min-height: 44px;
+  }
+
+  /* 番組：帯を詰めて映像を隠さない */
+  #show {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+    box-sizing: border-box;
+    font-size: 13px;
+  }
+  #show-status {
+    font-size: 15px;
+  }
+  #show-opening {
+    top: var(--tetsuko-space-2);
+    max-width: calc(100% - 200px);
+  }
+  .show-opening-logo {
+    height: clamp(40px, 16vh, 64px);
+  }
+  #show-caption {
+    bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
+    width: min(560px, calc(100% - 2 * var(--tetsuko-space-3)));
+    gap: var(--tetsuko-space-1);
+  }
+  #show-name,
+  #show-topic,
+  #show-ending {
+    padding: var(--tetsuko-space-1) var(--tetsuko-space-3);
+  }
+  /* 4 択は 2 列のまま。タップ領域は 44px を割らない */
+  #show-choice-list {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--tetsuko-space-1);
+  }
+  #show-choice-list button {
+    min-height: 44px;
+    padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
+  }
+  #show-skip {
+    min-height: 44px;
+  }
+  #record-indicator {
+    right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
+  }
+}
