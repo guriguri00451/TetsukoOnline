@@ -84,3 +84,9 @@
 | 2026-12-19 | T-502 | Sonnet | 1 | needs-human-review | guest-parts.glb（685KB・約1.2万三角）を実 glb で loadGuestPartsTemplate＋createGuestAvatarFactory＋applyGuestLook に通して検証OK（一時テストは削除）。preview_all.jpg で作風は徹子と揃い、髪は顔の窓を塞がない。懸念：short/bob/ponytail は正面だと似ている。追加ノード Bottom（ズボン・靴）は Torso の子。統合後 lint/test/build 成功 |
 | 2026-12-19 | T-506 | Sonnet | 1,2 | needs-human-review | main.ts 結線を確認（旧 createAvatar 削除済み）。範囲外の追加2点を許容：index.html に徹子/ゲストのプレビュー切替ボタン（トップに役割選択が無かったため）、guestAvatar.ts の空配列 add() ガード。統合後 lint/typecheck/test(676)/build 成功。1280px のゲスト画面（仮パーツ時）でパネル崩れ無し。実 glb での見た目・リロード保持・2ウィンドウ・メガネ位置・寄りカメラは人間確認。徹子プレビューが近すぎる件は既存挙動 |
 | 2026-12-19 | T-507 | Sonnet | 1 | completed | docs 10 ファイルのみ。guest-parts-contract.md の内容を確認。統合後 lint/typecheck/test/build 成功 |
+| 2026-12-19 | M5.5 計画 | 指示役(Opus) | - | 承認 | 人間の回答：ネタ髪型・肩書き系の衣装・手の小物と帽子のネタ化／ネタ全振り／既存 ID は消してよい。orch/m5-neta を orch/m5(1096c0c) から作成。帽子の高さは髪ごとの hatLift（glb extras）で合わせる |
+| 2026-12-19 | T-551 | Sonnet | 1 | completed | lint/typecheck/test(684)/build 成功を自分で確認。必要なテスト（古い形の拒否・HandAcc不足・Torsoの子・hatLift非加算・none・エディタ）あり。orch/m5-neta にマージ（統合用 worktree: ../m55-integration）。実 glb は T-554 待ち |
+| 2026-12-19 | T-552 | Sonnet | 1 | completed | preview_all.jpg を確認。regent を 1 回差し戻し→平たいキャップ状に変わり、リーゼントらしさは弱いが他の髪と区別できるので通過。人間確認項目に「regent の見え方」。hatLift: afro 0.5/regent 0.4/chonmage 0.4/mohawk 0.55/moriage 1.05。render_preview.py の HERE を __file__ 基準に修正（許容） |
+| 2026-12-19 | T-553 | Sonnet | 1 | completed | preview_all.jpg でメガネ3種・手の小物5種が見分けられ、手からのはみ出し無しと判断（マイクは細め・星サングラスは小さめ）。orch/m5-neta にマージ |
+| 2026-12-19 | T-554 | Sonnet | 1,2 | needs-human-review | preview_all.jpg で服7種を見分けられると判断。glb 1.13MB・19,898 三角形。ワーカーの一時テスト（全ID・hatLift・294組）成功・削除済み。統合後 lint/typecheck/test(684)/build 成功。人間確認：パーツ切替・寄りカメラ・鼻メガネと顔映像・regentの見え方。Blender はコマンドライン実行（MCP 不使用） |
+| 2026-12-19 | T-555 | Sonnet | 1 | completed | docs 7 ファイル。古い ID の grep 0 件、lint 成功。orch/m5-neta にマージ。M5.5 全タスク完了（T-554 は人間確認待ち） |
