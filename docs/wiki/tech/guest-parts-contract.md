@@ -36,7 +36,7 @@ generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-19T00:00:00Z }
 - 検証（`validateGuestParts`）は不足ノード名・不足マテリアル名をまとめて並べたエラーにする。無い（404・`glTF` で始まらない）ときだけ仮パーツで動き、壊れている・約束違反のときは起動を止める（`avatar.glb` と同じ方針）
 - 複製したらマテリアルも複製する（`SkeletonUtils.clone` はマテリアルを共有するため）
 - 見た目の保存は localStorage の `tetsuko-online.guestLook.v1`（M5.5 でも変えない）。読むときも同じ zod スキーマで検証し、壊れていれば既定値。`handAcc` の無い M5 当時の保存値もここで弾かれて既定値に戻る
-- 規模：全パーツ合計で約 2.0 万三角形（リグ追加後の glb は約 1.53MB。スキンの頂点データが増えた分で、1.5MiB の範囲内。クリップが入ると増えるので A2 が上限を再確認する）
+- 規模：全パーツ合計で約 2.0 万三角形・約 0.53MB（上限 1.5MB）。法線を出さず（全面フラットシェーディングで、`GLTFLoader` が flatShading にする）頂点が共有されるため、リグとクリップが入っても 1.1MB から減った
 
 ## リグとアニメーション（Issue #14・入場演出）
 
@@ -60,6 +60,15 @@ OP でゲストが歩いて入場するため、`guest-parts.glb` に骨とク�
 7. クリップは **スケールのトラックを持たせない**（`Armature`・`Neck` のスケールをコードが決めるため）。回転と `Hips` の位置だけにする
 
 `applyGuestLook` への影響（B1・E1 が直す）：`Torso.scale` と `HandAcc_*` の `1/heightScale` 補正をやめ、`Armature.scale` と `Neck_bone.scale` に置き換える。`Neck.position.y` と `Head.position.y` を身長比で動かしていた処理は、`Armature` のスケールが位置にも掛かるので `Neck` の分は不要（二重になる）。`Head.position.y`（Neck からの差）は従来どおり身長比で動かしてよい。glb にリグが無い・仮パーツのときは従来の `Torso` スケールのまま。
+
+### A2 で確定したこと（クリップ）
+
+- **`Walk` 2.0s（ループ）**：6 周期ちょうどで入場の歩行 12 秒になる。振り幅 ±25°・周期 2.0s は `WALK_SPEED_MPS`≈0.42m/s の歩幅に合わせてあり、足の滑りはほぼ出ない。位相 0 は左足が前の両脚支持。`SitDown` の始端と同じ姿勢なので、歩き終わりの 12.0s（位相 0）でつながる
+- **`SitDown` 3.0s（1 回）**：0〜0.7s で足を揃えて立ち、〜2.8s で前傾しながら腰を後ろ・下へ（足は座りの足の位置から動かさない）、〜3.0s で腕を膝の上へ。終端はレストと一致（検証済み）。three.js は `time = duration` で先頭へ戻るので、終端を見るなら `LoopOnce`＋`clampWhenFinished` を使う
+- **`Seated` 4.0s（ループ）**：レスト＋背骨 ±0.9° の呼吸
+- 全クリップに全ボーン（`Hips`・`Spine`・`Neck`・脚・腕の 13 本。`Head` は無し）の回転と `Hips` の位置のトラックがある。キーの無いボーンが別クリップの最後の姿勢を残さないため。`Head` は頭の向きをコードが決めるので持たない。スケールのトラックは書き出し後に取り除いてある（`Armature`・`Neck` のスケールをクリップが上書きしないため）
+- `Hips` の位置は「立った高さ」と「正面方向へ 0.47（Blender 単位、ルート縮尺前）」を持つ。歩行中は足が床に付き、入場の y（座面高さ固定）のままでよい。`SitDown` の終端で 0（座面）に戻る
+- ソースは `animate_guest_parts.py`（.blend に Action として保存済み）。書き出しは `GUEST_GLB_OUT` を省略すると `web/public/models/guest-parts.glb` を上書きする
 
 ### 入場タイムライン（`web/src/show/guestEntrance.ts` の定数に集約）
 

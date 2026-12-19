@@ -14,8 +14,10 @@ web/public/models/guest-parts.glb へ書き出す。ノード名は shared/src/g
             │  Hips > Thigh_L/R > Shin_L/R > Foot_L/R
             └─ Head … Hair_<id>（extras: hatLift）/ HeadAcc_<id> / EarAcc_<id> / FaceAnchor > FaceAcc_<id>
 """
+import json
 import os
 import re
+import struct
 
 import bpy
 from mathutils import Matrix, Vector
@@ -77,6 +79,32 @@ def attach(child, parent, keep_world=True):
         child.matrix_parent_inverse = parent.matrix_world.inverted()
 
 
+def strip_scale_channels(path):
+    """書き出された glb のアニメから scale のチャンネルを取り除く。
+
+    エクスポータは scale を必ず出力するが、`Armature`・`Neck` のスケールは applyGuestLook が決める（契約文書）。
+    クリップに scale が入ると毎フレーム 1 に戻されて体型・身長が効かなくなる。
+    """
+    with open(path, "rb") as file:
+        data = file.read()
+    json_length = struct.unpack("<I", data[12:16])[0]
+    gltf = json.loads(data[20 : 20 + json_length])
+    for animation in gltf.get("animations", []):
+        channels = [c for c in animation["channels"] if c["target"]["path"] != "scale"]
+        used = sorted({c["sampler"] for c in channels})
+        remap = {old: new for new, old in enumerate(used)}
+        animation["samplers"] = [animation["samplers"][old] for old in used]
+        for channel in channels:
+            channel["sampler"] = remap[channel["sampler"]]
+        animation["channels"] = channels
+    new_json = json.dumps(gltf, separators=(",", ":")).encode()
+    new_json += b" " * (-len(new_json) % 4)  # チャンクは 4 バイト境界
+    rest = data[20 + json_length :]
+    total = 12 + 8 + len(new_json) + len(rest)
+    with open(path, "wb") as file:
+        file.write(data[:8] + struct.pack("<I", total) + struct.pack("<I", len(new_json)) + data[16:20] + new_json + rest)
+
+
 def main():
     # 作業用のコレクション以外（ライト・カメラ・初期キューブなど）は書き出さない
     keep = bpy.data.collections[COLLECTION]
@@ -125,8 +153,17 @@ def main():
         export_apply=True,
         export_cameras=False,
         export_lights=False,
+        # 全メッシュがフラットシェーディング（滑らかな面が無い）ので法線は出さない。GLTFLoader は法線が無いと
+        # flatShading にするので見た目は同じで、リグの頂点データで増えた分（約 0.5MB）を相殺できる
+        export_normals=False,
+        # animate_guest_parts.py で作った Walk / SitDown / Seated を全部出す
+        export_animations=True,
+        export_animation_mode="ACTIONS",
+        # 変化しないトラックを間引かれると、別クリップの最後の姿勢が残ってしまう（契約文書）ので間引かない
+        export_optimize_animation_size=False,
         export_extras=True,  # Hair_* のカスタムプロパティ hatLift が extras（three.js では userData.hatLift）になる
     )
+    strip_scale_channels(OUTPUT_PATH)
     print(f"exported {OUTPUT_PATH}: {len(meshes)} meshes")
 
 
