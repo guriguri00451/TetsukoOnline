@@ -433,6 +433,14 @@ describe('seats', () => {
     expect(guest.parent).toBe(seats.guest);
   });
 
+  it('uses a separate factory for each seat', () => {
+    const createHostAvatar = vi.fn(() => new Group());
+    const createGuestAvatar = vi.fn(() => new Group());
+    seatAvatars(createSeats(), { createHostAvatar, createGuestAvatar });
+    expect(createHostAvatar).toHaveBeenCalledTimes(1);
+    expect(createGuestAvatar).toHaveBeenCalledTimes(1);
+  });
+
   it('colors the host and guest torsos differently', () => {
     const { host, guest } = seatAvatars(createSeats());
     const torsoColor = (avatar: Group): number =>
