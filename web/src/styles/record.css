@@ -4,7 +4,7 @@
    右上の #show-status（パート名・時計、高さ約46px）と重ならないよう、その下に置く */
 #record-indicator {
   position: fixed;
-  top: 56px;
+  top: calc(var(--tetsuko-space-2) + var(--tetsuko-status-height) + var(--tetsuko-space-1));
   right: var(--tetsuko-space-2);
   display: flex;
   flex-direction: column;

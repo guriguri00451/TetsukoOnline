@@ -1,3 +1,4 @@
+import { FLIP_CLASS, toggleMirrorFlip } from './app/mirrorFlip';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/lobby.css';
@@ -232,11 +233,9 @@ async function main(): Promise<void> {
   window.addEventListener('resize', resize);
 
   // 鏡像は表示（CSS）だけにかける。姿勢・展開のデータ側には触れない（TECH 3.2）
-  let isMirrored = false;
   window.addEventListener('keydown', (event) => {
     if (event.key.toLowerCase() !== MIRROR_KEY || event.repeat) return;
-    isMirrored = !isMirrored;
-    canvas.style.transform = isMirrored ? 'scaleX(-1)' : '';
+    toggleMirrorFlip(document.body);
   });
 
   let target: HeadTarget = createRestTarget();
@@ -365,7 +364,7 @@ async function main(): Promise<void> {
           ? stage.getLocalJawDropCm()
           : (previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.getJawDropCm() ?? 0),
         status,
-        isMirrored,
+        isMirrored: document.body.classList.contains(FLIP_CLASS),
         call: activeCall?.getDebugInfo(),
         show: session?.getShowDebugInfo() ?? undefined,
         record: session?.getRecordDebugInfo() ?? undefined,
