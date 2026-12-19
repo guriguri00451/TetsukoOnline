@@ -7,7 +7,7 @@ web/public/models/guest-parts.glb へ書き出す。ノード名は shared/src/g
 
 開いた .blend は保存しない（親子付け・縮小をするため）。階層：
   Guest（ルート）
-  ├─ Torso（X・Z だけ体型でスケールされる）… Body / Bottom / Top_<id>
+  ├─ Torso（X・Z だけ体型でスケールされる）… Body / Bottom / Top_<id> / HandAcc_<id>
   └─ Neck > Head … Hair_<id>（extras: hatLift）/ HeadAcc_<id> / EarAcc_<id>
                      └─ FaceAnchor … FaceAcc_<id>（canonical face の cm 座標のまま）
 """
@@ -29,7 +29,7 @@ FACE_ANCHOR_SCALE = (0.052, 0.045, 0.045)
 # Torso の中心軸（座面の中心）。体型の X・Z スケールはここを軸にかかる
 TORSO_PIVOT = Vector((0.0, -0.02, 0.0))
 
-TORSO_CHILD_PATTERN = re.compile(r"^(Body|Bottom|Top_)")
+TORSO_CHILD_PATTERN = re.compile(r"^(Body|Bottom|Top_|HandAcc_)")
 HEAD_CHILD_PATTERN = re.compile(r"^(Hair_|HeadAcc_|EarAcc_)")
 FACE_CHILD_PATTERN = re.compile(r"^FaceAcc_")
 

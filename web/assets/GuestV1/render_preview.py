@@ -75,7 +75,7 @@ def stand_in_face(coll, offset):
          bpy.data.materials["HairTie"])
 
 
-def assemble(coll, offset, hair="short", top="tshirt", head=None, face=None, ear=None):
+def assemble(coll, offset, hair="short", top="tshirt", head=None, face=None, ear=None, hand=None):
     offset = Vector(offset)
     parts = ["Body", "Bottom", f"Top_{top}", f"Hair_{hair}"]
     for name in parts:
@@ -86,6 +86,8 @@ def assemble(coll, offset, hair="short", top="tshirt", head=None, face=None, ear
         copy_part(f"HeadAcc_{head}", coll, offset + Vector((0, 0, lift)))
     if ear:
         copy_part(f"EarAcc_{ear}", coll, offset)
+    if hand:
+        copy_part(f"HandAcc_{hand}", coll, offset)
     if face:
         copy_part(f"FaceAcc_{face}", coll, offset, anchored=True)
     stand_in_face(coll, offset)
@@ -171,25 +173,30 @@ def main():
     # 2 行目：服（まだ古いまま）
     for i, top in enumerate(tops):
         assemble(coll, (i * CELL_W, 0, -CELL_H), hair="short", top=top)
-    # 3 行目：帽子類 5 種を short に（基準の位置）＋メガネ・イヤリング（まだ古いまま）
+    # 3 行目：帽子類 5 種を short に（基準の位置）＋メガネ 3 種
     for i, hat in enumerate(hats):
         assemble(coll, (i * CELL_W, 0, -2 * CELL_H), hair="short", top="tshirt", head=hat)
-    for i, acc in enumerate([dict(face="round_glasses"), dict(face="square_glasses"), dict(ear="hoop")]):
-        assemble(coll, ((5 + i) * CELL_W, 0, -2 * CELL_H), hair="short", top="jacket", **acc)
+    for i, glasses in enumerate(["round_glasses", "hana_megane", "star_sunglasses"]):
+        assemble(coll, ((5 + i) * CELL_W, 0, -2 * CELL_H), hair="short", top="tshirt", face=glasses)
     # 4 行目：全髪型に帽子が乗るか（hatLift の確認）
     combos = [("afro", "silkhat"), ("regent", "crown"), ("chonmage", "hardhat"), ("mohawk", "catears"),
               ("moriage", "partyhat"), ("bald", "silkhat"), ("afro", "crown")]
     for i, (hair, hat) in enumerate(combos):
         assemble(coll, (i * CELL_W, 0, -3 * CELL_H), hair=hair, top="shirt", head=hat)
+    # 5 行目：手に持つもの 5 種＋イヤリング 2 種
+    for i, hand in enumerate(["bouquet", "sensu", "mic", "temiyage", "bear"]):
+        assemble(coll, (i * CELL_W, 0, -4 * CELL_H), hair="short", top="tshirt", hand=hand)
+    for i, ear in enumerate(["hoop", "stud"]):
+        assemble(coll, ((5 + i) * CELL_W, 0, -4 * CELL_H), hair="short", top="tshirt", ear=ear)
 
     # 徹子と並べた比較（正面・3/4）。ほかの絵と重ならないよう下の方に置く
     pair_z = -20.0
-    assemble(coll, (0, 0, pair_z), hair="short", top="jacket", face="round_glasses", ear="hoop")
+    assemble(coll, (0, 0, pair_z), hair="short", top="jacket", face="round_glasses", ear="hoop", hand="bouquet")
     add_tetsuko_reference(coll, (1.4, 0, pair_z))
     for name, yaw in (("front", 0), ("three_quarter", 32)):
         shoot(cam, f"{OUT_DIR}/preview_{name}.jpg", (0.7, 0, pair_z + 1.0), 4.4, yaw, 1600, 1000)
-        # 8 列 × 4 行。ortho_scale は横幅。縦は 4 行（約 15m）＋余白
-    shoot(cam, f"{OUT_DIR}/preview_all.jpg", (3.5 * CELL_W, 0, -3.95), 16.8, 0, 2400, 2200)
+    # 8 列 × 5 行。ortho_scale は縦横の長い方（ここでは縦）。縦は 5 行（約 18m）＋余白
+    shoot(cam, f"{OUT_DIR}/preview_all.jpg", (3.5 * CELL_W, 0, -6.4), 18.2, 0, 2400, 2600)
     print("rendered preview_all")
 
 
