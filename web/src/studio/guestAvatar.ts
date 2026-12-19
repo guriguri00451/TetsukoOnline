@@ -28,12 +28,11 @@ import {
 } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { FACE_ANCHOR_SCALE } from './avatar';
-import { isGlb, type AvatarFetch, type AvatarParser } from './avatarModel';
+import type { AvatarFetch, AvatarParser } from './avatarModel';
+import { loadOptionalGlb, validateLoadedGlb } from './glbLoader';
 import { findRequiredNodes } from './nodes';
 
 export const GUEST_PARTS_URL = '/models/guest-parts.glb';
-
-const HTTP_NOT_FOUND = 404;
 
 /** 色を差し替えるマテリアル名（PLAN「設計の要点」）。これ以外のマテリアルは固定色 */
 const HAIR_MATERIAL = 'Hair';
@@ -101,33 +100,9 @@ export async function loadGuestPartsTemplate(
   fetchFn: AvatarFetch,
   parse: AvatarParser,
 ): Promise<Group | null> {
-  const response = await fetchFn(GUEST_PARTS_URL);
-  if (response.status === HTTP_NOT_FOUND) {
-    console.info(`${GUEST_PARTS_URL} が無いので仮パーツを使います`);
-    return null;
-  }
-  if (!response.ok) {
-    throw new Error(`${GUEST_PARTS_URL} の取得に失敗した（HTTP ${response.status}）`);
-  }
-  const bytes = await response.arrayBuffer();
-  if (!isGlb(bytes)) {
-    // SPA フォールバックは無いファイルにも index.html を 200 で返す
-    console.info(`${GUEST_PARTS_URL} が glb ではない（ファイルが無い）ので仮パーツを使います`);
-    return null;
-  }
-  let scene: Group;
-  try {
-    scene = (await parse(bytes)).scene;
-  } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    throw new Error(`${GUEST_PARTS_URL} を glb として読めない: ${reason}`, { cause });
-  }
-  try {
-    validateGuestParts(scene);
-  } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    throw new Error(`${GUEST_PARTS_URL} の約束を満たしていない: ${reason}`, { cause });
-  }
+  const scene = await loadOptionalGlb(GUEST_PARTS_URL, fetchFn, parse, '仮パーツを使います');
+  if (scene === null) return null;
+  validateLoadedGlb(GUEST_PARTS_URL, 'の約束を満たしていない', () => validateGuestParts(scene));
   return scene;
 }
 
