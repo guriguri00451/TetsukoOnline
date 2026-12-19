@@ -6,7 +6,7 @@ import {
   SKIN_COLORS,
   type GuestLook,
 } from '@tetsuko/shared';
-import { Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { Group, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import {
   applyGuestLook,
@@ -169,13 +169,68 @@ describe('applyGuestLook', () => {
     expect(glasses.parent).toBe(findRequiredNodes(avatar).faceAnchor);
   });
 
-  it('scales Torso in X and Z only and the root in Y only, cancelling it at Neck', () => {
+  it('scales Torso in X/Z by build and Y by height, leaving root and Neck unscaled', () => {
     const avatar = createGuestAvatarFactory(null)();
     applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, build: 2, height: 0 });
     const torso = avatar.getObjectByName('Torso') as Object3D;
-    expect(torso.scale.toArray()).toEqual([1.12, 1, 1.12]);
-    expect(avatar.scale.toArray()).toEqual([1, 0.8, 1]);
-    expect(findRequiredNodes(avatar).neck.scale.y * 0.8).toBeCloseTo(1);
+    expect(torso.scale.toArray()).toEqual([1.12, 0.8, 1.12]);
+    expect(avatar.scale.toArray()).toEqual([1, 1, 1]);
+  });
+
+  it.each([0, 1, 2] as const)('keeps root and Neck scale at 1 for height %i', (height) => {
+    const avatar = createGuestAvatarFactory(null)();
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height });
+    expect(avatar.scale.toArray()).toEqual([1, 1, 1]);
+    expect(findRequiredNodes(avatar).neck.scale.toArray()).toEqual([1, 1, 1]);
+  });
+
+  it('places the head at world height proportional to HEIGHT_SCALES', () => {
+    const avatar = createGuestAvatarFactory(null)();
+    const headY = (height: 0 | 1 | 2): number => {
+      applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height });
+      avatar.updateMatrixWorld(true);
+      return new Vector3().setFromMatrixPosition(findRequiredNodes(avatar).head.matrixWorld).y;
+    };
+    const normalY = headY(1);
+    expect(headY(0)).toBeCloseTo(normalY * 0.8);
+    expect(headY(2)).toBeCloseTo(normalY * 1.25);
+  });
+
+  it('does not accumulate Neck position across repeated and alternating heights', () => {
+    const avatar = createGuestAvatarFactory(null)();
+    const neck = findRequiredNodes(avatar).neck;
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height: 1 });
+    const baseY = neck.position.y;
+    for (const height of [2, 2, 0, 0, 2, 1, 0] as const) {
+      applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height });
+    }
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height: 2 });
+    expect(neck.position.y).toBeCloseTo(baseY * 1.25);
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height: 1 });
+    expect(neck.position.y).toBeCloseTo(baseY);
+  });
+
+  it.each([0, 2] as const)('keeps a rotated Head free of shear at height %i', (height) => {
+    const avatar = createGuestAvatarFactory(null)();
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height });
+    const head = findRequiredNodes(avatar).head;
+    head.rotation.set(0.5, 0, 0.4);
+    avatar.updateMatrixWorld(true);
+    const axes = [new Vector3(), new Vector3(), new Vector3()];
+    head.matrixWorld.extractBasis(axes[0] as Vector3, axes[1] as Vector3, axes[2] as Vector3);
+    expect(Math.abs((axes[0] as Vector3).dot(axes[1] as Vector3))).toBeLessThan(1e-6);
+    expect(Math.abs((axes[1] as Vector3).dot(axes[2] as Vector3))).toBeLessThan(1e-6);
+    expect(Math.abs((axes[0] as Vector3).dot(axes[2] as Vector3))).toBeLessThan(1e-6);
+  });
+
+  it('keeps hand accessories at unit world Y scale for every height', () => {
+    const avatar = createGuestAvatarFactory(null)();
+    for (const height of [0, 1, 2] as const) {
+      applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height, handAcc: 'mic' });
+      avatar.updateMatrixWorld(true);
+      const acc = avatar.getObjectByName('HandAcc_mic') as Object3D;
+      expect(new Vector3().setFromMatrixScale(acc.matrixWorld).y).toBeCloseTo(1);
+    }
   });
 
   it('gives the same result when applied repeatedly', () => {

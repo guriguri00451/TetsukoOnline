@@ -344,7 +344,9 @@ function liftHeadAccessories(avatar: Object3D, visibleHairName: string): void {
 
 /**
  * 見た目を反映する。毎回「全部消してから選んだものだけ付ける」ので、何回呼んでも結果は look だけで決まる。
- * 体型は Torso の X・Z のみ（Y を変えると首の位置が動く）、背はルートの一様スケール。
+ * 体型は Torso の X・Z、背は Torso の Y と Neck の位置だけで表す。
+ * ルートや Neck に非一様スケールを掛けると、Head を傾けたときに親子のスケールが打ち消し合わず
+ * 頭・顔・帽子がせん断変形するため、スケールを持たせるのは回転しない Torso だけにする。
  */
 export function applyGuestLook(avatar: Group, look: GuestLook): void {
   showOnly(avatar, HAIR_NODES, hairNode(look.hair));
@@ -363,12 +365,23 @@ export function applyGuestLook(avatar: Group, look: GuestLook): void {
   setColorByMaterialName(avatar, TOP_MATERIAL, (TOP_COLORS[look.topColor] as { hex: string }).hex);
   setColorByMaterialName(avatar, SKIN_MATERIAL, (SKIN_COLORS[look.skin] as { hex: string }).hex);
 
-  const buildScale = BUILD_SCALES[look.build] as number;
-  const torso = requireNode(avatar, TORSO_NODE);
-  torso.scale.set(buildScale, torso.scale.y, buildScale);
-  // 身長は縦だけ伸ばす（一様スケールだと横幅も増える）。
-  // Neck に逆スケールを掛け、頭・顔メッシュ・髪が縦に歪まないようにする
   const heightScale = HEIGHT_SCALES[look.height] as number;
-  avatar.scale.set(1, heightScale, 1);
-  findRequiredNodes(avatar).neck.scale.set(1, 1 / heightScale, 1);
+  const buildScale = BUILD_SCALES[look.build] as number;
+  avatar.scale.set(1, 1, 1);
+  const torso = requireNode(avatar, TORSO_NODE);
+  torso.scale.set(buildScale, heightScale, buildScale);
+  // 手持ち小物は Torso の子なので、Y の伸縮を打ち消して縦に潰れ・伸びしないようにする（回転しないのでせん断は出ない）
+  for (const id of HAND_ACC_IDS) {
+    requireNode(avatar, handAccNode(id)).scale.set(1, 1 / heightScale, 1);
+  }
+  // Neck は Torso の兄弟（ルート直下）なので Torso のスケールは掛からない。位置だけ身長に比例させる。
+  // 初回の位置を保存して、何度適用しても累積しないようにする
+  const neck = findRequiredNodes(avatar).neck;
+  neck.scale.set(1, 1, 1);
+  neck.userData[BASE_Y_KEY] ??= neck.position.y;
+  neck.position.y = (neck.userData[BASE_Y_KEY] as number) * heightScale;
+  // Head の Neck からのオフセットも同じ比率で動かし、頭の world 位置を身長に厳密に比例させる
+  const head = findRequiredNodes(avatar).head;
+  head.userData[BASE_Y_KEY] ??= head.position.y;
+  head.position.y = (head.userData[BASE_Y_KEY] as number) * heightScale;
 }
