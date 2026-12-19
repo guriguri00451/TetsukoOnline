@@ -114,3 +114,13 @@
 | 2026-12-19 | I5-02 | Sonnet | 1(2回目) | completed | close 前に積まれたタスクだけ捨てる世代方式を確認。統合後 lint/typecheck/test(709)/build 0 |
 | 2026-12-19 | I5-03 | Sonnet | 1 | completed | catch で releaseCameraStream し cameraStream=null。統合後 test(704)/build 0 |
 | 2026-12-19 | I4-02 | Sonnet | - | dispatched | I5-03 統合後の orch/issues-1219 から |
+| 2026-12-19 | I4-02 | Sonnet | 1 | completed | retargetGuestCamera/refreshGuestCamera を追加し、ゲスト席の applyGuestLook 2 箇所から呼ぶ。previewGuest は別アバターで CamGuest と無関係のため呼ばない。統合後 lint/typecheck/test(711)/build 0。#2/#4/#5 の全タスク完了。完了した 6 つの worker worktree は片付け済み（ブランチは残す） |
+
+## Issue コメント案（人間が投稿・クローズ。統合用ブランチ `orch/issues-1219`）
+
+**#2**：FaceTracker の `processFrame` 例外を try/catch し、`stop()` ＋ `onError` 通知に変更（`main.ts` で致命的エラー表示に接続）。onError は省略可（debugUnwrap.ts 互換、省略時 console.error）。`tracker.test.ts` 追加。lint/typecheck/test/build 通過。
+
+**#4**：身長は Torso の Y スケール＋ Neck/Head の位置（baseY×身長）で表現し、ルート・Neck は scale(1,1,1)。HandAcc_* は逆スケール。ゲスト見た目適用後に CamGuest を顔位置へ置き直す処理を追加。シアー無し・非累積のテスト追加。
+
+**#5**：(1) ShowRecorder.stop は onerror・stop() の throw・5 秒タイムアウトでも 1 回だけ resolve。(2) peer.ts は close() 前に積まれたタスクだけ捨てる世代方式（同じ peer で次のマッチをするため永久フラグにしない）、bitrate 失敗は warn で続行、send 例外は warn で false を返す。(3) 初期化失敗時に releaseCameraStream でカメラトラックを停止。各テスト追加。
+残った懸念：peer の close() 時点で実行中のタスクは、その後 SDP を送る可能性がある（実害は小さいので未対応）。
