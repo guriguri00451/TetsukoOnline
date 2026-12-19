@@ -1,13 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MediaPlayer, parseMediaConfig, type MediaConfig, type MediaFetchFn } from './media';
+import {
+  MEDIA_KEYS,
+  MediaPlayer,
+  parseMediaConfig,
+  type MediaConfig,
+  type MediaFetchFn,
+} from './media';
 
 const validConfig: MediaConfig = {
   opening: '/audio/op.wav',
   ending: '/audio/ending.wav',
+  countdown5sec: '/audio/countdown-5sec.wav',
+  countdown4: '/audio/countdown-4.wav',
+  countdown3: '/audio/countdown-3.wav',
+  countdown2: '/audio/countdown-2.wav',
+  countdown1: '/audio/countdown-1.wav',
 };
 
 describe('parseMediaConfig', () => {
-  it('2 つのキーが同一オリジンの絶対パスなら受け付ける', () => {
+  it('すべてのキーが同一オリジンの絶対パスなら受け付ける', () => {
     expect(parseMediaConfig(validConfig)).toEqual(validConfig);
   });
 
@@ -123,6 +134,6 @@ describe('MediaPlayer', () => {
         throw new Error('network down');
       }),
     ).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(MEDIA_KEYS.length);
   });
 });
