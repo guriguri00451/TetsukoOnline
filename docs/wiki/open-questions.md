@@ -16,7 +16,10 @@ generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-14T00:00:00Z }
 
 # 仕様
 
-- OP BGM の本番曲（それまでは仮の曲。[カンペ](/spec/cue-card-intro.md)）
+- OP BGM の本番曲（M4 の範囲外。それまでは仮の曲。[カンペ](/spec/cue-card-intro.md)）
+- 自作の体モデル（glb）の制作（M4 はローダーまで。[ノード名の約束](/tech/avatar-node-contract.md)）
+- セットのオリジナル化（M4 の範囲外。名称は変えないと決定済み。[リスク](/spec/risks.md)）
+- 独自ドメイン（公開するときに決める）
 - お題リストの中身（[番組構成](/spec/show-structure.md)）
 - 各コーナーの秒数（テストプレイで調整）
 - 番組中に「トップへ戻る」ボタンを置くか（[画面と遷移](/spec/screens.md)）

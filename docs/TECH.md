@@ -175,6 +175,15 @@ Blender で作る人とコードの間の取り決め。**この名前さえ守�
 
 仮モデルも同じ名前のノードを持たせ、コード側は常にこの名前で探す。
 
+**glb の置き場所と読み込み**（`web/src/studio/avatarModel.ts`）
+
+- 置き場所は `web/public/models/avatar.glb`（固定パス `/models/avatar.glb`）。ここに置くだけで仮モデルから差し替わる
+- モデルの座標：**原点は座面**、単位は m、Y-up。座ったポーズで作る
+- 必須ノードは `Neck`・`Head`・`FaceAnchor`。スタジオ側のノード（`CamWide` ほか・`SeatHost`/`SeatGuest`）はモデルに含めない
+- glb は起動時に 1 回だけ読み、プレビュー・司会席・ゲスト席の 3 体は `SkeletonUtils.clone` で複製する（骨も別物になる）。胴体の色分けは仮モデルだけで、glb は衣装で司会とゲストを見分ける
+- 「無い」の判定：HTTP が **404**、または**先頭 4 バイトが `glTF` でない**とき。Vite・Workers の SPA フォールバックは無いファイルにも `index.html` を 200 で返すので、ステータスだけでは判定できない。無いときは `console.info` を出して仮モデルで動く
+- 起動を止めるケース（黙って仮モデルに戻すと、差し替えの失敗に気づけないため）：404 以外の非 OK（500 など）／glb として読めない／必須ノードが無い（不足ノード名入りのエラー）
+
 ### 8.2 顔メッシュの描画
 
 - canonical face model のジオメトリに、相手の `<video>` から作った `VideoTexture` を貼る。`colorSpace = SRGBColorSpace`
@@ -197,7 +206,7 @@ Blender で作る人とコードの間の取り決め。**この名前さえ守�
 | TURN キー | ダッシュボードで発行 | Worker から認証情報を発行する API を呼ぶ（5.1） |
 | Secrets | `TURN_KEY_ID`、`TURN_KEY_API_TOKEN` | 本番は `wrangler secret put`、ローカルは `.dev.vars`（`.gitignore` に入れる） |
 
-- ドメインはハッカソン中は `*.workers.dev` のまま。独自ドメインは M4（公開準備）で決める
+- ドメインはハッカソン中は `*.workers.dev` のまま。独自ドメインは公開するときに決める（M4 の範囲外）
 - 環境は「ローカル」と「本番」の 2 つだけ。ステージングは作らない（`wrangler versions upload` でプレビュー URL を出せば足りる）
 
 ### 9.2 ローカル開発

@@ -21,7 +21,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-17T00:00:00Z }
 
 ```mermaid
 stateDiagram-v2
-  [*] --> 非対応: Chrome 以外
+  [*] --> 非対応: iOS・必要な機能なし
   [*] --> タイトル
   タイトル --> カメラ許可: はじめる
   カメラ許可 --> カメラが使えない: 拒否・デバイスなし
