@@ -88,5 +88,6 @@
 | 2026-12-19 | T-551 | Sonnet | 1 | completed | lint/typecheck/test(684)/build 成功を自分で確認。必要なテスト（古い形の拒否・HandAcc不足・Torsoの子・hatLift非加算・none・エディタ）あり。orch/m5-neta にマージ（統合用 worktree: ../m55-integration）。実 glb は T-554 待ち |
 | 2026-12-19 | T-552 | Sonnet | 1 | completed | preview_all.jpg を確認。regent を 1 回差し戻し→平たいキャップ状に変わり、リーゼントらしさは弱いが他の髪と区別できるので通過。人間確認項目に「regent の見え方」。hatLift: afro 0.5/regent 0.4/chonmage 0.4/mohawk 0.55/moriage 1.05。render_preview.py の HERE を __file__ 基準に修正（許容） |
 | 2026-12-19 | T-553 | Sonnet | 1 | completed | preview_all.jpg でメガネ3種・手の小物5種が見分けられ、手からのはみ出し無しと判断（マイクは細め・星サングラスは小さめ）。orch/m5-neta にマージ |
-| 2026-12-19 | T-554 | Sonnet | 1,2 | needs-human-review | preview_all.jpg で服7種を見分けられると判断。glb 1.13MB・19,898 三角形。ワーカーの一時テスト（全ID・hatLift・294組）成功・削除済み。統合後 lint/typecheck/test(684)/build 成功。人間確認：パーツ切替・寄りカメラ・鼻メガネと顔映像・regentの見え方。Blender はコマンドライン実行（MCP 不使用） |
+| 2026-12-19 | T-554 | Sonnet | 1,2,3 | completed(人間確認済み) | preview_all.jpg で服7種を見分けられると判断。glb 1.13MB・19,898 三角形。ワーカーの一時テスト（全ID・hatLift・294組）成功・削除済み。統合後 lint/typecheck/test(684)/build 成功。人間確認：パーツ切替・寄りカメラ・鼻メガネと顔映像・regentの見え方。Blender はコマンドライン実行（MCP 不使用） |
 | 2026-12-19 | T-555 | Sonnet | 1 | completed | docs 7 ファイル。古い ID の grep 0 件、lint 成功。orch/m5-neta にマージ。M5.5 全タスク完了（T-554 は人間確認待ち） |
+| 2026-12-19 | M5.5 | 人間 | 3 | OK | 人間が `/` のゲストプレビューで目視確認。M5.5 完了。統合用ブランチ orch/m5-neta（main へのマージは人間） |
