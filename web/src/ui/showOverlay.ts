@@ -3,6 +3,8 @@ import type { SegmentKind } from '../show/timeline';
 import { pickFlowerColors } from './flowerColors';
 
 export const SHOW_TITLE = '徹子の部屋オンライン';
+/** エンディングの謝辞。画面側（index.html の #show-ending-text）と録画テロップで同じ文言 */
+export const ENDING_TEXT = 'ご出演ありがとうございました';
 export const SHOW_LOGO_URL = '/images/logo.png';
 
 /** 番組ロゴの img 要素。差し替えは public/images/logo.png と SHOW_LOGO_URL */

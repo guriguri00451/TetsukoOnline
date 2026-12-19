@@ -1,13 +1,54 @@
-import { SHOW_LOGO_URL, SHOW_TITLE, type ShowOverlayState } from '../ui/showOverlay';
+import { ENDING_TEXT, SHOW_LOGO_URL, SHOW_TITLE, type ShowOverlayState } from '../ui/showOverlay';
 
 export const RECORD_WIDTH = 1280;
 export const RECORD_HEIGHT = 720;
 
-// 配色・フォントは index.html の #show 系 CSS に合わせる（半透明の黒帯 + 白文字）
-const FONT_FAMILY = 'sans-serif';
-const BAND_COLOR = 'rgba(0, 0, 0, 0.65)';
-const TEXT_COLOR = '#fff';
-const ENDING_TEXT = 'ご出演ありがとうございました';
+export interface TelopStyle {
+  ink: string;
+  gold: string;
+  glass: string;
+  cream: string;
+  woodDark: string;
+  fontTitle: string;
+}
+
+// tokens.css を読めないとき（テスト・読み込み前）の値。生の色コードはここだけに置く
+const FALLBACK_TELOP_STYLE: TelopStyle = {
+  ink: '#3b2a20',
+  gold: '#b9975b',
+  glass: 'rgba(255, 241, 220, 0.72)',
+  cream: '#fff1dc',
+  woodDark: '#5a2e22',
+  fontTitle: "'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho', serif",
+};
+
+const TOKEN_NAMES: Record<keyof TelopStyle, string> = {
+  ink: '--tetsuko-ink',
+  gold: '--tetsuko-gold',
+  glass: '--tetsuko-glass',
+  cream: '--tetsuko-cream',
+  woodDark: '--tetsuko-wood-dark',
+  fontTitle: '--tetsuko-font-title',
+};
+
+/** CSS カスタムプロパティから配色を読む。空文字のものはフォールバック値にする */
+export function readTelopStyle(read: (name: string) => string): TelopStyle {
+  const style = { ...FALLBACK_TELOP_STYLE };
+  for (const key of Object.keys(TOKEN_NAMES) as (keyof TelopStyle)[]) {
+    const value = read(TOKEN_NAMES[key]).trim();
+    if (value !== '') style[key] = value;
+  }
+  return style;
+}
+
+function readTelopStyleFromDocument(): TelopStyle {
+  if (typeof document === 'undefined') return { ...FALLBACK_TELOP_STYLE };
+  const computed = getComputedStyle(document.documentElement);
+  return readTelopStyle((name) => computed.getPropertyValue(name));
+}
+
+const CARD_RADIUS = 8;
+const CARD_BORDER_PX = 2;
 
 const MARGIN = 24;
 const SEGMENT_FONT_PX = 28;
@@ -89,6 +130,7 @@ export class RecordingCompositor {
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
   private readonly logo: (CanvasImageSource & LogoImage) | null;
+  private readonly style: TelopStyle;
 
   /** テストでは 2D コンテキストのフェイクを持つ canvas を渡す */
   constructor(
@@ -102,6 +144,8 @@ export class RecordingCompositor {
     this.canvas = canvas;
     this.context = context;
     this.logo = logo;
+    // 描画のたびに getComputedStyle を呼ばないよう、構築時に 1 回だけ読む
+    this.style = readTelopStyleFromDocument();
   }
 
   captureStream(fps: number): MediaStream {
@@ -145,7 +189,19 @@ export class RecordingCompositor {
   }
 
   private setFont(px: number, isBold = false): void {
-    this.context.font = `${isBold ? 'bold ' : ''}${px}px ${FONT_FAMILY}`;
+    this.context.font = `${isBold ? 'bold ' : ''}${px}px ${this.style.fontTitle}`;
+  }
+
+  /** 画面側のガラス帯（クリーム地＋金の縁）を角丸矩形で近似する */
+  private fillCard(x: number, y: number, width: number, height: number): void {
+    const ctx = this.context;
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, CARD_RADIUS);
+    ctx.fillStyle = this.style.glass;
+    ctx.fill();
+    ctx.lineWidth = CARD_BORDER_PX;
+    ctx.strokeStyle = this.style.gold;
+    ctx.stroke();
   }
 
   private drawSegmentLabel(label: string): void {
@@ -153,9 +209,8 @@ export class RecordingCompositor {
     this.setFont(SEGMENT_FONT_PX);
     const width = ctx.measureText(label).width + 24;
     const height = SEGMENT_FONT_PX + 16;
-    ctx.fillStyle = BAND_COLOR;
-    ctx.fillRect(MARGIN, MARGIN, width, height);
-    ctx.fillStyle = TEXT_COLOR;
+    this.fillCard(MARGIN, MARGIN, width, height);
+    ctx.fillStyle = this.style.ink;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, MARGIN + 12, MARGIN + height / 2);
@@ -171,7 +226,7 @@ export class RecordingCompositor {
       );
       const width = logo.naturalWidth * scale;
       const height = logo.naturalHeight * scale;
-      ctx.shadowColor = '#000';
+      ctx.shadowColor = this.style.woodDark;
       ctx.shadowBlur = 8;
       ctx.drawImage(logo, (RECORD_WIDTH - width) / 2, MARGIN, width, height);
       ctx.shadowBlur = 0;
@@ -181,9 +236,9 @@ export class RecordingCompositor {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     // 映像の上に直接載せるので、CSS の text-shadow 相当で縁を付ける
-    ctx.shadowColor = '#000';
+    ctx.shadowColor = this.style.woodDark;
     ctx.shadowBlur = 8;
-    ctx.fillStyle = TEXT_COLOR;
+    ctx.fillStyle = this.style.cream;
     ctx.fillText(SHOW_TITLE, RECORD_WIDTH / 2, MARGIN + TITLE_FONT_PX);
     ctx.shadowBlur = 0;
   }
@@ -199,9 +254,8 @@ export class RecordingCompositor {
     const height = lineHeight * lines.length + CARD_PADDING_Y * 2;
     const left = (RECORD_WIDTH - width) / 2;
     const top = RECORD_HEIGHT - CARD_BOTTOM - height;
-    ctx.fillStyle = BAND_COLOR;
-    ctx.fillRect(left, top, width, height);
-    ctx.fillStyle = TEXT_COLOR;
+    this.fillCard(left, top, width, height);
+    ctx.fillStyle = this.style.ink;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     lines.forEach((line, index) => {
@@ -216,9 +270,8 @@ export class RecordingCompositor {
     const height = TOPIC_FONT_PX + CARD_PADDING_Y * 2;
     const left = (RECORD_WIDTH - width) / 2;
     const top = RECORD_HEIGHT - CARD_BOTTOM - height;
-    ctx.fillStyle = BAND_COLOR;
-    ctx.fillRect(left, top, width, height);
-    ctx.fillStyle = TEXT_COLOR;
+    this.fillCard(left, top, width, height);
+    ctx.fillStyle = this.style.ink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(ENDING_TEXT, RECORD_WIDTH / 2, top + height / 2);
