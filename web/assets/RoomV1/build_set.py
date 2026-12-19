@@ -426,10 +426,10 @@ def textured_material(name, tex_name, rough, normal_strength):
 if TEXTURES:
     # 元の単色マテリアル -> (画像名, 1タイルの幅 m, 粗さ, 法線の強さ, 画像の高さ/幅)
     TEXTURED = {
-        FLOOR: ("floor", 1.6, 0.55, 0.8, 1.0),
-        CARPET: ("carpet", 1.0, 1.0, 1.0, 1.0),
-        WALL: ("wall", 2.0, 0.9, 0.6, 1.0),
-        UPHOL: ("upholstery", 0.5, 0.95, 1.0, 1.5),
+        FLOOR: ("floor", 3.2, 0.55, 0.8, 1.0),
+        CARPET: ("carpet", 2.0, 1.0, 1.0, 1.0),
+        WALL: ("wall", 4.0, 0.9, 0.6, 1.0),
+        UPHOL: ("upholstery", 1.0, 0.95, 1.0, 1.5),
     }
     replacement = {src: textured_material(src.name + "_tex", spec[0], spec[2], spec[3]) for src, spec in TEXTURED.items()}
     for o in bpy.data.objects:
