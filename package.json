@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "start": "bash scripts/start.sh",
+    "start:tunnel": "bash scripts/start-tunnel.sh",
     "dev": "npm run dev -w web",
     "dev:worker": "npm run dev -w worker",
     "generate:audio": "node scripts/generate-placeholder-audio.mjs",
