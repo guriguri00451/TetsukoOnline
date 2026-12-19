@@ -372,8 +372,35 @@ describe('ShowRunner ゲストの入場', () => {
 
     runner.tick(20_000);
     runner.levels(0.5, 0, 20_000);
-    runner.levels(0.5, 0, 21_000);
+    // 着席の同期から MIN_CUT_HOLD_MS（3 秒）は切り替えない
+    runner.levels(0.5, 0, 23_100);
 
     expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('host');
+  });
+
+  it('着席完了の直前までは director の内部カットが wide のまま', () => {
+    const { runner } = createHostWithLongOpening();
+    runner.start(0);
+    runner.tick(17_999);
+
+    expect(runner.getDebugInfo()?.cut).toBe('wide');
+  });
+
+  it('着席完了で director の内部カットも guest にそろう', () => {
+    const { runner } = createHostWithLongOpening();
+    runner.start(0);
+    runner.tick(18_000);
+
+    expect(runner.getDebugInfo()?.cut).toBe('guest');
+  });
+
+  it('そろえたあと両者が無音のままなら、保持時間が過ぎて wide に戻る', () => {
+    const { runner, outputs } = createHostWithLongOpening();
+    runner.start(0);
+    runner.tick(18_000);
+    runner.levels(0, 0, 18_100);
+    runner.levels(0, 0, 21_100);
+
+    expect(outputs.scene.setCameraCut).toHaveBeenLastCalledWith('wide');
   });
 });

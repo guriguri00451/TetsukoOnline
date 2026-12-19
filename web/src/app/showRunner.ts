@@ -1,5 +1,6 @@
 import { LIVE_CAPTION_MAX_LENGTH, type PeerMessage, type Role } from '@tetsuko/shared';
 import type { CameraCut } from '../show/cameraDirector';
+import { SEATED_MS } from '../show/guestEntrance';
 import { isOpeningCameraActive } from '../show/openingCamera';
 import type { MediaKey } from '../show/media';
 import {
@@ -73,6 +74,7 @@ export interface ShowDebugInfo {
 export class ShowRunner {
   private state: ShowState;
   private readonly live = new LiveCaptions();
+  private hasSyncedSeatedCut = false;
 
   constructor(private readonly options: ShowRunnerOptions) {
     this.state = createShowState({
@@ -86,13 +88,20 @@ export class ShowRunner {
   }
 
   start(nowMs: number): void {
+    this.hasSyncedSeatedCut = false;
     this.dispatch({ type: 'start', nowMs });
   }
 
   /** 毎フレーム呼ぶ。状態を進めたあと、表示も更新する */
   tick(nowMs: number): void {
     this.dispatch({ type: 'tick', nowMs });
-    this.options.outputs.entrance?.update(this.openingElapsedMs(nowMs));
+    const openingElapsedMs = this.openingElapsedMs(nowMs);
+    this.options.outputs.entrance?.update(openingElapsedMs);
+    // 着席後は entrance が画面を guest カットにするので、director の内部カットも合わせる（1 回だけ）
+    if (!this.hasSyncedSeatedCut && openingElapsedMs !== null && openingElapsedMs >= SEATED_MS) {
+      this.hasSyncedSeatedCut = true;
+      this.dispatch({ type: 'sync-cut', cut: 'guest', nowMs });
+    }
     this.render(nowMs);
   }
 
@@ -134,6 +143,7 @@ export class ShowRunner {
 
   /** スキップ・相手の退出・トップへ戻るとき。以降は次の start まで古いメッセージを無視する */
   reset(): void {
+    this.hasSyncedSeatedCut = false;
     this.dispatch({ type: 'reset' });
     this.options.outputs.recognizer?.setEnabled(false);
     this.live.clear();

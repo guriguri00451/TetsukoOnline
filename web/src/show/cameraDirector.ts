@@ -38,6 +38,19 @@ export class CameraDirector {
   /** 初期の wide は保持時間の対象外にするため null。 */
   private lastCutAtMs: number | null = null;
 
+  /**
+   * 画面のカットが director の判断以外（OP のカメラパス終了後の固定カット切り替えなど）で
+   * 変わったときに、内部の現在カットをそろえる。そろえないと、画面は guest なのに内部は wide のままで、
+   * 両者無音（＝判定が wide）でも「変化なし」と扱われて寄りが続いてしまう。
+   * 切り替え直後に戻らないよう、保持時間はここから数える
+   */
+  syncCut(cut: CameraCut, nowMs: number): void {
+    this.currentCut = cut;
+    this.candidate = cut;
+    this.candidateSinceMs = nowMs;
+    this.lastCutAtMs = nowMs;
+  }
+
   /** カットが変わるときだけ新しいカットを返す。変わらなければ null。 */
   update({ hostLevel, guestLevel, nowMs, isSuspended = false }: CameraLevels): CameraCut | null {
     if (isSuspended) return null;
