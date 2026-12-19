@@ -174,3 +174,4 @@
 | 2026-12-20 | I14-D1 | Sonnet | - | 実行中 | 型エラーのない 4e9310e から起動 |
 | 2026-12-20 | I14-C（修正） | Sonnet | 1 | 完了 | 原因は typecheck の出力を tail で切って終了コードを見落としたこと。統合ブランチで lint・typecheck・test（855）・build すべて 0 |
 | 2026-12-20 | I14-D1 | Sonnet | 1 | 完了 | 統合ブランチで lint・typecheck・test（871）・build すべて 0。マージ済み |
+| 2026-12-20 | I14-D2 | Sonnet | 1 | 完了 | 統合ブランチで lint・typecheck・test・build すべて 0。guest カット座標は cameras.ts が非公開のため定数に写しテストで照合（E1 以降で export 化を検討） |
