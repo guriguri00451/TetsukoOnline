@@ -79,3 +79,4 @@
 | 2026-12-19 | T-405 | Sonnet | 1 | completed | docs 9 ファイルのみ。TECH 8.1 の glb 記述を確認。lint 成功、grep 残り 0 件。TECH 9.1 の独自ドメイン記述も「公開時に決める」に変更（範囲内の整合） |
 | 2026-12-19 | T-501 | Sonnet | 1 | completed | shared/guestLook.ts と guest:look。統合後 lint/typecheck/test(643) 成功。README (1).md の prettier 警告は M4 未コミット分のコミット由来なので整形して解消 |
 | 2026-12-19 | T-504 | Sonnet | 1 | needs-human-review | lookStorage/lookEditor を確認（innerHTML 無し）。統合後 lint/typecheck/test(656)/build 成功。見た目は T-506 で確認 |
+| 2026-12-19 | T-503 | Sonnet | 1 | completed | guestAvatar.ts（複製時にマテリアルも複製）・seats/scene の factory 分離を確認。統合後 lint/typecheck/test(671)/build 成功。scene.ts の旧 createAvatar オプションは互換で残存→T-506 で main.ts を移したら削除 |
