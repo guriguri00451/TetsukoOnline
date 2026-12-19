@@ -1,33 +1,42 @@
-/* アバターのプレビューは画面中央に出るので、フォームは上寄せにして重ならないようにする */
+/* アバターのプレビューは画面中央に出るので、フォームは上寄せにして重ならないようにする。
+   パネルの見た目は base.css の .tk-panel（--flat）。ここは配置と中身だけ */
 #lobby {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
-  font: 14px/1.5 sans-serif;
-  color: #fff;
+  background: var(--tetsuko-shadow);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tetsuko-ink);
 }
 #lobby-form,
 #lobby-waiting {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 12px;
+  gap: var(--tetsuko-space-2);
+  margin-top: var(--tetsuko-space-3);
   width: 360px;
   max-width: calc(100% - 32px);
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.75);
-  border-radius: 8px;
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
 }
 #lobby p {
   margin: 0;
 }
 #lobby fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tetsuko-space-2);
   margin: 0;
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+  padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+  border: 1px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+}
+#lobby legend {
+  padding: 0 var(--tetsuko-space-1);
+  font-size: 12px;
 }
 #lobby label {
   display: block;
@@ -35,34 +44,92 @@
 #lobby input[type='text'] {
   box-sizing: border-box;
   width: 100%;
+  min-height: 36px;
+  padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
+  font: inherit;
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border: 1px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+}
+#lobby input[type='text']:focus-visible {
+  outline: 2px solid var(--tetsuko-gold);
+  outline-offset: 1px;
 }
 #lobby-errors {
-  margin-top: 6px;
-  color: #ffb4b4;
+  margin-top: var(--tetsuko-space-1);
+  color: var(--tetsuko-red);
   font-size: 12px;
   white-space: pre-line;
 }
 #preview-role {
   display: flex;
-  gap: 8px;
+  gap: var(--tetsuko-space-2);
 }
 #preview-role button {
   flex: 1;
-  cursor: pointer;
 }
+/* 選択中は金の枠＋太字（色だけに頼らない） */
 #preview-role button[aria-pressed='true'] {
-  font-weight: bold;
-  outline: 2px solid #fff;
+  font-weight: 800;
+  background: var(--tetsuko-sofa);
+  border-color: var(--tetsuko-gold);
+  box-shadow: 0 0 0 2px var(--tetsuko-gold);
 }
 #lobby-buttons {
   display: flex;
-  gap: 8px;
+  gap: var(--tetsuko-space-2);
 }
 #lobby-buttons button {
   flex: 1;
+  padding-inline: var(--tetsuko-space-2);
+}
+#lobby-waiting {
+  align-items: center;
+  text-align: center;
 }
 #lobby-skip {
   position: fixed;
   right: 16px;
   bottom: 16px;
+}
+
+/* 待機中の隅の花飾り。色は lobbyScreen.ts が --flower-color に入れる（表示のたびに変わる） */
+#lobby-flowers {
+  position: absolute;
+  left: var(--tetsuko-space-3);
+  bottom: var(--tetsuko-space-3);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--tetsuko-space-2);
+  pointer-events: none;
+}
+.lobby-flower {
+  --flower-size: 44px;
+  position: relative;
+  width: var(--flower-size);
+  height: var(--flower-size);
+  /* 花びら 5 枚を円形に並べる代わりに、放射状グラデーションで花の輪郭を作る */
+  background:
+    radial-gradient(circle at 50% 50%, var(--tetsuko-gold-light) 0 22%, transparent 23%),
+    radial-gradient(circle at 50% 18%, var(--flower-color) 0 24%, transparent 25%),
+    radial-gradient(circle at 82% 42%, var(--flower-color) 0 24%, transparent 25%),
+    radial-gradient(circle at 70% 80%, var(--flower-color) 0 24%, transparent 25%),
+    radial-gradient(circle at 30% 80%, var(--flower-color) 0 24%, transparent 25%),
+    radial-gradient(circle at 18% 42%, var(--flower-color) 0 24%, transparent 25%);
+  filter: drop-shadow(0 2px 3px var(--tetsuko-shadow));
+}
+.lobby-flower:nth-child(2) {
+  --flower-size: 32px;
+}
+.lobby-flower:nth-child(3) {
+  --flower-size: 24px;
+}
+@media (max-width: 480px) {
+  #lobby-buttons {
+    flex-direction: column;
+  }
+  .lobby-flower {
+    --flower-size: 32px;
+  }
 }

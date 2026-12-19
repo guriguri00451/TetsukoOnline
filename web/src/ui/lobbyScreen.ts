@@ -1,4 +1,5 @@
 import type { Role } from '@tetsuko/shared';
+import { pickFlowerColors } from './flowerColors';
 import { validateGuestProfile, type GuestProfileResult } from './lobbyForm';
 
 export type LobbyState = 'form' | 'waiting' | 'in-call';
@@ -19,6 +20,7 @@ export interface LobbyScreen {
   waitingText: HTMLElement;
   cancelButton: HTMLButtonElement;
   skipButton: HTMLButtonElement;
+  flowers: HTMLElement;
 }
 
 function requireElement<T extends HTMLElement>(id: string): T {
@@ -41,6 +43,7 @@ export function getLobbyScreen(): LobbyScreen {
     waitingText: requireElement('lobby-waiting-text'),
     cancelButton: requireElement<HTMLButtonElement>('lobby-cancel'),
     skipButton: requireElement<HTMLButtonElement>('lobby-skip'),
+    flowers: requireElement('lobby-flowers'),
   };
 }
 
@@ -54,8 +57,22 @@ export function waitingMessage(role: Role): string {
   return role === 'host' ? 'ゲストを探しています…' : `${HOST_NAME}を探しています…`;
 }
 
-/** 3 状態のうち該当する要素だけを出す */
-export function setLobbyState(screen: LobbyScreen, state: LobbyState): void {
+/**
+ * 3 状態のうち該当する要素だけを出す。
+ * 待機画面を出すたびに花の色を引き直す（random はテストで固定するための引数）。
+ */
+export function setLobbyState(
+  screen: LobbyScreen,
+  state: LobbyState,
+  random: () => number = Math.random,
+): void {
+  if (state === 'waiting') {
+    const petals = Array.from(screen.flowers.children) as HTMLElement[];
+    pickFlowerColors(random, petals.length).forEach((color, index) => {
+      petals[index]?.style.setProperty('--flower-color', color);
+    });
+  }
+  screen.flowers.hidden = state !== 'waiting';
   screen.root.hidden = state === 'in-call';
   screen.form.hidden = state !== 'form';
   screen.waiting.hidden = state !== 'waiting';
