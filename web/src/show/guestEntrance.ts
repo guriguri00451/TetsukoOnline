@@ -65,15 +65,38 @@ export const ENTRANCE_PATH: readonly Point2[] = [
 /** 着席動作中の y。アバターの原点は座面なので歩行中も座面の高さのまま（立ち姿の足は Walk クリップ側で下がる） */
 const ORIGIN_Y = SEAT_LAYOUT.guest.position[1];
 
-function pathLengthM(path: readonly Point2[]): number {
-  let total = 0;
-  for (let i = 1; i < path.length; i++) {
-    total += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
-  }
-  return total;
+interface Leg {
+  from: Point2;
+  to: Point2;
+  startM: number;
+  endM: number;
+  /** yaw 0 は +Z、+yaw は +X 側へ回る（Object3D.rotation.y と同じ） */
+  headingRad: number;
 }
 
-export const PATH_LENGTH_M = pathLengthM(ENTRANCE_PATH);
+/** 添字アクセスを避けて（noUncheckedIndexedAccess）、隣り合う 2 点を区間にする */
+function toLegs(path: readonly Point2[]): Leg[] {
+  let travelledM = 0;
+  return path.flatMap((from, i) => {
+    const to = path[i + 1];
+    if (to === undefined) return [];
+    const startM = travelledM;
+    travelledM += Math.hypot(to[0] - from[0], to[1] - from[1]);
+    return [
+      {
+        from,
+        to,
+        startM,
+        endM: travelledM,
+        headingRad: Math.atan2(to[0] - from[0], to[1] - from[1]),
+      },
+    ];
+  });
+}
+
+const LEGS = toLegs(ENTRANCE_PATH);
+
+export const PATH_LENGTH_M = LEGS.reduce((total, leg) => total + (leg.endM - leg.startM), 0);
 
 /**
  * 歩く速さ（m/s）。一定で、入場開始から SitDown 開始までちょうど経路を歩き切る値。
@@ -95,68 +118,61 @@ function wrapToPi(angle: number): number {
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }
 
-function segmentHeadings(path: readonly Point2[]): number[] {
-  // yaw 0 は +Z、+yaw は +X 側へ回る（Object3D.rotation.y と同じ）
-  return path.slice(1).map((end, i) => Math.atan2(end[0] - path[i][0], end[1] - path[i][1]));
-}
-
 interface YawKey {
   distanceM: number;
   yawRad: number;
 }
 
+/** 区間の向きを基に、角の前後・到着前に向きを変えるキーを並べる（角度は未展開） */
+function rawYawKeys(): YawKey[] {
+  return LEGS.flatMap((leg, i): YawKey[] => {
+    const start: YawKey[] = i === 0 ? [{ distanceM: 0, yawRad: leg.headingRad }] : [];
+    const next = LEGS[i + 1];
+    if (next === undefined) {
+      return [
+        ...start,
+        { distanceM: leg.endM - SEAT_TURN_M, yawRad: leg.headingRad },
+        { distanceM: leg.endM, yawRad: SEAT_LAYOUT.guest.yawRad },
+      ];
+    }
+    return [
+      ...start,
+      { distanceM: leg.endM - CORNER_BLEND_M, yawRad: leg.headingRad },
+      { distanceM: leg.endM + CORNER_BLEND_M, yawRad: next.headingRad },
+    ];
+  });
+}
+
 /** 最短回りで連続になるよう、前のキーとの差を -π..π にして足し上げる */
-function buildYawKeys(path: readonly Point2[]): YawKey[] {
-  const headings = segmentHeadings(path);
-  const rawKeys: YawKey[] = [{ distanceM: 0, yawRad: headings[0] }];
-  let travelledM = 0;
-  for (let i = 0; i < headings.length - 1; i++) {
-    travelledM += Math.hypot(path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]);
-    rawKeys.push(
-      { distanceM: travelledM - CORNER_BLEND_M, yawRad: headings[i] },
-      { distanceM: travelledM + CORNER_BLEND_M, yawRad: headings[i + 1] },
-    );
-  }
-  const totalM = pathLengthM(path);
-  rawKeys.push(
-    { distanceM: totalM - SEAT_TURN_M, yawRad: headings[headings.length - 1] },
-    { distanceM: totalM, yawRad: SEAT_LAYOUT.guest.yawRad },
-  );
-  let unwrapped = rawKeys[0].yawRad;
-  return rawKeys.map((key, i) => {
-    if (i > 0) unwrapped += wrapToPi(key.yawRad - rawKeys[i - 1].yawRad);
+function buildYawKeys(): YawKey[] {
+  let previousRaw: number | undefined;
+  let unwrapped = 0;
+  return rawYawKeys().map((key) => {
+    unwrapped =
+      previousRaw === undefined ? key.yawRad : unwrapped + wrapToPi(key.yawRad - previousRaw);
+    previousRaw = key.yawRad;
     return { distanceM: key.distanceM, yawRad: unwrapped };
   });
 }
 
-const YAW_KEYS = buildYawKeys(ENTRANCE_PATH);
+const YAW_KEYS = buildYawKeys();
 
 function yawAtDistance(distanceM: number): number {
-  const keys = YAW_KEYS;
-  if (distanceM <= keys[0].distanceM) return wrapToPi(keys[0].yawRad);
-  for (let i = 1; i < keys.length; i++) {
-    if (distanceM <= keys[i].distanceM) {
-      const span = keys[i].distanceM - keys[i - 1].distanceM;
-      const t = span === 0 ? 1 : smoothstep((distanceM - keys[i - 1].distanceM) / span);
-      return wrapToPi(keys[i - 1].yawRad + (keys[i].yawRad - keys[i - 1].yawRad) * t);
-    }
+  for (const [i, to] of YAW_KEYS.entries()) {
+    const from = YAW_KEYS[i - 1];
+    if (from === undefined || distanceM > to.distanceM) continue;
+    const span = to.distanceM - from.distanceM;
+    const t = span === 0 ? 1 : smoothstep((distanceM - from.distanceM) / span);
+    return wrapToPi(from.yawRad + (to.yawRad - from.yawRad) * t);
   }
-  return wrapToPi(keys[keys.length - 1].yawRad);
+  return wrapToPi(SEAT_LAYOUT.guest.yawRad);
 }
 
 function positionAtDistance(distanceM: number): Point2 {
-  let remainingM = Math.max(0, distanceM);
-  for (let i = 1; i < ENTRANCE_PATH.length; i++) {
-    const [fromX, fromZ] = ENTRANCE_PATH[i - 1];
-    const [toX, toZ] = ENTRANCE_PATH[i];
-    const lengthM = Math.hypot(toX - fromX, toZ - fromZ);
-    if (remainingM <= lengthM) {
-      const t = remainingM / lengthM;
-      return [fromX + (toX - fromX) * t, fromZ + (toZ - fromZ) * t];
-    }
-    remainingM -= lengthM;
-  }
-  return SEAT;
+  const leg = LEGS.find((candidate) => distanceM <= candidate.endM);
+  if (leg === undefined) return SEAT;
+  const t = Math.max(0, (distanceM - leg.startM) / (leg.endM - leg.startM));
+  return [leg.from[0] + (leg.to[0] - leg.from[0]) * t, leg.from[1] + (leg.to[1] - leg.from[1]) * t];
 }
 
 /** 着席動作中・着席後は座面に固定。SitDown の終端が着席位置に合うよう、体の沈みはクリップ側が持つ */
