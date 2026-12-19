@@ -88,6 +88,13 @@ export function syncLobbyForm(
   isBusy: boolean,
   role: Role,
 ): GuestProfileResult {
+  if (role === 'host') {
+    screen.guestFields.hidden = true;
+    screen.rolePanel.hidden = true;
+    screen.startButton.disabled = isBusy;
+    // 戻り値はゲスト用。司会では呼び出し側が使わないので検証せず空のプロフィールを返す
+    return { ok: true, value: { name: '', title: '', intro: '' } };
+  }
   const result = validateGuestProfile({
     name: screen.nameInput.value,
     title: screen.titleInput.value,
