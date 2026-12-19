@@ -103,16 +103,16 @@
       </div>
     </div>
     <div id="entry-unsupported" class="entry-screen" hidden>
-      <div class="entry-panel">
-        <h2>このブラウザでは遊べません</h2>
+      <div class="entry-panel tk-panel">
+        <h2 class="entry-heading">このブラウザでは遊べません</h2>
         <p id="entry-unsupported-reason"></p>
       </div>
     </div>
     <div id="entry-title" class="entry-screen" hidden>
-      <div class="entry-panel">
-        <h1 id="entry-title-name"></h1>
+      <div class="entry-panel tk-panel">
+        <h1 id="entry-title-name" class="tk-title"></h1>
         <p>知らない人と、顔と声だけでつながる 3 分間のトーク番組です。</p>
-        <h2>ご利用にあたって</h2>
+        <h2 class="entry-heading">ご利用にあたって</h2>
         <ul>
           <li>知らない人とランダムにつながります</li>
           <li>相手に届くのは顔だけです</li>
@@ -120,23 +120,23 @@
           <li>録画は双方が OK のときだけ行います</li>
         </ul>
         <p>イヤホン推奨（BGM がマイクに回り込むのを防ぐため）</p>
-        <button type="button" id="entry-start">はじめる</button>
+        <button type="button" id="entry-start" class="tk-button">はじめる</button>
       </div>
     </div>
     <div id="entry-camera-request" class="entry-screen" hidden>
-      <div class="entry-panel">
-        <h2>カメラを使います</h2>
+      <div class="entry-panel tk-panel">
+        <h2 class="entry-heading">カメラを使います</h2>
         <p>ブラウザの許可ダイアログで、カメラを「許可」してください。</p>
       </div>
     </div>
     <div id="entry-camera-error" class="entry-screen" hidden>
-      <div class="entry-panel">
-        <h2 id="entry-camera-error-title"></h2>
+      <div class="entry-panel tk-panel">
+        <h2 id="entry-camera-error-title" class="entry-heading"></h2>
         <p id="entry-camera-error-howto"></p>
-        <button type="button" id="entry-retry">もう一度</button>
+        <button type="button" id="entry-retry" class="tk-button">もう一度</button>
       </div>
     </div>
-    <div id="error" hidden></div>
+    <div id="error" class="tk-panel tk-panel--flat" role="alert" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
