@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_GUEST_LOOK, guestLookSchema, type GuestLook } from '@tetsuko/shared';
+import { DEFAULT_GUEST_LOOK, HAIR_COLORS, guestLookSchema, type GuestLook } from '@tetsuko/shared';
 import { mountLookEditor } from './lookEditor';
 
 let root: HTMLElement;
@@ -20,6 +20,14 @@ function choose(groupTitle: string, label: string): void {
   if (index < 0) throw new Error(`option "${label}" not found in "${groupTitle}"`);
   select.selectedIndex = index;
   select.dispatchEvent(new Event('change'));
+}
+
+function swatch(groupTitle: string, label: string): HTMLButtonElement {
+  const button = root.querySelector<HTMLButtonElement>(
+    `[aria-label="${groupTitle}"] button[aria-label="${label}"]`,
+  );
+  if (!button) throw new Error(`swatch "${label}" not found in "${groupTitle}"`);
+  return button;
 }
 
 beforeEach(() => {
@@ -60,13 +68,36 @@ describe('mountLookEditor', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('selects a color swatch by index after switching tabs', () => {
+  it('renders color groups as swatch buttons, one per color', () => {
+    mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange: () => {} });
+    const swatches = root.querySelectorAll('[aria-label="髪色"] button.look-swatch');
+    expect(swatches).toHaveLength(HAIR_COLORS.length);
+  });
+
+  it('calls onChange with the clicked color value', () => {
     const onChange = vi.fn();
     mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange });
 
-    choose('髪色', '金');
+    swatch('髪色', '金').click();
 
     expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_GUEST_LOOK, hairColor: 4 });
+  });
+
+  it('moves aria-pressed to the clicked swatch', () => {
+    mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange: () => {} });
+    const target = swatch('髪色', '金');
+    expect(target.getAttribute('aria-pressed')).toBe('false');
+
+    target.click();
+
+    const pressed = root.querySelectorAll('[aria-label="髪色"] [aria-pressed="true"]');
+    expect([...pressed]).toEqual([target]);
+  });
+
+  it('keeps non-color groups as <select>', () => {
+    mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange: () => {} });
+    expect(root.querySelector('select[aria-label="髪型"]')).not.toBeNull();
+    expect(root.querySelector('select[aria-label="髪色"]')).toBeNull();
   });
 
   it('shows only the active category panel', () => {

@@ -84,6 +84,31 @@
   outline: 2px solid var(--tetsuko-gold);
   outline-offset: 1px;
 }
+#look-editor .look-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tetsuko-space-2);
+}
+#look-editor .look-swatch {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  border: 2px solid var(--tetsuko-green);
+  border-radius: 50%;
+  cursor: pointer;
+}
+#look-editor .look-swatch.is-selected {
+  border-color: var(--tetsuko-gold);
+  box-shadow:
+    0 0 0 2px var(--tetsuko-cream),
+    0 0 0 4px var(--tetsuko-gold);
+}
+#look-editor .look-swatch:focus-visible {
+  outline: 2px solid var(--tetsuko-gold);
+  outline-offset: 3px;
+}
 #look-editor .look-random {
   display: block;
   width: 100%;
