@@ -18,7 +18,7 @@ from mathutils import Euler, Matrix, Vector
 COLL_NAME = "GuestV1"
 
 HAIR_IDS = ["short", "afro", "regent", "chonmage", "mohawk", "moriage", "bald"]
-TOP_IDS = ["tshirt", "shirt", "sweater", "jacket"]
+TOP_IDS = ["tshirt", "labcoat", "happi", "montsuki", "jersey", "tuxedo", "spacesuit"]
 HEAD_ACC_IDS = ["silkhat", "crown", "hardhat", "catears", "partyhat"]
 FACE_ACC_IDS = ["round_glasses", "hana_megane", "star_sunglasses"]
 HAND_ACC_IDS = ["bouquet", "sensu", "mic", "temiyage", "bear"]
@@ -89,6 +89,12 @@ def build_materials():
         "Pants": material("Pants", (0.20, 0.22, 0.30), 0.7),
         "Shoe": material("Shoe", (0.07, 0.06, 0.06), 0.45),
         "ShirtWhite": material("ShirtWhite", (0.96, 0.95, 0.92), 0.6),
+        "Silver": material("Silver", (0.74, 0.76, 0.80), 0.3, 0.7),
+        "PenBlue": material("PenBlue", (0.15, 0.30, 0.78), 0.4),
+        "HappiBand": material("HappiBand", (0.97, 0.96, 0.92), 0.7),
+        "Crest": material("Crest", (0.96, 0.95, 0.92), 0.7),
+        "Satin": material("Satin", (0.12, 0.12, 0.15), 0.25),
+        "SuitPatch": material("SuitPatch", (0.85, 0.15, 0.18), 0.5),
         "Gold": material("Gold", (0.88, 0.64, 0.22), 0.3, 0.85),
         "Frame": material("Frame", (0.10, 0.09, 0.09), 0.35),
         "SilkHat": material("SilkHat", (0.08, 0.08, 0.09), 0.5),
@@ -360,39 +366,120 @@ def build_top_tshirt(m, coll):
     return b.to_object(coll)
 
 
-def build_top_shirt(m, coll):
-    b = Builder("Top_shirt")
-    torso_shell(b, m["TopMain"], 1.05)
-    b.frustum((0, -0.01, 0.99), 0.13, 0.09, 0.07, m["TopMain"])
-    b.block((0, -0.205, 0.82), (0.018, 0.012, 0.17), m["ShirtWhite"])  # 前立て
-    for i in range(4):
-        b.ellipsoid((0, -0.218, 0.93 - i * 0.08), (0.013, 0.008, 0.013), m["ShirtWhite"], SMALL)
-    for side in (-1, 1):
-        b.block((0.045 * side, -0.185, 0.975), (0.045, 0.014, 0.03), m["TopMain"], (0, -15 * side, 15 * side))
-        sleeve(b, m["TopMain"], side, 0.08, 0.066, 1.0, cuff=(0.062, m["ShirtWhite"]))
-    return b.to_object(coll)
-
-
-def build_top_sweater(m, coll):
-    b = Builder("Top_sweater")
+def build_top_labcoat(m, coll):
+    """白衣：長めの丈、開いた襟、胸ポケットにペン。本体は TopMain（既定は白系を選んでもらう想定）"""
+    b = Builder("Top_labcoat")
     torso_shell(b, m["TopMain"], 1.10, 1.04)
-    b.frustum((0, -0.01, 1.00), 0.14, 0.115, 0.10, m["TopMain"], 12)  # 厚いタートル襟
-    b.frustum((0, 0.03, 0.52), 0.29, 0.28, 0.06, m["TopMain"], 14, scale=(1.0, 0.85, 1.0))  # すそのリブ
+    b.frustum((0, 0.03, 0.50), 0.285, 0.27, 0.12, m["TopMain"], 14, scale=(1.0, 0.85, 1.0))  # 裾
+    b.frustum((0, -0.01, 0.99), 0.13, 0.10, 0.06, m["TopMain"])
+    b.block((0, -0.217, 0.78), (0.008, 0.01, 0.24), m["Silver"])  # 前の合わせ目
     for side in (-1, 1):
+        # 襟（Vの開きが正面から見える）
+        b.block((0.07 * side, -0.205, 0.86), (0.05, 0.016, 0.12), m["TopMain"], (-8, 22 * side, 22 * side))
+        b.block((0.062 * side, -0.218, 0.86), (0.011, 0.006, 0.12), m["Silver"], (-8, 22 * side, 22 * side))
         sleeve(b, m["TopMain"], side, 0.095, 0.078, 1.0, cuff=(0.066, m["TopMain"]))
+    # 胸ポケット（縁を固定色にして白地でも見える）＋ペン
+    b.block((0.13, -0.216, 0.76), (0.058, 0.008, 0.05), m["Silver"])
+    b.block((0.13, -0.222, 0.755), (0.051, 0.006, 0.043), m["TopMain"])
+    b.block((0.113, -0.228, 0.80), (0.008, 0.008, 0.04), m["PenBlue"])
+    b.block((0.136, -0.228, 0.80), (0.008, 0.008, 0.04), m["HatBand"])
     return b.to_object(coll)
 
 
-def build_top_jacket(m, coll):
-    b = Builder("Top_jacket")
+def build_top_happi(m, coll):
+    """法被：襟の帯が前を V 字に下りる、半袖の広い袖、裾の帯"""
+    b = Builder("Top_happi")
+    torso_shell(b, m["TopMain"], 1.06, 1.0)
+    b.frustum((0, -0.01, 0.99), 0.125, 0.10, 0.06, m["TopMain"])
+    b.frustum((0, 0.03, 0.52), 0.275, 0.27, 0.07, m["HappiBand"], 14, scale=(1.0, 0.85, 1.0))  # 裾の帯
+    for side in (-1, 1):
+        # 襟の帯：首元から胸の中央へ斜めに下りる太い白帯
+        b.block((0.075 * side, -0.208, 0.88), (0.032, 0.014, 0.17), m["HappiBand"], (-6, 22 * side, 24 * side))
+        sleeve(b, m["TopMain"], side, 0.095, 0.092, 0.45)
+        shoulder, elbow = mirrored(SHOULDER, side), mirrored(ELBOW, side)
+        end = shoulder.lerp(elbow, 0.75)
+        b.limb(end, end.lerp(elbow, 0.1), 0.099, 0.099, m["HappiBand"], 10)  # 袖口の帯
+    b.block((0, -0.222, 0.60), (0.20, 0.010, 0.018), m["HappiBand"])  # 腰の帯
+    return b.to_object(coll)
+
+
+def build_top_montsuki(m, coll):
+    """紋付き：広い袖の羽織、胸の左右と前に白い紋、胸の紐"""
+    b = Builder("Top_montsuki")
+    torso_shell(b, m["TopMain"], 1.10, 1.03)
+    b.frustum((0, -0.01, 0.99), 0.135, 0.10, 0.07, m["TopMain"])
+    b.frustum((0, 0.03, 0.50), 0.285, 0.27, 0.10, m["TopMain"], 14, scale=(1.0, 0.85, 1.0))
+    for side in (-1, 1):
+        sleeve(b, m["TopMain"], side, 0.095, 0.092, 1.0, cuff=(0.075, m["TopMain"]))
+        # 紋（白い円盤に黒い丸を抜いた形を、円盤＋小円盤で表す）
+        b.frustum((0.125 * side, -0.215, 0.84), 0.058, 0.058, 0.012, m["Crest"], 14, rotation=(90, 0, 0))
+        b.frustum((0.125 * side, -0.222, 0.84), 0.035, 0.035, 0.008, m["TopMain"], 12, rotation=(90, 0, 0))
+        b.frustum((0.125 * side, -0.226, 0.84), 0.019, 0.019, 0.006, m["Crest"], 8, rotation=(90, 0, 0))
+    b.frustum((0, -0.222, 0.68), 0.045, 0.045, 0.012, m["Crest"], 14, rotation=(90, 0, 0))
+    b.frustum((0, -0.228, 0.68), 0.027, 0.027, 0.008, m["TopMain"], 12, rotation=(90, 0, 0))
+    b.block((0, -0.222, 0.90), (0.075, 0.008, 0.014), m["Crest"])  # 羽織の紐
+    for side in (-1, 1):
+        b.ellipsoid((0.075 * side, -0.226, 0.90), (0.017, 0.01, 0.017), m["Crest"], SMALL)
+    return b.to_object(coll)
+
+
+def build_top_jersey(m, coll):
+    """ジャージ：立ち襟とジッパー、胸と袖の白いライン"""
+    b = Builder("Top_jersey")
+    torso_shell(b, m["TopMain"], 1.07, 1.02)
+    b.frustum((0, -0.01, 1.00), 0.14, 0.12, 0.10, m["TopMain"], 12)  # 立ち襟
+    b.frustum((0, -0.01, 0.52), 0.275, 0.27, 0.05, m["TopMain"], 14, scale=(1.0, 0.85, 1.0))
+    b.block((0, -0.225, 0.76), (0.008, 0.008, 0.25), m["Silver"])  # ジッパー
+    for side in (-1, 1):
+        sleeve(b, m["TopMain"], side, 0.088, 0.072, 1.0, cuff=(0.066, m["TopMain"]))
+        # 胸の脇から袖へ続く白いライン（3 本線の 2 本）
+        for dx in (0.185, 0.215):
+            b.block((dx * side, -0.145, 0.78), (0.009, 0.045, 0.22), m["ShirtWhite"], (0, 0, -8 * side))
+    for side in (-1, 1):
+        shoulder, elbow, wrist = (mirrored(p, side) for p in (SHOULDER, ELBOW, WRIST))
+        for t0, t1 in ((0.25, 0.3), (0.35, 0.4)):
+            b.limb(shoulder.lerp(elbow, t0), shoulder.lerp(elbow, t1), 0.093, 0.092, m["ShirtWhite"], 10)
+        for t0, t1 in ((0.2, 0.27), (0.35, 0.42)):
+            b.limb(elbow.lerp(wrist, t0), elbow.lerp(wrist, t1), 0.080, 0.079, m["ShirtWhite"], 10)
+    b.frustum((0, -0.01, 1.045), 0.125, 0.125, 0.014, m["ShirtWhite"], 12)  # 襟の白い縁
+    return b.to_object(coll)
+
+
+def build_top_tuxedo(m, coll):
+    """タキシード：黒い上着（TopMain）、白いシャツ、光る襟、蝶ネクタイ"""
+    b = Builder("Top_tuxedo")
     torso_shell(b, m["TopMain"], 1.08, 1.03)
     b.frustum((0, -0.01, 0.99), 0.135, 0.095, 0.07, m["TopMain"])
-    b.ellipsoid((0, -0.17, 0.82), (0.10, 0.05, 0.16), m["ShirtWhite"], MID)  # 中のシャツ
+    b.ellipsoid((0, -0.165, 0.84), (0.095, 0.05, 0.17), m["ShirtWhite"], MID)  # 胸元のシャツ
     for side in (-1, 1):
-        b.block((0.095 * side, -0.205, 0.84), (0.04, 0.014, 0.14), m["TopMain"], (-8, 20 * side, 0))
-        sleeve(b, m["TopMain"], side, 0.083, 0.07, 1.0, cuff=(0.066, m["TopMain"]))
-    for i in range(2):
-        b.ellipsoid((0, -0.228, 0.76 - i * 0.09), (0.017, 0.01, 0.017), m["Gold"], SMALL)
+        b.block((0.085 * side, -0.205, 0.83), (0.04, 0.014, 0.15), m["Satin"], (-8, 16 * side, 0))  # サテンの襟
+        sleeve(b, m["TopMain"], side, 0.085, 0.07, 1.0, cuff=(0.064, m["ShirtWhite"]))
+        b.ellipsoid((0.045 * side, -0.236, 0.70), (0.014, 0.008, 0.014), m["Satin"], SMALL)  # ボタン
+        # 蝶ネクタイ（左右の羽）
+        b.block((0.058 * side, -0.222, 0.815), (0.052, 0.016, 0.036), m["HatBand"], (0, 0, -22 * side))
+    b.ellipsoid((0, -0.228, 0.815), (0.024, 0.02, 0.024), m["HatBand"], SMALL)  # 結び目
+    return b.to_object(coll)
+
+
+def build_top_spacesuit(m, coll):
+    """宇宙服：ぶ厚い胴と袖、首のリング、胸の操作パネル、肩と手首の金具"""
+    b = Builder("Top_spacesuit")
+    torso_shell(b, m["TopMain"], 1.16, 1.06)
+    b.frustum((0, -0.01, 1.00), 0.15, 0.13, 0.08, m["TopMain"], 12)
+    b.frustum((0, -0.02, 0.875), 0.225, 0.225, 0.06, m["Silver"], 16, scale=(1.0, 0.9, 1.0))  # 首のリング
+    b.frustum((0, -0.02, 0.835), 0.232, 0.232, 0.03, m["SuitPatch"], 16, scale=(1.0, 0.9, 1.0))
+    b.block((0, -0.255, 0.78), (0.11, 0.016, 0.075), m["Silver"])  # 胸パネル
+    for i, mat in enumerate((m["HatBand"], m["PenBlue"], m["Gold"])):
+        b.ellipsoid((-0.055 + i * 0.055, -0.272, 0.79), (0.017, 0.01, 0.017), mat, SMALL)
+    b.block((0, -0.272, 0.75), (0.07, 0.006, 0.01), m["Frame"])
+    for side in (-1, 1):
+        sleeve(b, m["TopMain"], side, 0.105, 0.09, 1.0)
+        shoulder = mirrored(SHOULDER, side)
+        b.frustum(shoulder + Vector((0.01 * side, 0, 0.0)), 0.115, 0.115, 0.03, m["Silver"], 12,
+                  rotation=(0, 90, 0))  # 肩のリング
+        wrist = mirrored(WRIST, side)
+        b.limb(wrist.lerp(mirrored(ELBOW, side), 0.12), wrist.lerp(mirrored(ELBOW, side), 0.02),
+               0.075, 0.075, m["Silver"], 12)  # 手首の金具
     return b.to_object(coll)
 
 
