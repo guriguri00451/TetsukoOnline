@@ -80,6 +80,9 @@ import { PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS, type CallState, type Seat } from
 import { detectBrowserSupport } from './app/browserSupport';
 import { describeCameraError } from './app/cameraError';
 import { releaseCameraStream } from './app/cameraStream';
+import { onCameraPermissionGranted } from './app/cameraPermission';
+import { enterFullscreenSoon } from './app/fullscreen';
+import { withTimeout } from './app/withTimeout';
 import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from './ui/entryScreens';
 import { createCallStage, type CallStage } from './app/callStage';
 import { parsePoseDelay } from './app/remotePose';
@@ -105,6 +108,8 @@ const PIP_VISIBLE_CLASS = 'is-visible';
 const MIRROR_CLASS = 'is-mirror';
 // キーボードの表示アニメーションが終わってから scrollIntoView しないと位置がずれる
 const KEYBOARD_SETTLE_MS = 300;
+// 遅い回線の初回（wasm 約 10MB＋モデル）でも終わる長さ。これを超えたら止まっていると見なして理由を出す
+const TRACKER_START_TIMEOUT_MS = 60_000;
 const RECORD_NOTICE_MS = 6000;
 
 type FaceTrackerCallback = ConstructorParameters<typeof FaceTracker>[1];
@@ -336,25 +341,41 @@ async function main(): Promise<void> {
   let tracker: FaceTracker | null = null;
   let session: Session | null = null;
   let isRequestingCamera = false;
+  let isCameraBlocked = false;
 
   const requestCamera = async (): Promise<void> => {
     if (isRequestingCamera || session !== null) return;
     isRequestingCamera = true;
+    isCameraBlocked = false;
     showEntryScreen({ kind: 'camera-request' });
     try {
       try {
         cameraStream = await startCamera(video);
       } catch (error) {
+        isCameraBlocked = true;
         showEntryScreen({ kind: 'camera-error', ...describeCameraError(error) });
         return;
       }
+      // 許可ダイアログが閉じてから。許可と同時に全画面へ切り替えると、ダイアログが閉じられて許可が確定しない
+      void enterFullscreenSoon({
+        request: () => document.documentElement.requestFullscreen(),
+        isFullscreen: () => document.fullscreenElement !== null,
+        tapTarget: window,
+      });
+      // 顔の追跡の読み込み（CDN から wasm とモデル）は数秒〜かかる。許可の案内のままだと止まって見える
+      showEntryScreen({ kind: 'preparing' });
       // MediaPipe の初期化失敗は許可の問題ではないので、今までどおり致命的エラー
       const newTracker = new FaceTracker(video, handleTrackerResult, (error) =>
         showFatalError(requireElement('error', HTMLElement), '顔の追跡が止まりました', error),
       );
       try {
-        await newTracker.start();
+        await withTimeout(
+          newTracker.start(),
+          TRACKER_START_TIMEOUT_MS,
+          '顔の追跡の読み込みが終わりません。ネットワークを確認して、ページを開き直してください',
+        );
       } catch (error) {
+        newTracker.stop();
         throw new Error(
           `Face Landmarker の初期化に失敗しました（モデル/wasm の読み込み等）: ${String(error)}`,
           { cause: error },
@@ -382,12 +403,11 @@ async function main(): Promise<void> {
       isRequestingCamera = false;
     }
   };
-  onStartClick(() => {
-    // ユーザー操作の中でしか呼べない。拒否・未対応（iOS 等）でも遊べるので握りつぶす
-    void document.documentElement.requestFullscreen?.().catch(() => undefined);
-    void requestCamera();
-  });
+  onStartClick(() => void requestCamera());
   onRetryClick(() => void requestCamera());
+  void onCameraPermissionGranted(navigator.permissions, () => {
+    if (isCameraBlocked) void requestCamera();
+  });
   showEntryScreen({ kind: 'title' });
 
   let lastFrameMs: number | null = null;

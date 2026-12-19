@@ -12,7 +12,7 @@ export function describeCameraError(error: unknown): CameraErrorDescription {
       return {
         title: 'カメラの使用が許可されていません',
         howToFix:
-          'Chrome のアドレスバー左の鍵アイコンからカメラを「許可」に変えて、「もう一度」を押してください。',
+          'Chrome のアドレスバー左の鍵アイコンからカメラを「許可」に変えてください。自動で始まります（始まらなければ「もう一度」を押してください）。',
       };
     case 'NotFoundError':
     case 'OverconstrainedError':

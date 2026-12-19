@@ -5,6 +5,7 @@ export type EntryScreen =
   | { kind: 'unsupported'; reason: string }
   | { kind: 'title' }
   | { kind: 'camera-request' }
+  | { kind: 'preparing' }
   | ({ kind: 'camera-error' } & CameraErrorDescription);
 
 type EntryKind = EntryScreen['kind'];
@@ -13,6 +14,7 @@ const SCREEN_IDS: Record<EntryKind, string> = {
   unsupported: 'entry-unsupported',
   title: 'entry-title',
   'camera-request': 'entry-camera-request',
+  preparing: 'entry-preparing',
   'camera-error': 'entry-camera-error',
 };
 
@@ -26,7 +28,7 @@ export function hideEntryScreens(): void {
   for (const id of Object.values(SCREEN_IDS)) requireElement(id).hidden = true;
 }
 
-/** 4 画面のうち指定のものだけを出す。差し込む文言はすべて textContent（HTML として解釈させない） */
+/** 入口の画面のうち指定のものだけを出す。差し込む文言はすべて textContent（HTML として解釈させない） */
 export function showEntryScreen(screen: EntryScreen): void {
   hideEntryScreens();
   switch (screen.kind) {
@@ -41,6 +43,7 @@ export function showEntryScreen(screen: EntryScreen): void {
       requireElement('entry-camera-error-howto').textContent = screen.howToFix;
       break;
     case 'camera-request':
+    case 'preparing':
       break;
   }
   requireElement(SCREEN_IDS[screen.kind]).hidden = false;
