@@ -292,7 +292,9 @@ async function main(): Promise<void> {
         return;
       }
       // MediaPipe の初期化失敗は許可の問題ではないので、今までどおり致命的エラー
-      const newTracker = new FaceTracker(video, handleTrackerResult);
+      const newTracker = new FaceTracker(video, handleTrackerResult, (error) =>
+        showFatalError(requireElement('error', HTMLElement), '顔の追跡が止まりました', error),
+      );
       try {
         await newTracker.start();
       } catch (error) {
