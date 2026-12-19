@@ -1,4 +1,11 @@
-import { DEFAULT_GUEST_LOOK, HAIR_IDS, SKIN_COLORS, type GuestLook } from '@tetsuko/shared';
+import {
+  DEFAULT_GUEST_LOOK,
+  HAIR_IDS,
+  HAND_ACC_IDS,
+  HEAD_ACC_IDS,
+  SKIN_COLORS,
+  type GuestLook,
+} from '@tetsuko/shared';
 import { Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -61,6 +68,15 @@ describe('loadGuestPartsTemplate', () => {
     ).rejects.toThrow(/Hair_short.*Top_tshirt.*マテリアル Hair/s);
   });
 
+  it('throws naming a missing HandAcc node when only that node is absent', async () => {
+    const scene = createPlaceholderGuestParts();
+    const handAcc = scene.getObjectByName('HandAcc_bear') as Object3D;
+    handAcc.removeFromParent();
+    await expect(
+      loadGuestPartsTemplate(respond(200, glbBytes()), async () => ({ scene })),
+    ).rejects.toThrow(/HandAcc_bear/);
+  });
+
   it('returns the scene when all parts exist', async () => {
     const scene = createPlaceholderGuestParts();
     const loaded = await loadGuestPartsTemplate(respond(200, glbBytes()), async () => ({ scene }));
@@ -87,28 +103,69 @@ describe('createGuestAvatarFactory', () => {
 describe('applyGuestLook', () => {
   it('shows exactly one hair after being applied twice with different hairstyles', () => {
     const avatar = createGuestAvatarFactory(null)();
-    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, hair: 'long' });
-    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, hair: 'curly' });
-    expect(visibleNames(avatar, 'Hair_')).toEqual(['Hair_curly']);
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, hair: 'afro' });
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, hair: 'mohawk' });
+    expect(visibleNames(avatar, 'Hair_')).toEqual(['Hair_mohawk']);
   });
 
   it('hides every accessory when set to none', () => {
     const avatar = createGuestAvatarFactory(null)();
     applyGuestLook(avatar, {
       ...DEFAULT_GUEST_LOOK,
-      headAcc: 'cap',
+      headAcc: 'crown',
       faceAcc: 'round_glasses',
       earAcc: 'hoop',
+      handAcc: 'mic',
     });
     applyGuestLook(avatar, DEFAULT_GUEST_LOOK);
     expect(visibleNames(avatar, 'HeadAcc_')).toEqual([]);
     expect(visibleNames(avatar, 'FaceAcc_')).toEqual([]);
     expect(visibleNames(avatar, 'EarAcc_')).toEqual([]);
+    expect(visibleNames(avatar, 'HandAcc_')).toEqual([]);
+  });
+
+  it('puts every hand accessory under Torso', () => {
+    const avatar = createGuestAvatarFactory(null)();
+    const torso = avatar.getObjectByName('Torso') as Object3D;
+    for (const id of HAND_ACC_IDS) {
+      expect((avatar.getObjectByName(`HandAcc_${id}`) as Object3D).parent).toBe(torso);
+    }
+  });
+
+  it('shows only the chosen hand accessory', () => {
+    const avatar = createGuestAvatarFactory(null)();
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, handAcc: 'sensu' });
+    expect(visibleNames(avatar, 'HandAcc_')).toEqual(['HandAcc_sensu']);
+  });
+
+  it('offsets hats by only the last hairstyle hatLift, not the sum', () => {
+    const avatar = createGuestAvatarFactory(null)();
+    const hat = avatar.getObjectByName('HeadAcc_crown') as Object3D;
+    const baseY = hat.position.y;
+    const liftOf = (hair: string): number =>
+      (avatar.getObjectByName(`Hair_${hair}`) as Object3D).userData.hatLift as number;
+
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, hair: 'afro', headAcc: 'crown' });
+    expect(hat.position.y).toBeCloseTo(baseY + liftOf('afro'));
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, hair: 'chonmage', headAcc: 'crown' });
+    expect(hat.position.y).toBeCloseTo(baseY + liftOf('chonmage'));
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, hair: 'bald', headAcc: 'crown' });
+    expect(hat.position.y).toBeCloseTo(baseY);
+  });
+
+  it('moves every hat node by the same hatLift', () => {
+    const avatar = createGuestAvatarFactory(null)();
+    const hats = HEAD_ACC_IDS.map((id) => avatar.getObjectByName(`HeadAcc_${id}`) as Object3D);
+    const baseYs = hats.map((hat) => hat.position.y);
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, hair: 'moriage' });
+    hats.forEach((hat, index) => {
+      expect(hat.position.y).toBeGreaterThan(baseYs[index] as number);
+    });
   });
 
   it('puts the glasses under FaceAnchor', () => {
     const avatar = createGuestAvatarFactory(null)();
-    const glasses = avatar.getObjectByName('FaceAcc_square_glasses') as Object3D;
+    const glasses = avatar.getObjectByName('FaceAcc_star_sunglasses') as Object3D;
     expect(glasses.parent).toBe(findRequiredNodes(avatar).faceAnchor);
   });
 

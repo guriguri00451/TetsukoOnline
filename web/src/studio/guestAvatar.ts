@@ -4,6 +4,7 @@ import {
   FACE_ACC_IDS,
   HAIR_COLORS,
   HAIR_IDS,
+  HAND_ACC_IDS,
   HEAD_ACC_IDS,
   HEIGHT_SCALES,
   SKIN_COLORS,
@@ -15,7 +16,7 @@ import {
   BoxGeometry,
   Bone,
   BufferGeometry,
-  CapsuleGeometry,
+  ConeGeometry,
   CylinderGeometry,
   Group,
   Material,
@@ -49,6 +50,7 @@ const topNode = (id: string): string => `Top_${id}`;
 const headAccNode = (id: string): string => `HeadAcc_${id}`;
 const faceAccNode = (id: string): string => `FaceAcc_${id}`;
 const earAccNode = (id: string): string => `EarAcc_${id}`;
+const handAccNode = (id: string): string => `HandAcc_${id}`;
 
 /** カタログの全 ID に対応するノード名。着せ替え時の「全部消す」対象でもある */
 const HAIR_NODES = HAIR_IDS.map(hairNode);
@@ -56,12 +58,14 @@ const TOP_NODES = TOP_IDS.map(topNode);
 const HEAD_ACC_NODES = HEAD_ACC_IDS.map(headAccNode);
 const FACE_ACC_NODES = FACE_ACC_IDS.map(faceAccNode);
 const EAR_ACC_NODES = EAR_ACC_IDS.map(earAccNode);
+const HAND_ACC_NODES = HAND_ACC_IDS.map(handAccNode);
 const CATALOG_NODE_NAMES = [
   ...HAIR_NODES,
   ...TOP_NODES,
   ...HEAD_ACC_NODES,
   ...FACE_ACC_NODES,
   ...EAR_ACC_NODES,
+  ...HAND_ACC_NODES,
 ];
 
 function collectMaterialNames(root: Object3D): Set<string> {
@@ -178,16 +182,25 @@ export function createPlaceholderGuestParts(): Group {
 
   const torso = namedGroup(TORSO_NODE);
   torso.position.y = TORSO_SIZE.height / 2;
-  const tops = [
-    new BoxGeometry(0.42, 0.55, 0.22),
-    new BoxGeometry(0.44, 0.55, 0.24),
-    new BoxGeometry(0.46, 0.55, 0.26),
-    new BoxGeometry(0.44, 0.5, 0.24),
-  ];
+  const topWidths = [0.42, 0.46, 0.44, 0.45, 0.43, 0.44, 0.5];
   torso.add(
     namedMesh('Body', new BoxGeometry(0.12, 0.56, 0.12), skin, [0, 0, 0]),
     ...TOP_IDS.map((id, index) =>
-      namedMesh(topNode(id), tops[index] as BufferGeometry, top, [0, 0, 0]),
+      namedMesh(
+        topNode(id),
+        new BoxGeometry(topWidths[index] as number, 0.55, 0.22 + index * 0.01),
+        top,
+        [0, 0, 0],
+      ),
+    ),
+    // 膝の上で組んだ手の位置（Torso ローカル）。本番の glb も Torso の子
+    ...HAND_ACC_IDS.map((id, index) =>
+      namedMesh(
+        handAccNode(id),
+        new BoxGeometry(0.06, 0.06 + index * 0.02, 0.06),
+        fixed,
+        [0, -0.2, 0.14],
+      ),
     ),
   );
   root.add(torso);
@@ -207,70 +220,57 @@ export function createPlaceholderGuestParts(): Group {
   faceAnchor.scale.setScalar(FACE_ANCHOR_SCALE);
   head.add(faceAnchor);
 
-  const hairShapes: Record<(typeof HAIR_IDS)[number], Mesh> = {
-    short: namedMesh(
-      hairNode('short'),
-      new SphereGeometry(r * 1.05, 16, 8, 0, Math.PI * 2, 0, 1.6),
-      hair,
-      [0, cy, cz],
-    ),
-    bob: namedMesh(hairNode('bob'), new CylinderGeometry(r * 1.1, r * 1.1, r * 1.4, 16), hair, [
-      0,
-      cy - 0.02,
-      cz,
-    ]),
-    long: namedMesh(hairNode('long'), new BoxGeometry(r * 2.2, r * 3.2, r * 1.2), hair, [
-      0,
-      cy - r,
-      cz - 0.02,
-    ]),
-    ponytail: namedMesh(hairNode('ponytail'), new CapsuleGeometry(0.03, 0.18, 4, 8), hair, [
-      0,
-      cy - 0.03,
-      cz - r - 0.03,
-    ]),
-    curly: namedMesh(hairNode('curly'), new SphereGeometry(r * 1.3, 12, 8), hair, [
-      0,
-      cy + 0.02,
-      cz,
-    ]),
-    bald: namedGroup(hairNode('bald')) as unknown as Mesh,
+  // 髪型ごとに形を変える。hatLift は本番の glb と同じく userData に持たせる
+  const hairMesh = (
+    id: (typeof HAIR_IDS)[number],
+    geometry: BufferGeometry,
+    y: number,
+    hatLift: number,
+  ): Mesh => {
+    const mesh = namedMesh(hairNode(id), geometry, hair, [0, cy + y, cz]);
+    mesh.userData.hatLift = hatLift;
+    return mesh;
+  };
+  const baldHair = namedGroup(hairNode('bald'));
+  baldHair.userData.hatLift = 0;
+  const hairShapes: Record<(typeof HAIR_IDS)[number], Object3D> = {
+    short: hairMesh('short', new SphereGeometry(r * 1.05, 16, 8, 0, Math.PI * 2, 0, 1.6), 0, 0),
+    afro: hairMesh('afro', new SphereGeometry(r * 1.8, 12, 8), 0.04, 0.08),
+    regent: hairMesh('regent', new BoxGeometry(r * 1.6, r * 1.2, r * 2.6), 0.07, 0.03),
+    chonmage: hairMesh('chonmage', new CylinderGeometry(0.015, 0.03, 0.16, 8), 0.14, 0.12),
+    mohawk: hairMesh('mohawk', new BoxGeometry(0.03, r * 1.8, r * 2.2), 0.1, 0.07),
+    moriage: hairMesh('moriage', new CylinderGeometry(r * 0.9, r * 1.4, r * 2.4, 12), 0.1, 0.1),
+    bald: baldHair,
   };
   head.add(...HAIR_IDS.map((id) => hairShapes[id]));
 
+  const headAccShape = (id: (typeof HEAD_ACC_IDS)[number], geometry: BufferGeometry): Mesh =>
+    namedMesh(headAccNode(id), geometry, fixed, [0, cy + r, cz]);
   head.add(
-    namedMesh(headAccNode('cap'), new CylinderGeometry(r * 1.1, r * 1.15, 0.05, 16), fixed, [
-      0,
-      cy + r,
-      cz,
-    ]),
-    namedMesh(
-      headAccNode('beanie'),
-      new SphereGeometry(r * 1.12, 16, 8, 0, Math.PI * 2, 0, 1.3),
-      fixed,
-      [0, cy + 0.02, cz],
-    ),
-    namedMesh(headAccNode('ribbon'), new BoxGeometry(0.12, 0.05, 0.03), fixed, [
-      0,
-      cy + r,
-      cz + 0.02,
-    ]),
+    headAccShape('silkhat', new CylinderGeometry(r * 0.8, r * 0.8, 0.12, 12)),
+    headAccShape('crown', new CylinderGeometry(r * 0.9, r * 0.7, 0.06, 8)),
+    headAccShape('hardhat', new SphereGeometry(r * 1.1, 16, 8, 0, Math.PI * 2, 0, 1.3)),
+    headAccShape('catears', new BoxGeometry(r * 1.8, 0.05, 0.03)),
+    headAccShape('partyhat', new ConeGeometry(r * 0.6, 0.15, 12)),
     namedMesh(earAccNode('hoop'), new TorusGeometry(0.02, 0.004, 6, 12), fixed, [r, cy - 0.02, cz]),
     namedMesh(earAccNode('stud'), new SphereGeometry(0.008, 6, 6), fixed, [r, cy - 0.02, cz]),
   );
 
-  const lens = (shape: 'round' | 'square'): Object3D[] =>
+  const lens = (shape: 'round' | 'star'): Object3D[] =>
     [-1, 1].map((side) =>
       namedMesh(
         `${shape}_lens`,
-        shape === 'round' ? new TorusGeometry(2, 0.25, 6, 16) : new BoxGeometry(4, 3, 0.4),
+        shape === 'round' ? new TorusGeometry(2, 0.25, 6, 16) : new CylinderGeometry(2, 2, 0.4, 5),
         fixed,
         [side * GLASSES_EYE_OFFSET_CM, GLASSES_EYE_Y_CM, GLASSES_Z_CM],
       ),
     );
   faceAnchor.add(
     namedGroup(faceAccNode('round_glasses'), lens('round')),
-    namedGroup(faceAccNode('square_glasses'), lens('square')),
+    namedGroup(faceAccNode('star_sunglasses'), lens('star')),
+    namedGroup(faceAccNode('hana_megane'), [
+      namedMesh('nose', new SphereGeometry(1.5, 8, 6), fixed, [0, 0, GLASSES_Z_CM + 1]),
+    ]),
   );
   return root;
 }
@@ -328,6 +328,20 @@ function showOnly(avatar: Object3D, allNames: readonly string[], visibleName: st
   for (const name of allNames) requireNode(avatar, name).visible = name === visibleName;
 }
 
+/** 帽子類の元の高さ（初回に記録）。差分で付けることで、何回呼んでも足し算にならない */
+const BASE_Y_KEY = 'guestBaseY';
+
+/** 表示中の髪の hatLift（無ければ 0）だけ、帽子類を元の位置から上へずらす */
+function liftHeadAccessories(avatar: Object3D, visibleHairName: string): void {
+  const rawLift: unknown = requireNode(avatar, visibleHairName).userData.hatLift;
+  const hatLift = typeof rawLift === 'number' && Number.isFinite(rawLift) ? rawLift : 0;
+  for (const name of HEAD_ACC_NODES) {
+    const node = requireNode(avatar, name);
+    node.userData[BASE_Y_KEY] ??= node.position.y;
+    node.position.y = (node.userData[BASE_Y_KEY] as number) + hatLift;
+  }
+}
+
 /**
  * 見た目を反映する。毎回「全部消してから選んだものだけ付ける」ので、何回呼んでも結果は look だけで決まる。
  * 体型は Torso の X・Z のみ（Y を変えると首の位置が動く）、背はルートの一様スケール。
@@ -338,6 +352,8 @@ export function applyGuestLook(avatar: Group, look: GuestLook): void {
   showOnly(avatar, HEAD_ACC_NODES, look.headAcc === 'none' ? null : headAccNode(look.headAcc));
   showOnly(avatar, FACE_ACC_NODES, look.faceAcc === 'none' ? null : faceAccNode(look.faceAcc));
   showOnly(avatar, EAR_ACC_NODES, look.earAcc === 'none' ? null : earAccNode(look.earAcc));
+  showOnly(avatar, HAND_ACC_NODES, look.handAcc === 'none' ? null : handAccNode(look.handAcc));
+  liftHeadAccessories(avatar, hairNode(look.hair));
 
   setColorByMaterialName(
     avatar,

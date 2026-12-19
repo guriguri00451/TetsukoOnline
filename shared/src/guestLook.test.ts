@@ -28,13 +28,25 @@ describe('guestLookSchema', () => {
   });
 
   it('rejects an unknown id', () => {
-    expect(guestLookSchema.safeParse({ ...DEFAULT_GUEST_LOOK, hair: 'mohawk' }).success).toBe(
+    expect(guestLookSchema.safeParse({ ...DEFAULT_GUEST_LOOK, hair: 'pompadour' }).success).toBe(
       false,
     );
   });
 
   it('rejects an out-of-range build', () => {
     expect(guestLookSchema.safeParse({ ...DEFAULT_GUEST_LOOK, build: 3 }).success).toBe(false);
+  });
+
+  it('rejects the old shape without handAcc', () => {
+    const oldShape: Record<string, unknown> = { ...DEFAULT_GUEST_LOOK };
+    delete oldShape.handAcc;
+    expect(guestLookSchema.safeParse(oldShape).success).toBe(false);
+  });
+
+  it('rejects an unknown handAcc id', () => {
+    expect(guestLookSchema.safeParse({ ...DEFAULT_GUEST_LOOK, handAcc: 'sword' }).success).toBe(
+      false,
+    );
   });
 
   it('rejects extra keys', () => {
@@ -61,6 +73,7 @@ describe('randomGuestLook', () => {
       earAcc: 'none',
       build: 0,
       height: 0,
+      handAcc: 'none',
     });
   });
 

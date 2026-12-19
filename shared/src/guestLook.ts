@@ -2,44 +2,76 @@ import { z } from 'zod';
 
 // ゲストの見た目のカタログ。web・glb の検証・UI はすべてここを見る（ID を足すときは guest-parts.glb のノード名も揃える）。
 
-export const HAIR_IDS = ['short', 'bob', 'long', 'ponytail', 'curly', 'bald'] as const;
-export const TOP_IDS = ['tshirt', 'shirt', 'sweater', 'jacket'] as const;
-export const HEAD_ACC_IDS = ['cap', 'beanie', 'ribbon'] as const;
-export const FACE_ACC_IDS = ['round_glasses', 'square_glasses'] as const;
+export const HAIR_IDS = [
+  'short',
+  'afro',
+  'regent',
+  'chonmage',
+  'mohawk',
+  'moriage',
+  'bald',
+] as const;
+export const TOP_IDS = [
+  'tshirt',
+  'labcoat',
+  'happi',
+  'montsuki',
+  'jersey',
+  'tuxedo',
+  'spacesuit',
+] as const;
+export const HEAD_ACC_IDS = ['silkhat', 'crown', 'hardhat', 'catears', 'partyhat'] as const;
+export const FACE_ACC_IDS = ['round_glasses', 'hana_megane', 'star_sunglasses'] as const;
 export const EAR_ACC_IDS = ['hoop', 'stud'] as const;
+export const HAND_ACC_IDS = ['bouquet', 'sensu', 'mic', 'temiyage', 'bear'] as const;
 
 export type HairId = (typeof HAIR_IDS)[number];
 export type TopId = (typeof TOP_IDS)[number];
 export type HeadAccId = (typeof HEAD_ACC_IDS)[number];
 export type FaceAccId = (typeof FACE_ACC_IDS)[number];
 export type EarAccId = (typeof EAR_ACC_IDS)[number];
+export type HandAccId = (typeof HAND_ACC_IDS)[number];
 
 export const HAIR_LABELS: Record<HairId, string> = {
-  short: 'ショート',
-  bob: 'ボブ',
-  long: 'ロング',
-  ponytail: 'ポニーテール',
-  curly: 'くせ毛',
-  bald: 'なし',
+  short: 'ふつう',
+  afro: 'アフロ',
+  regent: 'リーゼント',
+  chonmage: 'ちょんまげ',
+  mohawk: 'モヒカン',
+  moriage: '盛り髪',
+  bald: 'スキンヘッド',
 };
 export const TOP_LABELS: Record<TopId, string> = {
   tshirt: 'Tシャツ',
-  shirt: 'シャツ',
-  sweater: 'セーター',
-  jacket: 'ジャケット',
+  labcoat: '白衣',
+  happi: '法被',
+  montsuki: '紋付き',
+  jersey: 'ジャージ',
+  tuxedo: 'タキシード',
+  spacesuit: '宇宙服',
 };
 export const HEAD_ACC_LABELS: Record<HeadAccId, string> = {
-  cap: 'キャップ',
-  beanie: 'ニット帽',
-  ribbon: 'リボン',
+  silkhat: 'シルクハット',
+  crown: '王冠',
+  hardhat: '工事ヘルメット',
+  catears: 'ネコ耳',
+  partyhat: 'パーティー帽',
 };
 export const FACE_ACC_LABELS: Record<FaceAccId, string> = {
   round_glasses: '丸メガネ',
-  square_glasses: '四角メガネ',
+  hana_megane: '鼻メガネ',
+  star_sunglasses: '星形サングラス',
 };
 export const EAR_ACC_LABELS: Record<EarAccId, string> = {
   hoop: 'フープ',
   stud: 'ピアス',
+};
+export const HAND_ACC_LABELS: Record<HandAccId, string> = {
+  bouquet: '花束',
+  sensu: '扇子',
+  mic: 'マイク',
+  temiyage: '菓子折り',
+  bear: 'くまのぬいぐるみ',
 };
 
 export interface PaletteColor {
@@ -56,6 +88,8 @@ export const HAIR_COLORS: readonly PaletteColor[] = [
   { hex: '#a8a8a8', label: '銀' },
   { hex: '#a3402f', label: '赤茶' },
   { hex: '#5b6f9a', label: '青灰' },
+  { hex: '#e0609c', label: 'ピンク' },
+  { hex: '#58b86a', label: '緑' },
 ];
 
 export const TOP_COLORS: readonly PaletteColor[] = [
@@ -110,6 +144,7 @@ export const guestLookSchema = z.strictObject({
   headAcc: z.enum([...HEAD_ACC_IDS, 'none']),
   faceAcc: z.enum([...FACE_ACC_IDS, 'none']),
   earAcc: z.enum([...EAR_ACC_IDS, 'none']),
+  handAcc: z.enum([...HAND_ACC_IDS, 'none']),
   build: scaleIndex(BUILD_SCALES),
   height: scaleIndex(HEIGHT_SCALES),
 });
@@ -125,6 +160,7 @@ export const DEFAULT_GUEST_LOOK: GuestLook = {
   headAcc: 'none',
   faceAcc: 'none',
   earAcc: 'none',
+  handAcc: 'none',
   build: 1,
   height: 1,
 };
@@ -148,5 +184,6 @@ export function randomGuestLook(random: () => number): GuestLook {
     earAcc: pickOrNone(EAR_ACC_IDS),
     build: pickIndex(BUILD_SCALES.length),
     height: pickIndex(HEIGHT_SCALES.length),
+    handAcc: pickOrNone(HAND_ACC_IDS),
   };
 }
