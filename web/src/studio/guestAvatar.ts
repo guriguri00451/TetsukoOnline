@@ -48,6 +48,7 @@ const SKIN_MATERIAL = 'Skin';
 const RECOLORED_MATERIAL_NAMES = [HAIR_MATERIAL, TOP_MATERIAL, SKIN_MATERIAL] as const;
 
 const TORSO_NODE = 'Torso';
+const ARMATURE_NODE = 'Armature';
 
 /** GLTFLoader.parseAsync の結果のうち使う部分。animations は無い glb・テストでは省略できる */
 export type GuestPartsParser = (
@@ -61,16 +62,16 @@ export type AnimatedGuestAvatarFactory = () => { avatar: Group; animator: GuestA
 const RIG_BONE_NAMES = [
   'Hips',
   'Spine',
-  'Thigh.L',
-  'Thigh.R',
-  'Shin.L',
-  'Shin.R',
-  'Foot.L',
-  'Foot.R',
-  'UpperArm.L',
-  'UpperArm.R',
-  'Forearm.L',
-  'Forearm.R',
+  'Thigh_L',
+  'Thigh_R',
+  'Shin_L',
+  'Shin_R',
+  'Foot_L',
+  'Foot_R',
+  'UpperArm_L',
+  'UpperArm_R',
+  'Forearm_L',
+  'Forearm_R',
 ];
 
 const hairNode = (id: string): string => `Hair_${id}`;
@@ -402,9 +403,8 @@ function liftHeadAccessories(avatar: Object3D, visibleHairName: string): void {
 
 /**
  * 見た目を反映する。毎回「全部消してから選んだものだけ付ける」ので、何回呼んでも結果は look だけで決まる。
- * 体型は Torso の X・Z、背は Torso の Y と Neck の位置だけで表す。
- * ルートや Neck に非一様スケールを掛けると、Head を傾けたときに親子のスケールが打ち消し合わず
- * 頭・顔・帽子がせん断変形するため、スケールを持たせるのは回転しない Torso だけにする。
+ * 仮パーツは Torso のスケールで表す（Neck に非一様スケールを掛けると Head を傾けたときにせん断するため）。
+ * リグ付き glb（Armature あり）は Armature のスケール＋Neck の逆スケール（契約文書「A1 で確定したこと」）。
  */
 export function applyGuestLook(avatar: Group, look: GuestLook): void {
   showOnly(avatar, HAIR_NODES, hairNode(look.hair));
@@ -426,20 +426,50 @@ export function applyGuestLook(avatar: Group, look: GuestLook): void {
   const heightScale = HEIGHT_SCALES[look.height] as number;
   const buildScale = BUILD_SCALES[look.build] as number;
   avatar.scale.set(1, 1, 1);
+  const { neck, head } = findRequiredNodes(avatar);
+  const armature = avatar.getObjectByName(ARMATURE_NODE);
+  if (armature === undefined) {
+    applyPlaceholderBody(avatar, buildScale, heightScale, neck);
+  } else {
+    applyRiggedBody(avatar, armature, buildScale, heightScale, neck);
+  }
+  // Head の Neck からのオフセットは、どちらの場合も従来どおり身長比で動かす
+  head.userData[BASE_Y_KEY] ??= head.position.y;
+  head.position.y = (head.userData[BASE_Y_KEY] as number) * heightScale;
+}
+
+/** 仮パーツ（リグ無し）：Torso のスケールで体型・身長を表す。Neck の位置は身長に比例させる */
+function applyPlaceholderBody(
+  avatar: Group,
+  buildScale: number,
+  heightScale: number,
+  neck: Object3D,
+): void {
   const torso = requireNode(avatar, TORSO_NODE);
   torso.scale.set(buildScale, heightScale, buildScale);
   // 手持ち小物は Torso の子なので、Y の伸縮を打ち消して縦に潰れ・伸びしないようにする（回転しないのでせん断は出ない）
   for (const id of HAND_ACC_IDS) {
     requireNode(avatar, handAccNode(id)).scale.set(1, 1 / heightScale, 1);
   }
-  // Neck は Torso の兄弟（ルート直下）なので Torso のスケールは掛からない。位置だけ身長に比例させる。
-  // 初回の位置を保存して、何度適用しても累積しないようにする
-  const neck = findRequiredNodes(avatar).neck;
+  // Neck は Torso の兄弟（ルート直下）なので Torso のスケールは掛からない。初回の位置を保存して累積を防ぐ
   neck.scale.set(1, 1, 1);
   neck.userData[BASE_Y_KEY] ??= neck.position.y;
   neck.position.y = (neck.userData[BASE_Y_KEY] as number) * heightScale;
-  // Head の Neck からのオフセットも同じ比率で動かし、頭の world 位置を身長に厳密に比例させる
-  const head = findRequiredNodes(avatar).head;
-  head.userData[BASE_Y_KEY] ??= head.position.y;
-  head.position.y = (head.userData[BASE_Y_KEY] as number) * heightScale;
+}
+
+/**
+ * リグ付き glb：スキンメッシュは Torso のスケールが効かないので Armature に掛ける（位置にも効くので
+ * Neck の位置補正は不要）。頭が潰れないよう Neck に逆スケールを掛ける。HandAcc は前腕ボーンの子で補正不要。
+ */
+function applyRiggedBody(
+  avatar: Group,
+  armature: Object3D,
+  buildScale: number,
+  heightScale: number,
+  neck: Object3D,
+): void {
+  armature.scale.set(buildScale, heightScale, buildScale);
+  neck.scale.set(1 / buildScale, 1 / heightScale, 1 / buildScale);
+  requireNode(avatar, TORSO_NODE).scale.set(1, 1, 1);
+  for (const id of HAND_ACC_IDS) requireNode(avatar, handAccNode(id)).scale.set(1, 1, 1);
 }
