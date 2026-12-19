@@ -142,13 +142,13 @@
   /* 鏡の外側を楽屋の壁で塗りつぶす（canvas の外側を隠す） */
   box-shadow:
     0 0 0 200vmax var(--tetsuko-wall),
-    inset 0 0 40px rgba(59, 42, 32, 0.45);
+    inset 0 0 40px var(--tetsuko-mirror-inset-shadow);
   /* ガラスの反射 */
   background: linear-gradient(
     115deg,
     transparent 38%,
-    rgba(255, 255, 255, 0.14) 44%,
-    rgba(255, 255, 255, 0.04) 52%,
+    var(--tetsuko-mirror-glare) 44%,
+    var(--tetsuko-mirror-glare-faint) 52%,
     transparent 58%
   );
   pointer-events: none;
@@ -162,22 +162,23 @@
   border-radius: var(--tetsuko-radius-arch);
   background: radial-gradient(
       circle,
-      #fff6c8 0 4px,
-      rgba(255, 224, 140, 0.4) 5px 9px,
+      var(--tetsuko-bulb-core) 0 4px,
+      var(--tetsuko-bulb-glow) 5px 9px,
       transparent 10px
     )
     0 0 / 30px 30px;
   -webkit-mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
+    linear-gradient(var(--tetsuko-black) 0 0) content-box exclude,
+    linear-gradient(var(--tetsuko-black) 0 0);
   mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
+    linear-gradient(var(--tetsuko-black) 0 0) content-box exclude,
+    linear-gradient(var(--tetsuko-black) 0 0);
 }
 body.is-mirror #mirror {
   display: block;
 }
-body.is-mirror #stage {
+body.is-mirror #stage,
+body.is-flipped #stage {
   transform: scaleX(-1);
 }
 

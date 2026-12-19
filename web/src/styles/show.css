@@ -36,6 +36,7 @@
   gap: var(--tetsuko-space-2);
   padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
   font-size: 18px;
+  line-height: var(--tetsuko-status-line);
   font-weight: 700;
 }
 #show-status > span:not([hidden]) + span {
@@ -60,6 +61,14 @@
   align-items: center;
   gap: var(--tetsuko-space-3);
   max-width: calc(100% - 180px);
+}
+/* 狭幅では右上の状態表示・録画インジケータ・左上の開発用ボタンと中央のタイトルが横に重なるので、
+   タイトルをそれらの下へ下げる（幅は 1 列ぶんまるごと使える） */
+@media (max-width: 720px) {
+  #show-opening {
+    top: var(--tetsuko-show-corner-height);
+    max-width: calc(100% - var(--tetsuko-space-3));
+  }
 }
 #show-opening-title {
   display: flex;
