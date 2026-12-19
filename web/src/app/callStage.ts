@@ -35,6 +35,8 @@ export interface CallStage {
   /** sample があれば目標を更新し、毎フレーム目標へ補間して相手のアバターへ反映する */
   stepRemote: (sample: PoseSample | null, dtMs: number) => void;
   getLocalJawDropCm: () => number;
+  /** 自分が座っている席（縦画面の自分の小窓で使う） */
+  getLocalSeat: () => Seat;
   dispose: () => void;
 }
 
@@ -106,6 +108,7 @@ export function createCallStage(options: CallStageOptions): CallStage {
       applyRemote();
     },
     getLocalJawDropCm: () => views[localSeat].faceMesh.getJawDropCm(),
+    getLocalSeat: () => localSeat,
     dispose: () => {
       views.host.faceMesh.dispose();
       views.guest.faceMesh.dispose();

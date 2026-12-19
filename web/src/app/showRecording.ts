@@ -1,5 +1,5 @@
 import type { RecordingAudioMix } from '../record/audioMix';
-import type { RecordingCompositor } from '../record/compositor';
+import type { RecordingCompositor, RecordSource } from '../record/compositor';
 import type { ShowOverlayState } from '../ui/showOverlay';
 
 /** 合成 canvas の録画フレームレート（TECH 7 章） */
@@ -61,7 +61,7 @@ export class ShowRecording {
   }
 
   /** studio.render() と同じフレーム内で呼ぶ（WebGL の描画バッファは次フレームで消える） */
-  draw(source: HTMLCanvasElement): void {
+  draw(source: RecordSource): void {
     if (this.recorder === null) return;
     this.deps.compositor.draw(source, this.telop);
   }

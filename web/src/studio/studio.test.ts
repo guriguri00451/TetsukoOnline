@@ -17,6 +17,10 @@ vi.mock('three', async (importOriginal) => {
   class FakeRenderer {
     setPixelRatio = vi.fn();
     setSize = vi.fn();
+    setViewport = vi.fn();
+    setScissor = vi.fn();
+    setScissorTest = vi.fn();
+    clear = vi.fn();
     render = vi.fn();
     dispose = vi.fn();
   }
@@ -29,8 +33,8 @@ import {
   GUEST_TORSO_COLOR,
   HOST_TORSO_COLOR,
 } from './avatar';
-import { createCameraNodes, findCameraNodes } from './cameras';
-import { createStudioScene, WIDE_SHOT, type StudioScene } from './scene';
+import { createCameraNodes, findCameraNodes, findPortraitCameraNodes } from './cameras';
+import { createStudioScene, fovForAspect, WIDE_SHOT, type StudioScene } from './scene';
 import { createSeats, findSeatNodes, SEAT_LAYOUT, seatAvatars } from './seats';
 import { createVideoFaceTexture } from './videoTexture';
 import {
@@ -584,5 +588,142 @@ describe('camera cuts', () => {
   it('throws on setCameraCut for a non-seated studio', () => {
     const studio = createStudioScene({} as HTMLCanvasElement);
     expect(() => studio.setCameraCut('host')).toThrow(/seated/);
+  });
+});
+
+describe('portrait layout', () => {
+  beforeAll(() => vi.stubGlobal('window', { devicePixelRatio: 1 }));
+  afterAll(() => vi.unstubAllGlobals());
+
+  const PORTRAIT = [412, 915] as const;
+  const LANDSCAPE = [915, 412] as const;
+  const createStudio = (): StudioScene =>
+    createStudioScene({} as HTMLCanvasElement, { seated: true });
+  const renderedCameras = (studio: StudioScene): PerspectiveCamera[] =>
+    vi.mocked(studio.renderer.render).mock.calls.map(([, camera]) => camera as PerspectiveCamera);
+  const nodePosition = (studio: StudioScene, cut: 'wide' | 'host' | 'guest', isPortrait: boolean) =>
+    (isPortrait ? findPortraitCameraNodes : findCameraNodes)(studio.scene)[cut].getWorldPosition(
+      new Vector3(),
+    );
+
+  it('switches the display camera to the portrait cut when the screen is taller than wide', () => {
+    const studio = createStudio();
+    studio.setCameraCut('guest');
+
+    studio.resize(...PORTRAIT);
+
+    expect(studio.camera.position.distanceTo(nodePosition(studio, 'guest', true))).toBeLessThan(
+      1e-6,
+    );
+  });
+
+  it('goes back to the landscape cut after rotating back', () => {
+    const studio = createStudio();
+    studio.setCameraCut('host');
+    studio.resize(...PORTRAIT);
+
+    studio.resize(...LANDSCAPE);
+
+    expect(studio.camera.position.distanceTo(nodePosition(studio, 'host', false))).toBeLessThan(
+      1e-6,
+    );
+  });
+
+  it('records a 1280x720 region drawn with the landscape cut while portrait', () => {
+    const studio = createStudio();
+    studio.setCameraCut('host');
+    studio.resize(...PORTRAIT);
+    const onRecordFrame = vi.fn();
+
+    studio.renderFrame({ onRecordFrame });
+
+    const [recordCamera] = renderedCameras(studio);
+    expect(recordCamera?.position.distanceTo(nodePosition(studio, 'host', false))).toBeLessThan(
+      1e-6,
+    );
+    expect(recordCamera?.aspect).toBeCloseTo(16 / 9);
+    expect(onRecordFrame.mock.calls[0]?.[0].region).toEqual({
+      x: 0,
+      y: 0,
+      width: 1280,
+      height: 720,
+    });
+  });
+
+  it('records the whole screen while landscape', () => {
+    const studio = createStudio();
+    studio.resize(...LANDSCAPE);
+    const onRecordFrame = vi.fn();
+
+    studio.renderFrame({ onRecordFrame });
+
+    expect(onRecordFrame.mock.calls[0]?.[0].region).toEqual({
+      x: 0,
+      y: 0,
+      width: 915,
+      height: 412,
+    });
+  });
+
+  it('draws the picture-in-picture when the main cut is someone else', () => {
+    const studio = createStudio();
+    studio.setCameraCut('guest');
+    studio.resize(...PORTRAIT);
+    const rect = { left: 280, top: 60, width: 120, height: 160 };
+
+    const result = studio.renderFrame({ pictureInPicture: { seat: 'host', rect } });
+
+    expect(result.isPictureInPictureVisible).toBe(true);
+  });
+
+  it('skips the picture-in-picture when the main cut already shows that seat', () => {
+    const studio = createStudio();
+    studio.setCameraCut('host');
+    studio.resize(...PORTRAIT);
+    const rect = { left: 280, top: 60, width: 120, height: 160 };
+
+    const result = studio.renderFrame({ pictureInPicture: { seat: 'host', rect } });
+
+    expect(result.isPictureInPictureVisible).toBe(false);
+  });
+
+  it('skips the picture-in-picture while landscape', () => {
+    const studio = createStudio();
+    studio.setCameraCut('guest');
+    studio.resize(...LANDSCAPE);
+    const rect = { left: 280, top: 60, width: 120, height: 160 };
+
+    const result = studio.renderFrame({ pictureInPicture: { seat: 'host', rect } });
+
+    expect(result.isPictureInPictureVisible).toBe(false);
+  });
+});
+
+describe('preview in the mirror', () => {
+  beforeAll(() => vi.stubGlobal('window', { devicePixelRatio: 1 }));
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('draws the preview only inside the mirror while the seats are hidden', () => {
+    const studio = createStudioScene({} as HTMLCanvasElement, { seated: true });
+    studio.setSeatsVisible(false);
+    studio.resize(412, 915);
+
+    studio.renderFrame({ previewRect: { left: 126, top: 52, width: 160, height: 200 } });
+
+    // WebGL の viewport は左下原点：915 - 52 - 200 = 663
+    expect(vi.mocked(studio.renderer.setViewport).mock.lastCall).toEqual([126, 663, 160, 200]);
+  });
+});
+
+describe('fovForAspect', () => {
+  it('keeps the 30 degree fov for landscape', () => {
+    expect(fovForAspect(16 / 9)).toBe(30);
+  });
+
+  it('widens the vertical fov so the horizontal angle stays 34 degrees for portrait', () => {
+    const aspect = 0.45;
+    const verticalRad = (fovForAspect(aspect) * Math.PI) / 180;
+    const horizontalDeg = (2 * Math.atan(Math.tan(verticalRad / 2) * aspect) * 180) / Math.PI;
+    expect(horizontalDeg).toBeCloseTo(34);
   });
 });

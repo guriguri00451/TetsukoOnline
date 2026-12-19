@@ -27,9 +27,6 @@
     <button id="mirror-flip" class="tk-button tk-button--secondary" type="button" hidden>
       鏡像 切替
     </button>
-    <div id="rotate-guide" role="alert">
-      <p>画面を横向きにしてください</p>
-    </div>
     <div id="lobby" class="lobby" hidden>
       <form id="lobby-form" class="tk-panel tk-panel--flat">
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>
@@ -95,6 +92,7 @@
           ><span id="record-indicator-dot">●</span> 収録中</span
         >
       </div>
+      <div id="show-pip" aria-hidden="true"></div>
       <button type="button" id="show-skip" hidden>次のパートへ（開発用）</button>
       <div id="show-opening">
         <div id="show-opening-title"></div>
