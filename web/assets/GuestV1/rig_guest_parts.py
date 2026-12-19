@@ -13,6 +13,8 @@ glb のボーンノードは回転が単位（ローカルの +Y が上）にな
 ボーンの長さは見た目だけで、スキンには関係しない。
 """
 
+import math
+
 import bpy
 from mathutils import Vector
 
@@ -101,11 +103,31 @@ def create_armature(collection, bones):
     return armature
 
 
-def vertex_weights(point, bones):
+# 腕の骨からこの距離以内にある服・肌の頂点（袖・手）は腕の骨だけで決める。
+# 手は膝の上（腿の真上）にあるので、距離だけで決めると腿の骨に取られ、腕を下ろしても手が膝に残ってしまう
+ARM_CAPTURE_DISTANCE = 0.09
+# Body は首・腕・手しか無く、腿に取られる部位が無いので広く取る（手の先の尖った端が腿の骨に引かれるのを防ぐ）
+BODY_ARM_CAPTURE_DISTANCE = 0.25
+ARM_BONE_PREFIXES = ("UpperArm", "Forearm")
+TORSO_BONES = ("Spine", "Neck")
+
+
+def vertex_weights(point, bones, capture_distance=ARM_CAPTURE_DISTANCE):
+    nearest_arm_name, arm_distance = None, math.inf
+    for name, _parent, head, tail, _radius in bones:
+        if name.startswith(ARM_BONE_PREFIXES):
+            distance = distance_to_segment(point, head, tail)
+            if distance < arm_distance:
+                nearest_arm_name, arm_distance = name, distance
+    is_arm_vertex = arm_distance < capture_distance
+    # 手の内側の端は反対の腕に近いので、左右は一番近い腕の側に固定する（さもないと手が体の中央へ引き伸ばされる）
+    arm_side = nearest_arm_name[-2:] if is_arm_vertex else None
     scored = []
     for name, _parent, head, tail, radius in bones:
         if name == "Head":
             continue  # 頭は剛体パーツの親になるだけでスキンはしない
+        if is_arm_vertex and not (name.startswith(TORSO_BONES) or (name.startswith(ARM_BONE_PREFIXES) and name.endswith(arm_side))):
+            continue
         distance = max(distance_to_segment(point, head, tail) - radius, MIN_DISTANCE)
         scored.append((name, 1.0 / distance**WEIGHT_POWER))
     scored.sort(key=lambda pair: pair[1], reverse=True)
@@ -114,11 +136,17 @@ def vertex_weights(point, bones):
     return [(name, score / total) for name, score in top]
 
 
+def capture_distance_for(mesh_name):
+    if mesh_name == "Bottom":
+        return 0.0  # ズボンは腕に引かれない
+    return BODY_ARM_CAPTURE_DISTANCE if mesh_name == "Body" else ARM_CAPTURE_DISTANCE
+
+
 def skin_mesh(obj, armature, bones):
     for name, *_ in bones:
         obj.vertex_groups.new(name=name)
     for vertex in obj.data.vertices:
-        for name, weight in vertex_weights(obj.matrix_world @ vertex.co, bones):
+        for name, weight in vertex_weights(obj.matrix_world @ vertex.co, bones, capture_distance=capture_distance_for(obj.name)):
             obj.vertex_groups[name].add([vertex.index], weight, "REPLACE")
     modifier = obj.modifiers.new("Armature", "ARMATURE")
     modifier.object = armature

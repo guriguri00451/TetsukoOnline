@@ -38,10 +38,13 @@ STAND_LEG_REACH = 0.875
 WALK_SWING_DEG = 25.0  # 腿の前後振り。0.42m/s・周期 2s の歩幅に合う値（足の滑りが最小）
 WALK_KNEE_BASE_DEG = 5.0
 WALK_KNEE_SWING_DEG = 35.0
-ARM_SWING_DEG = 14.0
-
-ARM_NEUTRAL_PITCH_DEG = 25.0  # 腕を下ろしたときの上腕（レストは前に 25° 出ている）
-FOREARM_NEUTRAL_PITCH_DEG = 65.0  # 前腕の全体の傾き（レストは水平に前、65° 下げると肘が軽く曲がる）
+ARM_SWING_DEG = 26.0  # 歩行中の腕の前後振り（上腕）
+# 上腕・前腕のレストは「前に 25°・水平より 12° 下」。この角度だけ回すと、それぞれ真下を向く
+UPPER_ARM_HANG_PITCH_DEG = 25.0
+FOREARM_HANG_PITCH_DEG = 78.0
+ELBOW_FLEX_DEG = 18.0  # 立っているときの肘の曲がり（前腕が上腕から前へ出る角度）
+ELBOW_FLEX_SWING_DEG = 4.0  # 腕を前に振るとき、肘をさらに曲げる量
+ARM_ABDUCTION_DEG = 6.0  # 手を体から少し離す（上腕を外へ開く）
 FOREARM_YAW_DEG = 33.0  # レストの前腕は体の内側へ向く。立つときは外へ向けて体にめり込ませない
 
 ANIMATED_BONES = (
@@ -91,13 +94,16 @@ def euler_order(name):
     return "YXZ" if name.startswith("Forearm") else "XYZ"
 
 
-def set_arms(pose, upper_pitch, forearm_total_pitch, forearm_yaw_amount, swing=(0.0, 0.0)):
-    """swing=(L, R) は上腕の前後振り（前が正）。forearm_yaw_amount は 0〜1 で外向きにする割合"""
+def set_arms(pose, swing=(0.0, 0.0), yaw_amount=1.0):
+    """swing=(L, R) は上腕の前後振り [rad]（前が正）。立ち姿勢は swing=0。
+    yaw_amount は前腕を外へ向ける割合（座りへ戻すときに 0 へ）"""
     for side, sign, swing_rad in (("L", 1, swing[0]), ("R", -1, swing[1])):
-        pitch = upper_pitch - swing_rad
-        pose.rotations[f"UpperArm_{side}"] = (pitch, 0.0, 0.0)
+        upper_pitch = math.radians(UPPER_ARM_HANG_PITCH_DEG) - swing_rad
+        flex = math.radians(ELBOW_FLEX_DEG) + math.radians(ELBOW_FLEX_SWING_DEG) * swing_rad / math.radians(ARM_SWING_DEG)
+        forearm_pitch = math.radians(FOREARM_HANG_PITCH_DEG) - swing_rad - flex
+        pose.rotations[f"UpperArm_{side}"] = (upper_pitch, 0.0, sign * math.radians(ARM_ABDUCTION_DEG))
         pose.rotations[f"Forearm_{side}"] = (
-            forearm_total_pitch - pitch, sign * math.radians(FOREARM_YAW_DEG) * forearm_yaw_amount, 0.0,
+            forearm_pitch - upper_pitch, sign * math.radians(FOREARM_YAW_DEG) * yaw_amount, 0.0,
         )  # fmt: skip
 
 
@@ -126,13 +132,7 @@ def walk_pose(phase):
     hips_up = ANKLE_HEIGHT_ABOVE_SOLE - lowest
     pose.hips_location = Vector((0.0, hips_up, STAND_FORWARD))
     arm_swing = math.radians(ARM_SWING_DEG) * math.cos(2 * math.pi * phase)
-    set_arms(
-        pose,
-        math.radians(ARM_NEUTRAL_PITCH_DEG),
-        math.radians(FOREARM_NEUTRAL_PITCH_DEG),
-        1.0,
-        swing=(-arm_swing, arm_swing),  # 左足が前のとき左腕は後ろ
-    )
+    set_arms(pose, swing=(-arm_swing, arm_swing))  # 左足が前のとき左腕は後ろ
     pose.rotations["Spine"] = (0.0, math.radians(2.0) * math.cos(2 * math.pi * phase), 0.0)  # 肩の軽いひねり
     return pose
 
@@ -179,7 +179,7 @@ def ik_pose(forward, up, lean, arms_t, previous_deltas, standing_arms_blend):
     pose.rotations["Spine"] = (lean, 0.0, 0.0)
     pose.rotations["Neck"] = (-0.6 * lean, 0.0, 0.0)  # 頭が下を向きすぎないよう首で戻す
     arms = Pose()
-    set_arms(arms, math.radians(ARM_NEUTRAL_PITCH_DEG), math.radians(FOREARM_NEUTRAL_PITCH_DEG), 1.0)
+    set_arms(arms)
     rest_arms = Pose()
     for name in ANIMATED_BONES:
         if name.startswith(("UpperArm", "Forearm")):
