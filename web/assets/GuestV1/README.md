@@ -5,6 +5,8 @@
 - `build_guest_parts.py` — 生成スクリプト。実行するとコレクション `GuestV1` だけ作り直す。座標は V3 と同じ（正面 -Y・単位 m・座面の上面 Z=0.44）。`FaceAcc_*` だけ FaceAnchor のローカル座標（canonical face の cm）。`HandAcc_*` は膝の上で組んだ手の位置（約 (0, -0.43, 0.60)）に作り、1.3 倍に拡大して焼き込んである
 - `guest_parts.blend` — `GuestV1` コレクションだけを入れた .blend
 - `export_guest_parts.py` — 階層（`Guest > Torso/Neck > Head > FaceAnchor`。`HandAcc_*` は `Torso` の子）を組んで `web/public/models/guest-parts.glb` へ書き出す。縮尺 0.55・原点＝座面・FaceAnchor の位置は徹子と同じ
+- `rig_guest_parts.py` — Armature（14 ボーン）を足し、`Body`・`Bottom`・`Top_*` にウェイトを塗る。実行後に .blend を保存する（コマンドはファイル先頭）。座り姿勢がレストポーズ
+- `verify_rig.mjs` — 一時出力した glb を three.js で読み、ボーンと既存ノード・親子関係を確かめる（`cd web && node assets/GuestV1/verify_rig.mjs /tmp/guest-rig.glb`。出力先は `GUEST_GLB_OUT=/tmp/guest-rig.glb` で指定）
 - `render_preview.py` — `preview_all.jpg`（全パーツ。服は衣装ごとに「らしい色」を TopMain に当てて見せる）・`preview_front.jpg`・`preview_three_quarter.jpg`（徹子と並べた比較）を書き出す。顔は映像が入るので、目と鼻だけの仮の顔をプレビュー専用に置いている
 
 - ノード一覧（ID は `shared/src/guestLook.ts` と一致）

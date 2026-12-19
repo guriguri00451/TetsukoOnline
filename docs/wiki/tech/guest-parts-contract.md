@@ -36,19 +36,30 @@ generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-19T00:00:00Z }
 - 検証（`validateGuestParts`）は不足ノード名・不足マテリアル名をまとめて並べたエラーにする。無い（404・`glTF` で始まらない）ときだけ仮パーツで動き、壊れている・約束違反のときは起動を止める（`avatar.glb` と同じ方針）
 - 複製したらマテリアルも複製する（`SkeletonUtils.clone` はマテリアルを共有するため）
 - 見た目の保存は localStorage の `tetsuko-online.guestLook.v1`（M5.5 でも変えない）。読むときも同じ zod スキーマで検証し、壊れていれば既定値。`handAcc` の無い M5 当時の保存値もここで弾かれて既定値に戻る
-- 規模：全パーツ合計で約 2.0 万三角形・約 1.1MB（上限 1.5MB）
+- 規模：全パーツ合計で約 2.0 万三角形（リグ追加後の glb は約 1.53MB。スキンの頂点データが増えた分で、1.5MiB の範囲内。クリップが入ると増えるので A2 が上限を再確認する）
 
 ## リグとアニメーション（Issue #14・入場演出）
 
-OP でゲストが歩いて入場するため、`guest-parts.glb` に骨とクリップを足す。**叩き台**で、A1（Blender）の判断で変わった点は A1 が追記する。
+OP でゲストが歩いて入場するため、`guest-parts.glb` に骨とクリップを足す。A1（Blender）で確定した判断を末尾の「A1 で確定したこと」にまとめた。
 
-- Armature は 1 つ。ボーン：`Hips` > `Spine` > `Neck` > `Head`、`Hips` > `Thigh.L/R` > `Shin.L/R` > `Foot.L/R`、`Spine` > `UpperArm.L/R` > `Forearm.L/R`（手ボーンの有無は A1 が判断）
+- Armature は 1 つ。ボーン：`Hips` > `Spine` > `Neck` > `Head`、`Hips` > `Thigh_L/R` > `Shin_L/R` > `Foot_L/R`、`Spine` > `UpperArm_L/R` > `Forearm_L/R`（手ボーンは無し）
 - 既存ノード名（`Neck`・`Head`・`FaceAnchor`・`Hair_*`・`HeadAcc_*`・`EarAcc_*`・`FaceAcc_*` …）は名前と親子関係をそのまま守る。`Neck`・`Head` はボーンになる
-- `Torso`・`Body`・`Top_*`・`Bottom` はスキンメッシュ。体型の X・Z スケールが効くこと（効かなければ適用方法を A1 が決めて追記）
-- `HandAcc_*` は歩行中の扱い（手ボーンへ付け替え or 歩行中は隠す）を A1 が決める
-- クリップ名：`Walk`（ループ）・`SitDown`（立ち→着席、1 回）・`Seated`（座りの待機）。レストポーズは座り姿勢のままか立ち姿勢かを A1 が決める
+- `Body`・`Top_*`・`Bottom` はスキンメッシュ（`Torso` は空ノードのままで、その子）。体型・身長の適用方法は下の「A1 で確定したこと」
+- クリップ名：`Walk`（ループ）・`SitDown`（立ち→着席、1 回）・`Seated`（座りの待機）
 - 検証は不足ボーン・不足クリップもまとめてエラーにする。glb が無い・アニメの無い glb は仮パーツの簡易表現（移動＋少し上下に揺れる）にフォールバックし、約束違反は起動を止める
 - アニメは `AnimationMixer.setTime` で毎フレーム動かす（`update(delta)` は使わない）。OP の経過時間から決まるので、通信を増やさずに両端末で同じ見た目になる
+
+### A1 で確定したこと
+
+1. **手ボーンは無し**。手は前腕の先に付いた剛体の塊（ミトン形）で、前腕ボーンと一緒に動く。5 本指の動きは要らない
+2. **レストポーズは座り姿勢のまま**。メッシュを作った姿勢で、ウェイトもこの姿勢で塗った。`Seated` はレストポーズそのもの。`Walk`・`SitDown` は A2 がボーンの回転と `Hips` の位置で立ち姿勢へ動かす（腿の回転が大きいので、ねじれて見えたら A2 でウェイトを直す）
+3. **`HandAcc_*` は `Forearm_R` ボーンの子**（親が `Torso` から変わる。ノード名は同じ）。手元の位置は変えず、歩行中も腕と一緒に動く。隠す処理は要らない
+4. **体型・身長のスケール**：`Torso` ノードにスケールを掛けても**スキンメッシュには効かない**（glTF ではスキンメッシュ自身のノード変換が無視され、骨の姿勢だけで決まる）。代わりに **`Armature` ノードに `(buildScale, heightScale, buildScale)` を掛ける**。`Armature` の原点は床（`Torso` と同じ軸）なので、足は床に付いたまま伸び縮みする。three.js で実測し、`Top_tshirt` の幅が 1.12 倍になることを確認した
+5. 頭が潰れないよう、`Neck` ボーンに **`Armature` の逆スケール `(1/build, 1/height, 1/build)`** を掛ける。レスト姿勢では頭の見た目は等倍のまま、胴・脚・腕だけが体型に従う（`Spine` が大きく傾く間だけ頭に軽いせん断が出るので、`SitDown` の前傾は小さめに）
+6. **ボーン名は `_L`/`_R`**（`.` は three.js がノード名から消すため `Thigh.L` では引けない）。ボーンのレスト回転は全て単位で、ローカルの +Y が上。`Head` の子（`Hair_*` など）を `position.y` で上げる `hatLift` はそのまま使える
+7. クリップは **スケールのトラックを持たせない**（`Armature`・`Neck` のスケールをコードが決めるため）。回転と `Hips` の位置だけにする
+
+`applyGuestLook` への影響（B1・E1 が直す）：`Torso.scale` と `HandAcc_*` の `1/heightScale` 補正をやめ、`Armature.scale` と `Neck_bone.scale` に置き換える。`Neck.position.y` と `Head.position.y` を身長比で動かしていた処理は、`Armature` のスケールが位置にも掛かるので `Neck` の分は不要（二重になる）。`Head.position.y`（Neck からの差）は従来どおり身長比で動かしてよい。glb にリグが無い・仮パーツのときは従来の `Torso` スケールのまま。
 
 ### 入場タイムライン（`web/src/show/guestEntrance.ts` の定数に集約）
 
