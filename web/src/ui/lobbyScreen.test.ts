@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { pickFlowerColors } from './flowerColors';
 import {
   nextTabIndex,
@@ -8,6 +8,7 @@ import {
   waitingMessage,
   type LobbyScreen,
 } from './lobbyScreen';
+import * as lobbyForm from './lobbyForm';
 
 describe('waitingMessage', () => {
   it('host waits for a guest', () => {
@@ -77,6 +78,13 @@ describe('syncLobbyForm の役割パネル', () => {
     const screen = buildScreen();
     syncLobbyForm(screen, false, 'host');
     expect(screen.rolePanel.hidden).toBe(true);
+  });
+
+  it('司会のときは validateGuestProfile を呼ばない', () => {
+    const spy = vi.spyOn(lobbyForm, 'validateGuestProfile');
+    syncLobbyForm(buildScreen(), false, 'host');
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('ゲストのときはパネルを出す', () => {

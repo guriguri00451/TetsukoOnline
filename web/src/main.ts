@@ -82,7 +82,7 @@ import { showFatalError } from './ui/errorOverlay';
 import { DEFAULT_GUEST_LOOK, type GuestLook, type Role } from '@tetsuko/shared';
 import type { CameraCut } from './show/cameraDirector';
 import type { GuestProfile } from './ui/lobbyForm';
-import { loadGuestLook, saveGuestLook } from './app/lookStorage';
+import { getLookStorage, loadGuestLook, saveGuestLook } from './app/lookStorage';
 import { mountLookEditor, type LookEditor } from './ui/lookEditor';
 import {
   getLobbyScreen,
@@ -206,7 +206,7 @@ async function main(): Promise<void> {
     faceMeshOptions,
   });
   // トップのプレビューは役割ごとに 1 体ずつ持ち、選んでいるほうだけ出す
-  const ownLook: { current: GuestLook } = { current: loadGuestLook(localStorage) };
+  const ownLook: { current: GuestLook } = { current: loadGuestLook(getLookStorage(window)) };
   const previewHost = createHostAvatar({});
   const previewGuest = createGuestAvatar();
   applyGuestLook(previewGuest, ownLook.current);
@@ -227,7 +227,7 @@ async function main(): Promise<void> {
     onChange: (look) => {
       ownLook.current = look;
       applyGuestLook(previewGuest, look);
-      saveGuestLook(localStorage, look);
+      saveGuestLook(getLookStorage(window), look);
     },
   });
   const preview = createPreview({
