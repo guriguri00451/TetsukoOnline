@@ -75,14 +75,18 @@ body {
   position: fixed;
   top: 50%;
   left: 50%;
+  z-index: 40;
+  width: max-content;
   max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
   transform: translate(-50%, -50%);
-  padding: 16px 20px;
-  font: 14px/1.5 sans-serif;
-  color: #fff;
-  background: rgba(160, 20, 20, 0.9);
+  padding: var(--tetsuko-space-3) var(--tetsuko-space-4);
+  font: 14px/1.6 var(--tetsuko-font-body);
+  /* 緑は枠と線だけ。エラーは赤の左帯で目に留める */
+  border-left: 8px solid var(--tetsuko-red);
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* 壁の背景。#stage（3D）は全面を覆うので映像は隠さない。読み込み前・透過部分の下地 */
