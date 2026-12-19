@@ -15,5 +15,5 @@
 /Applications/Blender.app/Contents/MacOS/Blender -b web/assets/GuestV1/guest_parts.blend --python web/assets/GuestV1/export_guest_parts.py
 ```
 
-- 髪は全て「顔の窓」（徹子と同じ寸法）を開けてある。帽子は髪型ごとの専用版を作らず、全髪型の上に乗る大きさ
+- 髪は全て「顔の窓」（徹子と同じ寸法）を開けてある。帽子類は `short` の頂上に合わせた 1 種類で、各 `Hair_<id>` のカスタムプロパティ `hatLift`（m・Head ローカルで上方向）だけ上げて髪に乗せる。書き出しで glTF の extras（three.js では `userData.hatLift`）になる。`render_preview.py` も同じ規則で帽子を乗せる
 - `Bottom`（ズボン・靴）は約束の外の追加ノード（固定色、`Torso` の子）。三角形は全パーツ合計で約 1.2 万

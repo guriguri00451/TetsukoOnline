@@ -17,9 +17,9 @@ from mathutils import Euler, Matrix, Vector
 
 COLL_NAME = "GuestV1"
 
-HAIR_IDS = ["short", "bob", "long", "ponytail", "curly", "bald"]
+HAIR_IDS = ["short", "afro", "regent", "chonmage", "mohawk", "moriage", "bald"]
 TOP_IDS = ["tshirt", "shirt", "sweater", "jacket"]
-HEAD_ACC_IDS = ["cap", "beanie", "ribbon"]
+HEAD_ACC_IDS = ["silkhat", "crown", "hardhat", "catears", "partyhat"]
 FACE_ACC_IDS = ["round_glasses", "square_glasses"]
 EAR_ACC_IDS = ["hoop", "stud"]
 
@@ -90,9 +90,16 @@ def build_materials():
         "ShirtWhite": material("ShirtWhite", (0.96, 0.95, 0.92), 0.6),
         "Gold": material("Gold", (0.88, 0.64, 0.22), 0.3, 0.85),
         "Frame": material("Frame", (0.10, 0.09, 0.09), 0.35),
-        "Cap": material("Cap", (0.16, 0.30, 0.50), 0.7),
-        "Beanie": material("Beanie", (0.90, 0.62, 0.20), 0.85),
-        "Ribbon": material("Ribbon", (0.86, 0.24, 0.48), 0.5),
+        "SilkHat": material("SilkHat", (0.08, 0.08, 0.09), 0.5),
+        "HatBand": material("HatBand", (0.72, 0.12, 0.16), 0.55),
+        "Jewel": material("Jewel", (0.85, 0.10, 0.22), 0.25),
+        "HardHat": material("HardHat", (0.96, 0.76, 0.10), 0.4),
+        "HelmetLamp": material("HelmetLamp", (0.96, 0.96, 0.90), 0.3),
+        "CatEar": material("CatEar", (0.90, 0.90, 0.92), 0.8),
+        "CatInner": material("CatInner", (0.96, 0.58, 0.68), 0.8),
+        "PartyHat": material("PartyHat", (0.28, 0.58, 0.92), 0.6),
+        "PartyStripe": material("PartyStripe", (0.98, 0.84, 0.20), 0.6),
+        "Pom": material("Pom", (0.95, 0.30, 0.55), 0.8),
         "HairTie": material("HairTie", (0.80, 0.15, 0.20), 0.5),
     }
 
@@ -356,117 +363,174 @@ def build_top_jacket(m, coll):
 
 
 # ---------- hair ----------
+# hatLift: 帽子類を short の位置からどれだけ上げれば、その髪の上に乗るか（m・Head ローカルで上方向）。
+# 値は各髪の頂上（short の頂上は z≒2.0）から決めた。short と bald は 0（bald は頭の高さを short に合わせてある）
+HAT_LIFTS = {
+    "short": 0.0, "afro": 0.5, "regent": 0.3, "chonmage": 0.4, "mohawk": 0.55, "moriage": 1.05, "bald": 0.0,
+}
+
+# 頭皮（bald・ちょんまげ・モヒカンの土台）。高さを short と揃えて、帽子が浮かないようにする
+SCALP_CENTER = Vector((0, -0.05, 1.52))
+SCALP_RADII = (0.46, 0.46, 0.45)
+SCALP_BOTTOM_Z = 1.12
+
+
 def build_hair_short(m, coll):
     b = Builder("Hair_short")
-    # 耳と顔の縁が見えるよう、他の髪型より小さく短く切る
+    # 耳と顔の縁が見えるよう、他の髪型より小さく短く切る。帽子類の基準の髪
     windowed_shell(b, coll, m["Hair"], Vector((0, -0.05, 1.55)), (0.50, 0.50, 0.45), 1.30)
-    return b.to_object(coll)
+    return b.to_object(coll, hatLift=HAT_LIFTS["short"])
 
 
-def side_locks(b, mat, z, radii, x=0.397, y=-0.03):
+def build_hair_afro(m, coll):
+    b = Builder("Hair_afro")
+    # 徹子の髪（殻の半径 0.6）に張り合う大きさ。正面で頭の左右・上へ大きくはみ出す丸
+    windowed_shell(b, coll, m["Hair"], Vector((0, 0.0, 1.72)), (0.88, 0.80, 0.80), 1.22, (20, 12))
+    return b.to_object(coll, hatLift=HAT_LIFTS["afro"])
+
+
+def build_hair_regent(m, coll):
+    b = Builder("Hair_regent")
+    windowed_shell(b, coll, m["Hair"], Vector((0, -0.05, 1.55)), (0.52, 0.52, 0.46), 1.30)
+    # リーゼント：額の上に、頭の幅いっぱいの高い波を前へ盛る（正面では頭より一回り広い平たい山）
+    b.ellipsoid((0, -0.22, 2.0), (0.52, 0.46, 0.30), m["Hair"], BIG, (-18, 0, 0))
+    b.ellipsoid((0, -0.58, 1.93), (0.42, 0.20, 0.20), m["Hair"], BIG)
+    for side in (-1, 1):  # もみあげ
+        b.ellipsoid((0.44 * side, -0.08, 1.22), (0.07, 0.13, 0.28), m["Hair"], MID)
+    return b.to_object(coll, hatLift=HAT_LIFTS["regent"])
+
+
+def build_hair_chonmage(m, coll):
+    b = Builder("Hair_chonmage")
+    windowed_shell(b, coll, m["Skin"], SCALP_CENTER, SCALP_RADII, SCALP_BOTTOM_Z, MID)  # 剃った頭皮
+    for side in (-1, 1):  # 側面と後ろだけ髪が残る
+        b.ellipsoid((0.45 * side, 0.0, 1.38), (0.08, 0.27, 0.20), m["Hair"], MID)
+    b.ellipsoid((0, 0.30, 1.42), (0.38, 0.17, 0.24), m["Hair"], MID)
+    b.limb((0, 0.05, 1.93), (0, 0.0, 2.24), 0.075, 0.065, m["Hair"], 8)  # 髷の根元
+    b.frustum((0, 0.03, 2.03), 0.09, 0.09, 0.05, m["HairTie"], 8)
+    b.ellipsoid((0, -0.10, 2.30), (0.11, 0.27, 0.07), m["Hair"], MID, (-18, 0, 0))  # 前へ折り返した髷
+    return b.to_object(coll, hatLift=HAT_LIFTS["chonmage"])
+
+
+def build_hair_mohawk(m, coll):
+    b = Builder("Hair_mohawk")
+    windowed_shell(b, coll, m["Skin"], SCALP_CENTER, SCALP_RADII, SCALP_BOTTOM_Z, MID)
+    # 頭頂を前→後ろへ走る逆立った列。正面では中央の細い高い塔に見える
+    for y, height in ((-0.34, 0.46), (-0.20, 0.56), (-0.06, 0.62), (0.08, 0.60), (0.22, 0.56), (0.36, 0.48)):
+        ratio = (y - SCALP_CENTER.y) / SCALP_RADII[1]
+        surface = SCALP_CENTER.z + SCALP_RADII[2] * math.sqrt(max(1 - ratio * ratio, 0.0))
+        base = surface - 0.06
+        b.frustum((0, y, base + (height + 0.06) / 2), 0.24, 0.09, height + 0.06, m["Hair"], 6,
+                  scale=(1.0, 0.8, 1.0))
+    return b.to_object(coll, hatLift=HAT_LIFTS["mohawk"])
+
+
+def build_hair_moriage(m, coll):
+    b = Builder("Hair_moriage")
+    windowed_shell(b, coll, m["Hair"], Vector((0, -0.02, 1.55)), (0.60, 0.58, 0.50), 1.20)
+    # 盛り髪：3 段に積み上げた塔と、左右の巻き
+    b.ellipsoid((0, 0.0, 2.30), (0.54, 0.50, 0.34), m["Hair"], BIG)
+    b.ellipsoid((0, 0.02, 2.66), (0.38, 0.36, 0.30), m["Hair"], BIG)
+    b.ellipsoid((0, 0.03, 2.94), (0.22, 0.21, 0.20), m["Hair"], MID)
     for side in (-1, 1):
-        b.ellipsoid((x * side, y, z), radii, mat, MID)
-
-
-def build_hair_bob(m, coll):
-    b = Builder("Hair_bob")
-    windowed_shell(b, coll, m["Hair"], SHELL_CENTER, tuple(SHELL_RADII), 1.00)
-    side_locks(b, m["Hair"], 1.20, (0.159, 0.317, 0.225))  # V3 の hair_side と同じ（耳を隠す）
-    return b.to_object(coll)
-
-
-def build_hair_long(m, coll):
-    b = Builder("Hair_long")
-    windowed_shell(b, coll, m["Hair"], SHELL_CENTER, tuple(SHELL_RADII), 1.00)
-    side_locks(b, m["Hair"], 0.98, (0.12, 0.20, 0.42), x=0.43, y=0.02)  # 肩の外側へ流れる
-    b.ellipsoid((0, 0.17, 0.80), (0.46, 0.13, 0.50), m["Hair"], BIG)  # 背中側
-    return b.to_object(coll)
-
-
-def build_hair_ponytail(m, coll):
-    b = Builder("Hair_ponytail")
-    windowed_shell(b, coll, m["Hair"], SHELL_CENTER - Vector((0, 0, 0.004)), (0.585, 0.562, 0.54), 1.14)
-    side_locks(b, m["Hair"], 1.14, (0.10, 0.20, 0.18), x=0.40)
-    b.ellipsoid((0, 0.50, 1.60), (0.08, 0.08, 0.06), m["HairTie"], SMALL)
-    b.ellipsoid((0, 0.58, 1.34), (0.13, 0.11, 0.34), m["Hair"], MID, (-12, 0, 0))
-    return b.to_object(coll)
-
-
-def build_hair_curly(m, coll):
-    b = Builder("Hair_curly")
-    windowed_shell(b, coll, m["Hair"], Vector((0, -0.045, 1.50)), (0.52, 0.50, 0.46), 1.16, MID)
-    golden = math.pi * (3 - math.sqrt(5))
-    count = 20
-    for i in range(count):
-        # 殻の表面を黄金角でばらまき、顔の窓・下端にかかるものは捨てる
-        z = 0.2 + 0.7 * i / (count - 1)
-        angle = i * golden
-        ring = math.sqrt(1 - z * z)
-        point = Vector((math.cos(angle) * ring * 0.52, math.sin(angle) * ring * 0.50,
-                        z * 0.46)) + Vector((0, -0.045, 1.50))
-        in_window = abs(point.x) < WINDOW_HALF_WIDTH + 0.10 and point.y < WINDOW_BACK_Y + 0.1 \
-            and point.z < WINDOW_TOP_Z + 0.12
-        if not in_window:
-            b.ellipsoid(point, (0.15, 0.15, 0.14), m["Hair"], SMALL)
-    for side in (-1, 1):
-        b.ellipsoid((0.46 * side, 0.0, 1.30), (0.13, 0.16, 0.15), m["Hair"], SMALL)
-        b.ellipsoid((0.43 * side, 0.12, 1.12), (0.13, 0.15, 0.14), m["Hair"], SMALL)
-    return b.to_object(coll)
+        b.ellipsoid((0.56 * side, 0.0, 1.50), (0.15, 0.25, 0.30), m["Hair"], MID)
+        b.ellipsoid((0.46 * side, 0.02, 2.05), (0.16, 0.22, 0.20), m["Hair"], MID)
+    return b.to_object(coll, hatLift=HAT_LIFTS["moriage"])
 
 
 def build_hair_bald(m, coll):
     # 髪の代わりに肌色の頭（色は Skin に追従する）。窓は他の髪型と同じ
     b = Builder("Hair_bald")
-    windowed_shell(b, coll, m["Skin"], Vector((0, -0.05, 1.40)), (0.42, 0.41, 0.40), 1.12, MID)
-    return b.to_object(coll)
+    windowed_shell(b, coll, m["Skin"], SCALP_CENTER, SCALP_RADII, SCALP_BOTTOM_Z, MID)
+    return b.to_object(coll, hatLift=HAT_LIFTS["bald"])
 
 
 # ---------- head accessories ----------
-# 帽子は全髪型の上に乗る大きさ（最も高い髪の頂上は約 z=2.1〜2.2）。窓の上端（z=1.425）より下には降りない
-def build_headacc_cap(m, coll):
-    b = Builder("HeadAcc_cap")
-    cutter_mat = m["Cap"]
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=1.0)
-    bmesh.ops.scale(bm, vec=Vector((0.71, 0.69, 0.60)), verts=bm.verts)
-    dome = temp_object("dome", bm, cutter_mat, coll, (0, -0.04, 1.72))
-    boolean_cut(dome, box_cutter(coll, cutter_mat, (-2, 2), (-2, 2), (-1.0, 1.52)))
-    dome.data.transform(Matrix.Translation((0, -0.04, 1.72)))
-    dome.location = (0, 0, 0)
-    b.add_mesh_object(dome, cutter_mat)
-    bpy.data.objects.remove(dome, do_unlink=True)
-    b.ellipsoid((0, -0.70, 1.56), (0.34, 0.38, 0.03), cutter_mat, MID, (-8, 0, 0))  # ひさし
-    b.ellipsoid((0, -0.04, 2.30), (0.04, 0.04, 0.03), cutter_mat, SMALL)  # 頂のボタン
-    return b.to_object(coll)
+# 帽子類は short の頂上（z≒2.0）に乗る位置・大きさで作る。ほかの髪には hatLift の分だけ上げて使う
+HAT_CENTER_Y = -0.05
 
 
-def build_headacc_beanie(m, coll):
-    b = Builder("HeadAcc_beanie")
-    mat = m["Beanie"]
+def add_dome(b, coll, mat, center, radii, cut_z):
+    """楕円体の上半分（cut_z より上）を b に足す"""
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=1.0)
-    bmesh.ops.scale(bm, vec=Vector((0.71, 0.69, 0.64)), verts=bm.verts)
-    dome = temp_object("dome", bm, mat, coll, (0, -0.04, 1.70))
-    boolean_cut(dome, box_cutter(coll, mat, (-2, 2), (-2, 2), (-1.0, 1.50)))
-    dome.data.transform(Matrix.Translation((0, -0.04, 1.70)))
+    bmesh.ops.scale(bm, vec=Vector(radii), verts=bm.verts)
+    dome = temp_object("dome", bm, mat, coll, center)
+    boolean_cut(dome, box_cutter(coll, mat, (-3, 3), (-3, 3), (-3.0, cut_z)))
+    dome.data.transform(Matrix.Translation(center))
     dome.location = (0, 0, 0)
     b.add_mesh_object(dome, mat)
     bpy.data.objects.remove(dome, do_unlink=True)
-    b.frustum((0, -0.04, 1.54), 0.73, 0.72, 0.10, mat, 16, scale=(1.0, 0.97, 1.0))  # 折り返し
-    b.ellipsoid((0, -0.04, 2.34), (0.11, 0.11, 0.11), mat, MID)  # ぽんぽん
+
+
+def build_headacc_silkhat(m, coll):
+    b = Builder("HeadAcc_silkhat")
+    y = HAT_CENTER_Y
+    b.frustum((0, y, 1.94), 0.58, 0.58, 0.05, m["SilkHat"], 16, scale=(1.0, 0.95, 1.0))  # つば
+    b.frustum((0, y, 2.30), 0.37, 0.33, 0.70, m["SilkHat"], 16)
+    b.frustum((0, y, 2.05), 0.375, 0.37, 0.12, m["HatBand"], 16)
     return b.to_object(coll)
 
 
-def build_headacc_ribbon(m, coll):
-    b = Builder("HeadAcc_ribbon")
-    mat = m["Ribbon"]
-    center = Vector((0.30, -0.18, 2.02))
+def build_headacc_crown(m, coll):
+    b = Builder("HeadAcc_crown")
+    y = HAT_CENTER_Y
+    b.frustum((0, y, 2.0), 0.37, 0.39, 0.16, m["Gold"], 12)
+    points = 6
+    for i in range(points):
+        angle = math.pi / 2 + 2 * math.pi * i / points  # 1 本が正面（-Y）を向く
+        x, py = 0.37 * math.cos(angle), y - 0.37 * math.sin(angle)
+        b.frustum((x, py, 2.19), 0.10, 0.0, 0.26, m["Gold"], 4)
+        b.ellipsoid((x, py, 2.33), (0.04, 0.04, 0.04), m["Jewel"], SMALL)
+    b.ellipsoid((0, y - 0.39, 2.0), (0.06, 0.04, 0.06), m["Jewel"], SMALL)
+    return b.to_object(coll)
+
+
+def build_headacc_hardhat(m, coll):
+    b = Builder("HeadAcc_hardhat")
+    y = HAT_CENTER_Y
+    add_dome(b, coll, m["HardHat"], (0, y, 1.84), (0.53, 0.55, 0.42), 1.78)
+    b.frustum((0, y, 1.80), 0.57, 0.57, 0.05, m["HardHat"], 16, scale=(1.0, 0.97, 1.0))
+    b.ellipsoid((0, y - 0.58, 1.80), (0.36, 0.30, 0.03), m["HardHat"], MID, (-6, 0, 0))  # ひさし
+    b.block((0, y, 2.23), (0.05, 0.40, 0.07), m["HardHat"])  # 中央の稜線
+    b.ellipsoid((0, y - 0.52, 2.0), (0.10, 0.06, 0.07), m["HelmetLamp"], SMALL)
+    return b.to_object(coll)
+
+
+def build_headacc_catears(m, coll):
+    b = Builder("HeadAcc_catears")
+    y = HAT_CENTER_Y
     for side in (-1, 1):
-        b.ellipsoid(center + Vector((0.17 * side, 0, 0.02 * side)), (0.17, 0.055, 0.11), mat, MID,
-                    (0, 20 * side, 0))
-    b.ellipsoid(center, (0.05, 0.05, 0.05), mat, SMALL)
-    for side in (-1, 1):
-        b.block(center + Vector((0.03 * side, -0.01, -0.09)), (0.025, 0.012, 0.07), mat, (0, 20 * side, 0))
+        # 4 角すいを前後に潰して、正面から三角の耳に見せる
+        tilt = (0, 18 * side, 0)
+        b.frustum((0.31 * side, y, 2.12), 0.20, 0.0, 0.40, m["CatEar"], 4, scale=(1.0, 0.45, 1.0), rotation=tilt)
+        b.frustum((0.31 * side, y - 0.05, 2.09), 0.12, 0.0, 0.30, m["CatInner"], 4, scale=(1.0, 0.4, 1.0),
+                  rotation=tilt)
+    # 耳の間をつなぐカチューシャ（頭頂のカーブに沿わせる）
+    steps = 8
+    previous = None
+    for i in range(steps + 1):
+        phi = math.radians(-66 + 132 * i / steps)
+        point = Vector((0.54 * math.sin(phi), y, 1.55 + 0.47 * math.cos(phi)))
+        if previous is not None:
+            b.limb(previous, point, 0.035, 0.035, m["CatEar"], 6)
+        previous = point
+    return b.to_object(coll)
+
+
+def build_headacc_partyhat(m, coll):
+    b = Builder("HeadAcc_partyhat")
+    y = HAT_CENTER_Y
+    base_z, height, base_radius = 1.92, 0.78, 0.30
+
+    def radius_at(h):
+        return base_radius * (1 - h / height) + 0.012
+
+    b.frustum((0, y, base_z + height / 2), base_radius, 0.012, height, m["PartyHat"], 10)
+    for h in (0.22, 0.46):  # しま模様
+        b.frustum((0, y, base_z + h), radius_at(h - 0.045), radius_at(h + 0.045), 0.09, m["PartyStripe"], 10)
+    b.frustum((0, y, base_z + 0.015), base_radius + 0.015, base_radius + 0.015, 0.03, m["PartyStripe"], 10)
+    b.ellipsoid((0, y, base_z + height + 0.02), (0.07, 0.07, 0.07), m["Pom"], MID)
     return b.to_object(coll)
 
 

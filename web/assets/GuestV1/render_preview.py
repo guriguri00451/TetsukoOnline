@@ -8,7 +8,9 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-HERE = "/Users/soma/orca/workspaces/TetsukoOnline/t502-guest-parts-model/web/assets"
+# このスクリプトのあるフォルダ（web/assets/GuestV1）の 1 つ上。Blender 上で exec されて __file__ が無いときは作業フォルダから探す
+HERE = (os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if "__file__" in globals()
+        else os.path.abspath("web/assets"))
 OUT_DIR = f"{HERE}/GuestV1"
 TETSUKO_BLEND = f"{HERE}/TetsukoV3/tetsuko_v3.blend"
 PREVIEW_COLL = "GuestV1_Preview"
@@ -17,8 +19,8 @@ HAIR_SCALE = 1.15 * 1.15
 # export_avatar.py と同じ FaceAnchor の位置・スケール
 ANCHOR_POSITION = Vector((0.0, -0.28, 1.23))
 ANCHOR_SCALE = (0.052, 0.045, 0.045)
-CELL_W = 1.6
-CELL_H = 2.5
+CELL_W = 2.0
+CELL_H = 3.8
 
 
 def reset_preview():
@@ -76,12 +78,14 @@ def stand_in_face(coll, offset):
 def assemble(coll, offset, hair="short", top="tshirt", head=None, face=None, ear=None):
     offset = Vector(offset)
     parts = ["Body", "Bottom", f"Top_{top}", f"Hair_{hair}"]
-    if head:
-        parts.append(f"HeadAcc_{head}")
-    if ear:
-        parts.append(f"EarAcc_{ear}")
     for name in parts:
         copy_part(name, coll, offset)
+    if head:
+        # 帽子類は short の位置が基準。髪の hatLift だけ上げて乗せる（アプリの applyGuestLook と同じ）
+        lift = bpy.data.objects[f"Hair_{hair}"].get("hatLift", 0.0)
+        copy_part(f"HeadAcc_{head}", coll, offset + Vector((0, 0, lift)))
+    if ear:
+        copy_part(f"EarAcc_{ear}", coll, offset)
     if face:
         copy_part(f"FaceAcc_{face}", coll, offset, anchored=True)
     stand_in_face(coll, offset)
@@ -157,35 +161,35 @@ def main():
     coll = reset_preview()
     cam = setup_stage(coll)
 
-    hairs = ["short", "bob", "long", "ponytail", "curly", "bald"]
+    hairs = ["short", "afro", "regent", "chonmage", "mohawk", "moriage", "bald"]
+    hats = ["silkhat", "crown", "hardhat", "catears", "partyhat"]
     tops = ["tshirt", "shirt", "sweater", "jacket"]
+    # 1 行目：髪 7 種＋徹子
     for i, hair in enumerate(hairs):
         assemble(coll, (i * CELL_W, 0, 0), hair=hair, top="tshirt")
-    add_tetsuko_reference(coll, (6 * CELL_W, 0, 0))
+    add_tetsuko_reference(coll, (7 * CELL_W, 0, 0))
+    # 2 行目：服（まだ古いまま）
     for i, top in enumerate(tops):
         assemble(coll, (i * CELL_W, 0, -CELL_H), hair="short", top=top)
-    accessories = [dict(head="cap"), dict(head="beanie"), dict(head="ribbon"),
-                   dict(face="round_glasses"), dict(face="square_glasses"),
-                   dict(ear="hoop"), dict(ear="stud")]
-    for i, acc in enumerate(accessories):
-        assemble(coll, (i * CELL_W, 0, -2 * CELL_H), hair="bob", top="jacket", **acc)
-    # 帽子は髪型ごとの専用版が無いので、いちばん大きい髪（くせ毛・ロング）でも乗るか確認する
-    assemble(coll, (0, 0, -3 * CELL_H), hair="curly", top="sweater", head="cap")
-    assemble(coll, (CELL_W, 0, -3 * CELL_H), hair="curly", top="sweater", head="beanie")
-    assemble(coll, (2 * CELL_W, 0, -3 * CELL_H), hair="long", top="shirt", head="cap")
-    assemble(coll, (3 * CELL_W, 0, -3 * CELL_H), hair="ponytail", top="shirt", head="beanie")
-    assemble(coll, (4 * CELL_W, 0, -3 * CELL_H), hair="long", top="jacket", head="ribbon",
-             face="round_glasses", ear="hoop")
-    assemble(coll, (5 * CELL_W, 0, -3 * CELL_H), hair="bald", top="tshirt", face="square_glasses", ear="stud")
+    # 3 行目：帽子類 5 種を short に（基準の位置）＋メガネ・イヤリング（まだ古いまま）
+    for i, hat in enumerate(hats):
+        assemble(coll, (i * CELL_W, 0, -2 * CELL_H), hair="short", top="tshirt", head=hat)
+    for i, acc in enumerate([dict(face="round_glasses"), dict(face="square_glasses"), dict(ear="hoop")]):
+        assemble(coll, ((5 + i) * CELL_W, 0, -2 * CELL_H), hair="short", top="jacket", **acc)
+    # 4 行目：全髪型に帽子が乗るか（hatLift の確認）
+    combos = [("afro", "silkhat"), ("regent", "crown"), ("chonmage", "hardhat"), ("mohawk", "catears"),
+              ("moriage", "partyhat"), ("bald", "silkhat"), ("afro", "crown")]
+    for i, (hair, hat) in enumerate(combos):
+        assemble(coll, (i * CELL_W, 0, -3 * CELL_H), hair=hair, top="shirt", head=hat)
 
     # 徹子と並べた比較（正面・3/4）。ほかの絵と重ならないよう下の方に置く
     pair_z = -20.0
-    assemble(coll, (0, 0, pair_z), hair="bob", top="jacket", face="round_glasses", ear="hoop")
+    assemble(coll, (0, 0, pair_z), hair="short", top="jacket", face="round_glasses", ear="hoop")
     add_tetsuko_reference(coll, (1.4, 0, pair_z))
     for name, yaw in (("front", 0), ("three_quarter", 32)):
         shoot(cam, f"{OUT_DIR}/preview_{name}.jpg", (0.7, 0, pair_z + 1.0), 4.4, yaw, 1600, 1000)
-    # 7 列 × 4 行。横が長辺なので ortho_scale は横幅（avatar 1 体の幅は約 1.2m）
-    shoot(cam, f"{OUT_DIR}/preview_all.jpg", (3 * CELL_W, 0, -2.6), 12.4, 0, 2000, 1800)
+        # 8 列 × 4 行。ortho_scale は横幅。縦は 4 行（約 15m）＋余白
+    shoot(cam, f"{OUT_DIR}/preview_all.jpg", (3.5 * CELL_W, 0, -3.95), 16.8, 0, 2400, 2200)
     print("rendered preview_all")
 
 
