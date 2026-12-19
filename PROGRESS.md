@@ -72,3 +72,4 @@
 | 2026-12-17 | T-356 | Sonnet | 1 | needs-human-review | main.ts/call.ts/showEnd.ts の差分を読んで確認（開始順は司会=decision 送信直後・ゲスト=受信後、途切れ時は shouldRequeue で待機に並ばない、leave→stop→teardown の順）。統合後 lint/typecheck/test(580)/build 成功。指示役が dev:worker と dev を起動し / =200・/ws=101 を確認後、自分で起動した PID だけ停止。2 ウィンドウでの録画確認は人間 |
 | 2026-12-17 | M3.5 | 人間の指示 | - | main へ反映 | ローカル main を orch/m3.5 へ fast-forward（d1cab9e まで）。push はしていない |
 | 2026-12-19 | M4 計画 | 指示役(Opus) | - | 承認 | 人間の回答：名称は変えない／OP BGM・セットは M4 から外す／glb はローダーだけ先に／非対応判定は UA で Chrome を見ず機能と iOS で判定。orch/m4 を orch/m3.5(7be619e) から作成し、docs 下書きと PLAN を ce893a2 でコミット |
+| 2026-12-19 | T-403 | Sonnet | 1 | completed | callLogic に notify-peer-left effect を追加（in-call の peer-left のみ）。signalingState は変更なし。統合後 lint/typecheck/test/build 成功。orch/m4 にマージ済み |
