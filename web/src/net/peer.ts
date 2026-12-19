@@ -56,6 +56,8 @@ export function createPeer(options: PeerOptions): Peer {
   let channel: RTCDataChannel | null = null;
   // description 適用は非同期なので、後続の candidate が追い越さないよう直列化する。
   let queue: Promise<void> = Promise.resolve();
+  // close() 後も queue に積み済みのタスクが走るので、新規接続の生成をここで止める。
+  let isClosed = false;
 
   const reportError = (reason: string, error?: unknown): void => {
     const detail = error instanceof Error ? `: ${error.message}` : '';
@@ -91,7 +93,8 @@ export function createPeer(options: PeerOptions): Peer {
     await sender.setParameters(parameters);
   };
 
-  const ensureConnection = (): RTCPeerConnection => {
+  const ensureConnection = (): RTCPeerConnection | null => {
+    if (isClosed) return null;
     if (connection) return connection;
     const created = new RTCPeerConnection({ iceServers });
     options.videoTrack.contentHint = VIDEO_CONTENT_HINT;
@@ -117,6 +120,16 @@ export function createPeer(options: PeerOptions): Peer {
     connection = null;
   };
 
+  // 帯域制限は品質調整にすぎない。失敗しても SDP を送らないと通話自体が成立しないので続行する。
+  const limitVideoBitrateSafely = async (target: RTCPeerConnection): Promise<void> => {
+    try {
+      await limitVideoBitrate(target);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.warn(`limitVideoBitrate failed, continuing without bitrate limit: ${detail}`);
+    }
+  };
+
   const sendLocalDescription = (target: RTCPeerConnection): void => {
     const sdp = target.localDescription?.sdp;
     if (sdp) options.sendSignal({ sdp });
@@ -132,26 +145,28 @@ export function createPeer(options: PeerOptions): Peer {
         return;
       case 'create-offer': {
         const target = ensureConnection();
+        if (!target) return;
         // reliable・ordered は既定値。明示しておくと意図が読める。
         bindChannel(target.createDataChannel(DATA_CHANNEL_LABEL, { ordered: true }));
         await target.setLocalDescription(await target.createOffer());
-        await limitVideoBitrate(target);
+        await limitVideoBitrateSafely(target);
         sendLocalDescription(target);
         return;
       }
       case 'apply-offer': {
         const target = ensureConnection();
+        if (!target) return;
         await target.setRemoteDescription({ type: 'offer', sdp: action.sdp });
         await target.setLocalDescription(await target.createAnswer());
-        await limitVideoBitrate(target);
+        await limitVideoBitrateSafely(target);
         sendLocalDescription(target);
         return;
       }
       case 'apply-answer':
-        await ensureConnection().setRemoteDescription({ type: 'answer', sdp: action.sdp });
+        await ensureConnection()?.setRemoteDescription({ type: 'answer', sdp: action.sdp });
         return;
       case 'add-candidate':
-        await ensureConnection().addIceCandidate({
+        await ensureConnection()?.addIceCandidate({
           candidate: action.candidate,
           sdpMLineIndex: CANDIDATE_MLINE_INDEX,
         });
@@ -169,15 +184,27 @@ export function createPeer(options: PeerOptions): Peer {
       for (const action of transition.actions) {
         queue = queue
           .then(() => execute(action))
-          .catch((error: unknown) => reportError(`${action.type} failed`, error));
+          .catch((error: unknown) => {
+            if (!isClosed) reportError(`${action.type} failed`, error);
+          });
       }
     },
     sendPeerMessage: (message) => {
       if (channel?.readyState !== 'open') return false;
-      channel.send(JSON.stringify(message));
-      return true;
+      try {
+        channel.send(JSON.stringify(message));
+        return true;
+      } catch (error) {
+        // readyState 確認後〜send の間に切断されると InvalidStateError になる。呼び出し側は false で再試行判断できる。
+        const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+        console.warn(`peer message send failed: ${detail}`);
+        return false;
+      }
     },
     getStats: async () => (connection ? connection.getStats() : null),
-    close: resetConnection,
+    close: () => {
+      isClosed = true;
+      resetConnection();
+    },
   };
 }
