@@ -176,6 +176,8 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
     for (const [id, button] of tabButtons) {
       const isActive = id === categoryId;
       button.setAttribute('aria-selected', String(isActive));
+      // roving tabindex：Tab で入れるのは選択中のタブだけ。他は矢印キーで移る
+      button.tabIndex = isActive ? 0 : -1;
       button.classList.toggle('is-active', isActive);
     }
     for (const [id, panel] of panels) panel.hidden = id !== categoryId;
@@ -248,6 +250,8 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
     const tab = createElement('button', 'look-tab');
     tab.type = 'button';
     tab.setAttribute('role', 'tab');
+    tab.id = `look-tab-${category.id}`;
+    tab.setAttribute('aria-controls', `look-panel-${category.id}`);
     const icon = createElement('span', 'look-tab-icon');
     icon.textContent = category.icon;
     icon.setAttribute('aria-hidden', 'true');
@@ -260,10 +264,28 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
 
     const panel = createElement('div', 'look-panel');
     panel.setAttribute('role', 'tabpanel');
+    panel.id = `look-panel-${category.id}`;
+    panel.setAttribute('aria-labelledby', `look-tab-${category.id}`);
     panel.append(...category.groups.map(buildGroup));
     panels.set(category.id, panel);
     body.append(panel);
   }
+
+  // WAI-ARIA Tabs Pattern の自動選択方式：矢印で移動先にフォーカスして同時に選択する
+  tabBar.addEventListener('keydown', (event) => {
+    const ids = CATEGORIES.map((category) => category.id);
+    const current = ids.indexOf(activeCategoryId);
+    let next: number;
+    if (event.key === 'ArrowRight') next = (current + 1) % ids.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + ids.length) % ids.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = ids.length - 1;
+    else return;
+    event.preventDefault();
+    const nextId = ids[next]!;
+    showCategory(nextId);
+    tabButtons.get(nextId)?.focus();
+  });
 
   randomButton.addEventListener('click', () => {
     look = randomGuestLook(random);

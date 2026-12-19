@@ -138,3 +138,80 @@ describe('mountLookEditor', () => {
     expect(root.hidden).toBe(false);
   });
 });
+
+describe('mountLookEditor tablist', () => {
+  const tabs = (): HTMLButtonElement[] => [
+    ...root.querySelectorAll<HTMLButtonElement>('[role=tab]'),
+  ];
+  const press = (key: string): void => {
+    root
+      .querySelector('[role=tablist]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  };
+  const selectedIndex = (): number =>
+    tabs().findIndex((t) => t.getAttribute('aria-selected') === 'true');
+  const expectRoving = (): void => {
+    tabs().forEach((tab, index) => {
+      expect(tab.tabIndex).toBe(index === selectedIndex() ? 0 : -1);
+    });
+  };
+
+  beforeEach(() => {
+    mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange: () => {} });
+  });
+
+  it('starts with only the selected tab in the tab order', () => {
+    expect(selectedIndex()).toBe(0);
+    expectRoving();
+  });
+
+  it('ArrowRight selects and focuses the next tab and updates tabindex', () => {
+    press('ArrowRight');
+    expect(selectedIndex()).toBe(1);
+    expect(document.activeElement).toBe(tabs()[1]);
+    expectRoving();
+  });
+
+  it('ArrowLeft on the first tab wraps to the last', () => {
+    press('ArrowLeft');
+    expect(selectedIndex()).toBe(tabs().length - 1);
+    expectRoving();
+  });
+
+  it('ArrowRight on the last tab wraps to the first', () => {
+    press('End');
+    press('ArrowRight');
+    expect(selectedIndex()).toBe(0);
+  });
+
+  it('End selects the last tab and Home selects the first', () => {
+    press('End');
+    expect(selectedIndex()).toBe(tabs().length - 1);
+    expectRoving();
+    press('Home');
+    expect(selectedIndex()).toBe(0);
+    expectRoving();
+  });
+
+  it('ignores other keys', () => {
+    press('a');
+    expect(selectedIndex()).toBe(0);
+  });
+
+  it('links each tab and panel with ids, aria-controls and aria-labelledby', () => {
+    const panels = [...root.querySelectorAll<HTMLElement>('[role=tabpanel]')];
+    expect(panels).toHaveLength(tabs().length);
+    tabs().forEach((tab, index) => {
+      expect(tab.id).not.toBe('');
+      const panel = document.getElementById(tab.getAttribute('aria-controls')!);
+      expect(panel).toBe(panels[index]);
+      expect(panel!.getAttribute('aria-labelledby')).toBe(tab.id);
+    });
+  });
+
+  it('shows only the panel of the selected tab', () => {
+    press('ArrowRight');
+    const panels = [...root.querySelectorAll<HTMLElement>('[role=tabpanel]')];
+    expect(panels.map((p) => p.hidden)).toEqual(panels.map((_, i) => i !== 1));
+  });
+});
