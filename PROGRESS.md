@@ -132,3 +132,4 @@
 | 2026-12-19 | I7-03 | Sonnet | 1 | completed | unwrap.ts: uv/index バッファを保持して dispose で解放、link 後に deleteShader（失敗時 deleteProgram）。版数一致テストは ?raw で package.json を読む。統合後 test(726)/build 0 |
 | 2026-12-19 | I7-04 | Sonnet | - | 質問→回答 | #preview-role の矢印キー対応には main.ts createPreview と lobbyScreen.ts の変更が要る。Issue m-6 の対象（index.html:26-47）に含まれるため許可（根拠：Issue 本文）。main.ts の鏡反転箇所（I7-01 が触る）は触らせない |
 | 2026-12-19 | I7-06 | Sonnet | - | dispatched | |
+| 2026-12-19 | I7-04 | Sonnet | 1 | needs-human-review | 着せ替えタブと役割タブに矢印/Home/End・roving tabindex・aria 連携。host 時は #lobby-panel ごと hidden（開始ボタンはパネル外なので影響なし）。触ったファイル：lookEditor.ts(+test)、index.html、main.ts(createPreview のみ)、lobbyScreen.ts(+test)。CSS は未変更で focus-visible の見た目は未確認（人間）。統合後 test(739)/build 0 |
