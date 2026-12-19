@@ -1,0 +1,19 @@
+# ゲスト着せ替えパーツ V1
+
+徹子 V3 と同じ作風（bmesh のローポリ・フラットシェーディング）で、ゲストの素体と全パーツを 1 つの `guest-parts.glb` にまとめたもの。ノード名・マテリアル名の約束は `PLAN.md`「設計の要点」、ID は `shared/src/guestLook.ts` と一致。
+
+- `build_guest_parts.py` — 生成スクリプト。実行するとコレクション `GuestV1` だけ作り直す。座標は V3 と同じ（正面 -Y・単位 m・座面の上面 Z=0.44）。`FaceAcc_*` だけ FaceAnchor のローカル座標（canonical face の cm）
+- `guest_parts.blend` — `GuestV1` コレクションだけを入れた .blend
+- `export_guest_parts.py` — 階層（`Guest > Torso/Neck > Head > FaceAnchor`）を組んで `web/public/models/guest-parts.glb` へ書き出す。縮尺 0.55・原点＝座面・FaceAnchor の位置は徹子と同じ
+- `render_preview.py` — `preview_all.jpg`（全パーツ）・`preview_front.jpg`・`preview_three_quarter.jpg`（徹子と並べた比較）を書き出す。顔は映像が入るので、目と鼻だけの仮の顔をプレビュー専用に置いている
+
+```sh
+# .blend を作り直す
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python web/assets/GuestV1/build_guest_parts.py \
+  --python-expr "import bpy; c=bpy.data.collections['GuestV1']; [bpy.data.objects.remove(o, do_unlink=True) for o in list(bpy.data.objects) if o.name not in c.objects]; bpy.ops.wm.save_as_mainfile(filepath='web/assets/GuestV1/guest_parts.blend')"
+# glb を書き出す（リポジトリのルートで）
+/Applications/Blender.app/Contents/MacOS/Blender -b web/assets/GuestV1/guest_parts.blend --python web/assets/GuestV1/export_guest_parts.py
+```
+
+- 髪は全て「顔の窓」（徹子と同じ寸法）を開けてある。帽子は髪型ごとの専用版を作らず、全髪型の上に乗る大きさ
+- `Bottom`（ズボン・靴）は約束の外の追加ノード（固定色、`Torso` の子）。三角形は全パーツ合計で約 1.2 万
