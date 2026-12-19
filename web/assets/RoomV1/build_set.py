@@ -2,7 +2,7 @@
 # Run: blender -b --python build_set.py
 # Units are metres. Camera side is -Y, back wall is +Y, guest sofa left (-X), Tetsuko chair right (+X).
 # Dimensions are estimates from photos, not official measurements.
-import bpy, math, os, random
+import bpy, bmesh, math, os, random
 from mathutils import Vector
 
 OUT = os.path.dirname(os.path.abspath(__file__))
@@ -380,6 +380,65 @@ for i in range(7 if DECOR_FLOWERS else 0):
 
 # small lace stool beside Tetsuko chair (seen in SP / some episodes)
 box("lace_stool", (2.78 + HOST_SIDE_SHIFT_X, -0.18, 0.26), (0.52, 0.48, 0.52), LACE, C_FURN, bevel=0.03)
+
+# ============================================================
+# TEXTURES (prep_textures.py で作った画像。TEXTURES=0 で単色に戻せる)
+# 既存の単色マテリアルを差し替え、メッシュには寸法に合わせた UV を振る
+# ============================================================
+TEXTURES = os.environ.get("TEXTURES", "1") == "1"
+TEX_DIR = os.path.join(OUT, "textures")
+
+def box_project_uv(obj, tile_m, aspect=1.0):
+    """面の法線で投影方向を選ぶ箱型 UV。1 タイルの幅 = tile_m メートル（寸法が違っても柄の大きさが揃う）。aspect = 画像の高さ/幅"""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    uv = bm.loops.layers.uv.verify()
+    for face in bm.faces:
+        n = face.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for loop in face.loops:
+            c = loop.vert.co
+            u, v = [(c.y, c.z), (c.x, c.z), (c.x, c.y)][ax]
+            loop[uv].uv = (u / tile_m, v / (tile_m * aspect))
+    bm.to_mesh(obj.data)
+    bm.free()
+
+def textured_material(name, tex_name, rough, normal_strength):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Roughness"].default_value = rough
+    def image_node(file_name, colorspace):
+        n = nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(os.path.join(TEX_DIR, file_name))
+        n.image.colorspace_settings.name = colorspace
+        return n
+    diff = image_node(f"{tex_name}_diff.jpg", "sRGB")
+    nor = image_node(f"{tex_name}_nor.jpg", "Non-Color")
+    nmap = nodes.new("ShaderNodeNormalMap")
+    nmap.inputs["Strength"].default_value = normal_strength
+    links.new(diff.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(nor.outputs["Color"], nmap.inputs["Color"])
+    links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+if TEXTURES:
+    # 元の単色マテリアル -> (画像名, 1タイルの幅 m, 粗さ, 法線の強さ, 画像の高さ/幅)
+    TEXTURED = {
+        FLOOR: ("floor", 1.6, 0.55, 0.8, 1.0),
+        CARPET: ("carpet", 1.0, 1.0, 1.0, 1.0),
+        WALL: ("wall", 2.0, 0.9, 0.6, 1.0),
+        UPHOL: ("upholstery", 0.5, 0.95, 1.0, 1.5),
+    }
+    replacement = {src: textured_material(src.name + "_tex", spec[0], spec[2], spec[3]) for src, spec in TEXTURED.items()}
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not o.data.materials:
+            continue
+        src = o.data.materials[0]
+        if src in TEXTURED:
+            box_project_uv(o, TEXTURED[src][1], TEXTURED[src][4])
+            o.data.materials[0] = replacement[src]
 
 # ============================================================
 # DECOR MODELS (Office_2 の FBX。パレット1枚のテクスチャを共有)

@@ -9,6 +9,8 @@
 - `build_set.py` — 生成スクリプト。数値を変えて `blender -b --python build_set.py` で作り直せる（Blender 5.1 で動作確認）
   - 席の間隔は `GUEST_SIDE_SHIFT_X` / `HOST_SIDE_SHIFT_X`（約 2.6m）。変えたら `web/src/studio/seats.ts` も合わせる
   - 大きな花の飾りは既定で出さない。`DECOR_FLOWERS=1` で元の球の花を戻せる
+  - 壁・床・カーペット・ソファ/アームチェアの布は Poly Haven（CC0）のテクスチャ＋法線マップ。元画像は `textures/<id>_diff.jpg` / `_nor.jpg`（1k）、`prep_textures.py`（Blender で実行）でセットの色に染めて縮小した `floor/carpet/wall/upholstery_*.jpg` を作る。`TEXTURES=0` で単色に戻せる
+  - 使った素材: `herringbone_parquet`（床）、`polar_fleece`（カーペット）、`beige_wall_001`（壁）、`floral_jacquard`（布）
   - 飾りは `decor/` の Office_2 製 FBX（`Texture.png` のパレット1枚を共有）に置き換えた暫定案。`DECOR_MODELS=0` で外せる。素材の元は `~/Documents/3dmodels/Office_2`（ライセンスは未確認。公開前に確認する）
   - プレビューを絞る場合: `PREVIEW_ONLY=front,broadcast blender -b --python build_set.py`
 - `preview_front.png` / `preview_broadcast.png` / `preview_three_quarter.png` / `preview_top.png`
@@ -32,7 +34,6 @@
 ## 既知の粗さ
 
 - 花は球の集まり。花びらや葉の形は作っていない
-- ソファ／アームチェアのダマスク柄、壁やカーペットのテクスチャは無地
 - 階段下の棚まわりは階段と干渉して黒い線が出る箇所がある
 - 窓外は書き割り風の平面構成。実景の奥行きは付けていない
 - SP版（赤い絨毯・夜景・手すりの花輪）は未対応。通常回・昼の形
