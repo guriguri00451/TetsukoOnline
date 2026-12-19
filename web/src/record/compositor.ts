@@ -1,14 +1,4 @@
-import type { Caption } from '../show/script';
-import {
-  CAPTION_BAND_COLOR,
-  CAPTION_COLORS,
-  CAPTION_FONT_FAMILY,
-  CAPTION_FONT_HEIGHT_RATIO,
-  CAPTION_FONT_WEIGHT,
-  CAPTION_LETTER_SPACING_EM,
-  CAPTION_LINE_HEIGHT,
-  CAPTION_OUTLINE_HEIGHT_RATIO,
-} from '../ui/captionStyle';
+import { createCaptionPlane, type CaptionPlane } from '../ui/captionPlane';
 import { SHOW_TITLE, type ShowOverlayState } from '../ui/showOverlay';
 
 export const RECORD_WIDTH = 1280;
@@ -86,7 +76,12 @@ export class RecordingCompositor {
   private readonly context: CanvasRenderingContext2D;
 
   /** テストでは 2D コンテキストのフェイクを持つ canvas を渡す */
-  constructor(canvas: HTMLCanvasElement = document.createElement('canvas')) {
+  constructor(
+    canvas: HTMLCanvasElement = document.createElement('canvas'),
+    private readonly captionPlane: CaptionPlane = createCaptionPlane(
+      document.createElement('canvas'),
+    ),
+  ) {
     canvas.width = RECORD_WIDTH;
     canvas.height = RECORD_HEIGHT;
     const context = canvas.getContext('2d');
@@ -133,7 +128,9 @@ export class RecordingCompositor {
     if (telop.kind === 'opening') this.drawOpeningTitle();
     if (telop.topicText !== null) this.drawTopicCard(telop.topicText);
     if (telop.kind === 'ending') this.drawEnding();
-    if (telop.caption) this.drawCaption(telop.caption);
+    // 画面と同じ 960×540 のプレーンを拡大して重ねる（録画でも同じ柔らかい輪郭になる）
+    this.captionPlane.render(telop.caption);
+    this.context.drawImage(this.captionPlane.canvas, 0, 0, RECORD_WIDTH, RECORD_HEIGHT);
   }
 
   private setFont(px: number, isBold = false): void {
@@ -185,38 +182,6 @@ export class RecordingCompositor {
     lines.forEach((line, index) => {
       ctx.fillText(line, left + CARD_PADDING_X, top + CARD_PADDING_Y + lineHeight * (index + 0.5));
     });
-  }
-
-  /** DOM の #show-caption と同じ見た目（帯は行ごとに文字幅ぴったり、縁は黒） */
-  private drawCaption(caption: Caption): void {
-    const ctx = this.context;
-    const fontPx = RECORD_HEIGHT * CAPTION_FONT_HEIGHT_RATIO;
-    const lineHeight = fontPx * CAPTION_LINE_HEIGHT;
-    const spacing = fontPx * CAPTION_LETTER_SPACING_EM;
-    const outline = Math.max(1, RECORD_HEIGHT * CAPTION_OUTLINE_HEIGHT_RATIO * 2);
-    ctx.font = `${CAPTION_FONT_WEIGHT} ${fontPx}px ${CAPTION_FONT_FAMILY}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    // 古い Chrome には letterSpacing が無い。無くても等幅グリッドが少し詰まるだけで読める
-    if ('letterSpacing' in ctx) ctx.letterSpacing = `${spacing}px`;
-    const bottom = RECORD_HEIGHT * 0.06;
-    const top = RECORD_HEIGHT - bottom - lineHeight * caption.rows.length;
-    caption.rows.forEach((row, index) => {
-      const padding = fontPx * 0.2;
-      const width = ctx.measureText(row).width + padding * 2;
-      const left = (RECORD_WIDTH - width) / 2;
-      const rowTop = top + lineHeight * index;
-      ctx.fillStyle = CAPTION_BAND_COLOR;
-      ctx.fillRect(left, rowTop, width, lineHeight);
-      const centerY = rowTop + lineHeight / 2;
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = outline * 2;
-      ctx.strokeStyle = '#000';
-      ctx.strokeText(row, left + padding, centerY);
-      ctx.fillStyle = CAPTION_COLORS[caption.speaker];
-      ctx.fillText(row, left + padding, centerY);
-    });
-    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   }
 
   private drawEnding(): void {

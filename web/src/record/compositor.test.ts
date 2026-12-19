@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { CaptionPlane } from '../ui/captionPlane';
 import type { ShowOverlayState } from '../ui/showOverlay';
 import {
   coverRect,
@@ -68,6 +69,10 @@ function createFakeCanvas(): {
   return { canvas, texts, drawCount: () => drawCount };
 }
 
+function createFakePlane(): CaptionPlane {
+  return { canvas: {} as HTMLCanvasElement, render: vi.fn() };
+}
+
 const baseState: ShowOverlayState = {
   kind: 'topic',
   label: 'お題トーク',
@@ -84,24 +89,32 @@ const baseState: ShowOverlayState = {
 function drawWith(state: ShowOverlayState | null): { texts: string[]; drawCount: () => number } {
   const fake = createFakeCanvas();
   const source = { width: 1920, height: 1080 } as HTMLCanvasElement;
-  new RecordingCompositor(fake.canvas).draw(source, state);
+  new RecordingCompositor(fake.canvas, createFakePlane()).draw(source, state);
   return fake;
 }
 
 describe('RecordingCompositor.draw の字幕', () => {
-  it('字幕の行を 1 行ずつ描く', () => {
-    const { texts } = drawWith({
-      ...baseState,
-      caption: { speaker: 'host', rows: ['一行目', '二行目'] },
-    });
-    expect(texts).toEqual(expect.arrayContaining(['一行目', '二行目']));
+  it('字幕プレーンに字幕を渡し、拡大して重ねる', () => {
+    const plane = createFakePlane();
+    const fake = createFakeCanvas();
+    const caption = { speaker: 'host' as const, rows: ['一行目', '二行目'] };
+    new RecordingCompositor(fake.canvas, plane).draw(
+      { width: 1920, height: 1080 } as HTMLCanvasElement,
+      {
+        ...baseState,
+        caption,
+      },
+    );
+    expect(plane.render).toHaveBeenCalledWith(caption);
+    // 映像 1 回 + 字幕プレーン 1 回
+    expect(fake.drawCount()).toBe(2);
   });
 });
 
 describe('RecordingCompositor.draw', () => {
   it('canvas を 1280×720 にする', () => {
     const fake = createFakeCanvas();
-    new RecordingCompositor(fake.canvas);
+    new RecordingCompositor(fake.canvas, createFakePlane());
     expect([fake.canvas.width, fake.canvas.height]).toEqual([RECORD_WIDTH, RECORD_HEIGHT]);
   });
 

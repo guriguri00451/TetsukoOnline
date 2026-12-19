@@ -244,7 +244,6 @@
         font-weight: bold;
         text-shadow: 0 1px 4px #000;
       }
-      #show-cue,
       #show-topic,
       #show-topic-choices,
       #show-ending {
@@ -257,35 +256,13 @@
         background: rgba(0, 0, 0, 0.65);
         border-radius: 6px;
       }
-      /* 字幕放送風。仕様は docs の字幕仕様。1 行ずつ span が帯になる */
+      /* 字幕放送風。960×540 のプレーンに描いて画面へ拡大する（比率は保つ） */
       #show-caption {
         position: absolute;
-        bottom: 6vh;
-        left: 0;
-        right: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif;
-        font-weight: 500;
-        font-size: 6.7vh;
-        line-height: 1.67;
-        letter-spacing: 0.11em;
-      }
-      #show-caption > span {
-        padding: 0 0.2em;
-        background: rgba(0, 0, 0, 0.4);
-        white-space: pre;
-        text-shadow:
-          0.2vh 0 0 #000,
-          -0.2vh 0 0 #000,
-          0 0.2vh 0 #000,
-          0 -0.2vh 0 #000;
-      }
-      /* 字幕と重ならないよう、司会のカンペは上に置く */
-      #show-cue {
-        bottom: auto;
-        top: 44px;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
       }
       #show-topic {
         display: flex;
@@ -491,7 +468,6 @@
       <button type="button" id="show-skip" hidden>次のパートへ（開発用）</button>
       <div id="show-opening">
         <div id="show-opening-title"></div>
-        <div id="show-cue" hidden></div>
       </div>
       <div id="show-topic-choices" hidden>
         <div id="show-choice-prompt"></div>
@@ -500,7 +476,7 @@
       <div id="show-topic" hidden>
         <span id="show-topic-text"></span>
       </div>
-      <div id="show-caption" hidden></div>
+      <canvas id="show-caption" hidden></canvas>
       <div id="show-ending" hidden>ご出演ありがとうございました</div>
     </div>
     <div id="record-indicator" hidden>
@@ -560,6 +536,7 @@
           <li>相手に届くのは顔だけです</li>
           <li>サーバは映像を保存しません</li>
           <li>録画は双方が OK のときだけ行います</li>
+          <li>字幕のため、番組中の声を Chrome の音声認識（Google のサーバ）に送ります</li>
         </ul>
         <p>イヤホン推奨（BGM がマイクに回り込むのを防ぐため）</p>
         <button type="button" id="entry-start">はじめる</button>

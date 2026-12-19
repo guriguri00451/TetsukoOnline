@@ -1,5 +1,5 @@
 import type { PeerMessage, Role } from '@tetsuko/shared';
-import { CAPTION_COLORS } from './captionStyle';
+import { createCaptionPlane, type CaptionPlane } from './captionPlane';
 import type { Caption } from '../show/script';
 import type { SegmentKind } from '../show/timeline';
 
@@ -35,7 +35,6 @@ export interface ShowOverlay {
   segment: HTMLElement;
   opening: HTMLElement;
   openingTitle: HTMLElement;
-  cue: HTMLElement;
   topic: HTMLElement;
   topicText: HTMLElement;
   skipButton: HTMLButtonElement;
@@ -43,7 +42,8 @@ export interface ShowOverlay {
   choicePrompt: HTMLElement;
   choiceList: HTMLElement;
   ending: HTMLElement;
-  caption: HTMLElement;
+  caption: HTMLCanvasElement;
+  captionPlane: CaptionPlane;
 }
 
 /**
@@ -78,13 +78,13 @@ function requireElement<T extends HTMLElement>(id: string): T {
 }
 
 export function getShowOverlay(): ShowOverlay {
+  const caption = requireElement<HTMLCanvasElement>('show-caption');
   return {
     root: requireElement('show'),
     clock: requireElement('show-clock'),
     segment: requireElement('show-segment'),
     opening: requireElement('show-opening'),
     openingTitle: requireElement('show-opening-title'),
-    cue: requireElement('show-cue'),
     topic: requireElement('show-topic'),
     topicText: requireElement('show-topic-text'),
     skipButton: requireElement<HTMLButtonElement>('show-skip'),
@@ -92,7 +92,8 @@ export function getShowOverlay(): ShowOverlay {
     choicePrompt: requireElement('show-choice-prompt'),
     choiceList: requireElement('show-choice-list'),
     ending: requireElement('show-ending'),
-    caption: requireElement('show-caption'),
+    caption,
+    captionPlane: createCaptionPlane(caption),
   };
 }
 
@@ -153,7 +154,6 @@ function renderChoices(overlay: ShowOverlay, state: ShowOverlayState): void {
 
 /** 状態を受けて表示を出し分ける。文字は textContent だけで入れる（相手のプロフィールを含むため） */
 export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState): void {
-  const isHost = state.role === 'host';
   overlay.root.hidden = false;
   overlay.clock.textContent = formatRemaining(state.remainingMs);
   overlay.segment.textContent = state.label;
@@ -161,9 +161,6 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
 
   overlay.opening.hidden = state.kind !== 'opening';
   overlay.openingTitle.textContent = SHOW_TITLE;
-  // カンペはゲストに見せない
-  overlay.cue.hidden = state.kind !== 'opening' || !isHost;
-  overlay.cue.textContent = overlay.cue.hidden ? '' : buildCueText(state.guestProfile);
 
   overlay.topic.hidden = state.topicText === null;
   overlay.topicText.textContent = state.topicText ?? '';
@@ -171,23 +168,8 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
 
   overlay.ending.hidden = state.kind !== 'ending';
 
-  renderCaption(overlay, state.caption);
-}
-
-/** 行ごとに span を作り、帯を文字幅ぴったりにする。textContent だけで入れる（紹介文は相手の入力） */
-function renderCaption(overlay: ShowOverlay, caption: Caption | null): void {
-  const key = caption ? `${caption.speaker}\n${caption.rows.join('\n')}` : '';
-  if (overlay.caption.dataset.key === key) return;
-  overlay.caption.dataset.key = key;
-  overlay.caption.hidden = caption === null;
-  overlay.caption.replaceChildren(
-    ...(caption?.rows ?? []).map((row) => {
-      const element = document.createElement('span');
-      element.textContent = row;
-      element.style.color = CAPTION_COLORS[caption?.speaker ?? 'narration'];
-      return element;
-    }),
-  );
+  overlay.caption.hidden = state.caption === null;
+  overlay.captionPlane.render(state.caption);
 }
 
 export function hideShowOverlay(overlay: ShowOverlay): void {

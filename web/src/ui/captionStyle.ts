@@ -7,14 +7,19 @@ export const CAPTION_COLORS: Record<Speaker, string> = {
   narration: '#ffffff',
 };
 
-/** 受信機内蔵フォントで描かれるため実物は機種ごとに違う。丸ゴ系の中太で寄せる */
+/** 受信機内蔵フォントで描かれるため実物は機種ごとに違う。同梱の M PLUS Rounded 1c Medium で寄せる */
 export const CAPTION_FONT_FAMILY = '"M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif';
 export const CAPTION_FONT_WEIGHT = 500;
-/** 字幕プレーン 960×540 の 36px = 画面高さの 6.7% */
-export const CAPTION_FONT_HEIGHT_RATIO = 0.067;
-/** セル 40×60 / 文字 36 */
-export const CAPTION_LINE_HEIGHT = 60 / 36;
-export const CAPTION_LETTER_SPACING_EM = 4 / 36;
 export const CAPTION_BAND_COLOR = 'rgba(0, 0, 0, 0.4)';
-/** 縁取りは 1080p で 2px 相当 */
-export const CAPTION_OUTLINE_HEIGHT_RATIO = 2 / 1080;
+
+/** 字幕プレーン。960×540 で描いて画面へ拡大する（拡大で輪郭が少し柔らかくなるのが「テレビらしさ」） */
+export const CAPTION_PLANE_WIDTH = 960;
+export const CAPTION_PLANE_HEIGHT = 540;
+export const CAPTION_FONT_PX = 36;
+/** 1 文字の表示区画 40×60（字間 4px・行間 24px 込み）。等幅グリッドに並べる */
+export const CAPTION_CELL_WIDTH = 40;
+export const CAPTION_CELL_HEIGHT = 60;
+/** 縁取りは 1080p で 2px 相当 = プレーンでは 1px。両側に出るので線幅は 2 倍 */
+export const CAPTION_OUTLINE_PX = 1;
+/** 画面下端からの余白（高さの約 6%） */
+export const CAPTION_BOTTOM_MARGIN = 32;
