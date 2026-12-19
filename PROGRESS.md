@@ -175,3 +175,4 @@
 | 2026-12-20 | I14-C（修正） | Sonnet | 1 | 完了 | 原因は typecheck の出力を tail で切って終了コードを見落としたこと。統合ブランチで lint・typecheck・test（855）・build すべて 0 |
 | 2026-12-20 | I14-D1 | Sonnet | 1 | 完了 | 統合ブランチで lint・typecheck・test（871）・build すべて 0。マージ済み |
 | 2026-12-20 | I14-D2 | Sonnet | 1 | 完了 | 統合ブランチで lint・typecheck・test・build すべて 0。guest カット座標は cameras.ts が非公開のため定数に写しテストで照合（E1 以降で export 化を検討） |
+| 2026-12-20 | I14-A1 | Sonnet | 1 | 完了 | 手ボーン無し・レストは座り姿勢・HandAcc は Forearm_R の子・体型は Armature スケール。ボーン名は Thigh_L 形式。統合ブランチで全チェック 0。guest-parts.glb 本体は未更新（A2）。B1 とずれた点を B2 で直す |
