@@ -15,8 +15,11 @@ export {
   type AvatarParser,
   type ParsedAvatarModel,
 } from './avatarModel';
+export { loadRoom, ROOM_MODEL_URL, type ParsedRoomModel, type RoomParser } from './roomModel';
 export {
   createSeats,
+  SEAT_LAYOUT,
+  type SeatPlacement,
   findSeatNodes,
   SEAT_NODE_NAMES,
   seatAvatars,

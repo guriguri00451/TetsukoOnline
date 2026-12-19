@@ -3,6 +3,7 @@ import {
   Group,
   type Mesh,
   type MeshStandardMaterial,
+  PerspectiveCamera,
   Quaternion,
   type SphereGeometry,
   Vector3,
@@ -30,7 +31,7 @@ import {
 } from './avatar';
 import { createCameraNodes, findCameraNodes } from './cameras';
 import { createStudioScene, WIDE_SHOT, type StudioScene } from './scene';
-import { createSeats, findSeatNodes, seatAvatars } from './seats';
+import { createSeats, findSeatNodes, SEAT_LAYOUT, seatAvatars } from './seats';
 import { createVideoFaceTexture } from './videoTexture';
 import {
   computePuckerWeights,
@@ -406,6 +407,13 @@ describe('seats', () => {
     expect(() => findSeatNodes(studio)).not.toThrow(/SeatHost/);
   });
 
+  it('puts the host in the armchair (right) and the guest on the sofa (left)', () => {
+    const seats = findSeatNodes(createSeats());
+    expect(seats.host.position.x).toBeGreaterThan(seats.guest.position.x);
+    expect(seats.host.position.toArray()).toEqual([...SEAT_LAYOUT.host.position]);
+    expect(seats.guest.position.toArray()).toEqual([...SEAT_LAYOUT.guest.position]);
+  });
+
   it('seats two avatars that each have Neck, Head and FaceAnchor', () => {
     const studio = createSeats();
     const { host, guest } = seatAvatars(studio);
@@ -484,6 +492,43 @@ describe('camera nodes', () => {
   it('puts CamWide at the WIDE_SHOT position', () => {
     const { wide } = findCameraNodes(createCameraNodes());
     expect(wide.position.toArray()).toEqual([...WIDE_SHOT.position]);
+  });
+});
+
+describe('close-up cameras with custom face positions', () => {
+  it('aims CamHost at the given face position instead of the placeholder estimate', () => {
+    const face = new Vector3(2, 1.5, -0.5);
+    const rig = createCameraNodes({ host: face, guest: new Vector3(-2, 1.5, -0.7) });
+    const { host } = findCameraNodes(rig);
+    const camera = new PerspectiveCamera(30, 1, 0.1, 50);
+    camera.position.copy(host.position);
+    camera.quaternion.copy(host.quaternion);
+    camera.updateMatrixWorld(true);
+    const ndc = face.clone().project(camera);
+    expect(ndc.x).toBeCloseTo(0, 5);
+    expect(ndc.y).toBeCloseTo(0, 5);
+  });
+});
+
+describe('room', () => {
+  beforeAll(() => vi.stubGlobal('window', { devicePixelRatio: 1 }));
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('adds the room to the scene and hides it together with the seats', () => {
+    const room = new Group();
+    const studio = createStudioScene({} as HTMLCanvasElement, { seated: true, room });
+    expect(room.parent).toBe(studio.scene);
+    studio.setSeatsVisible(false);
+    expect(room.visible).toBe(false);
+    studio.setSeatsVisible(true);
+    expect(room.visible).toBe(true);
+  });
+
+  it('ignores the room for a non-seated studio', () => {
+    const room = new Group();
+    const studio = createStudioScene({} as HTMLCanvasElement, { room });
+    expect(room.parent).toBeNull();
+    expect(studio.scene.children).not.toContain(room);
   });
 });
 

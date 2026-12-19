@@ -3,12 +3,15 @@ import {
   Color,
   DirectionalLight,
   type Group,
+  type Object3D,
   PerspectiveCamera,
   Scene,
+  Vector3,
   WebGLRenderer,
 } from 'three';
 import type { AvatarFactory } from './avatarModel';
 import { createCameraNodes, findCameraNodes, type CameraCut } from './cameras';
+import { findRequiredNodes } from './nodes';
 import { createSeats, seatAvatars, type SeatedAvatars } from './seats';
 import { WIDE_SHOT } from './wide';
 
@@ -22,6 +25,8 @@ export interface StudioSceneOptions {
   seated?: boolean;
   /** 席のアバターの作り方。省略時は仮モデル（glb を読めたときは createAvatarFactory の結果を渡す） */
   createAvatar?: AvatarFactory;
+  /** 部屋のモデル（loadRoom の結果）。seated: true のときだけ置く。トップのプレビュー（席を隠す間）は隠れる */
+  room?: Object3D | null;
 }
 
 export interface StudioScene {
@@ -37,6 +42,10 @@ export interface StudioScene {
   resize(width: number, height: number): void;
   render(): void;
   dispose(): void;
+}
+
+function faceAnchorPosition(avatar: Group): Vector3 {
+  return findRequiredNodes(avatar).faceAnchor.getWorldPosition(new Vector3());
 }
 
 /** 簡易スタジオ。本番のカメラワーク（CamWide など）は M3 で作る */
@@ -67,6 +76,9 @@ export function createStudioScene(
   key.position.set(1, 2, 2);
   scene.add(key);
 
+  const room = options.seated ? (options.room ?? null) : null;
+  if (room) scene.add(room);
+
   let seatedAvatars: SeatedAvatars | undefined;
   let seats: Group | undefined;
   if (options.seated) {
@@ -75,8 +87,13 @@ export function createStudioScene(
     seatedAvatars = seatAvatars(seats, options.createAvatar);
   }
   let cameraNodes: ReturnType<typeof findCameraNodes> | undefined;
-  if (options.seated) {
-    const rig = createCameraNodes();
+  if (seatedAvatars) {
+    // 顔の高さはアバターのモデルで違うので、座らせた後の実際の FaceAnchor を狙う
+    scene.updateMatrixWorld(true);
+    const rig = createCameraNodes({
+      host: faceAnchorPosition(seatedAvatars.host),
+      guest: faceAnchorPosition(seatedAvatars.guest),
+    });
     scene.add(rig);
     cameraNodes = findCameraNodes(rig);
   }
@@ -92,6 +109,8 @@ export function createStudioScene(
     if (seats === undefined)
       throw new Error('seated: true で作ったスタジオでだけ席を切り替えられます');
     seats.visible = isVisible;
+    // プレビューのアバターは原点（座面の高さ）に置くので、床のある部屋の中だと腰から下が床に埋まる
+    if (room) room.visible = isVisible;
     aimCamera(isVisible);
   };
 

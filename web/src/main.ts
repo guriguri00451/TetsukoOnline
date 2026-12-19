@@ -21,6 +21,7 @@ import {
   createVideoFaceTexture,
   findRequiredNodes,
   loadAvatarTemplate,
+  loadRoom,
   resolveExpressionStrength,
   resolveMaxJawDropCm,
   resolveMouthStyle,
@@ -147,12 +148,16 @@ async function main(): Promise<void> {
     (bytes) => loader.parseAsync(bytes, ''),
   );
   const createAvatar = createAvatarFactory(template);
+  const room = await loadRoom(
+    (url) => fetch(url),
+    (bytes) => loader.parseAsync(bytes, ''),
+  );
 
   let studio;
   let unwrapper;
   try {
     // 席とステージは最初から作り、トップでは隠してカメラを 1 体用にする
-    studio = createStudioScene(canvas, { seated: true, createAvatar });
+    studio = createStudioScene(canvas, { seated: true, createAvatar, room });
     unwrapper = new FaceUnwrapper();
   } catch (error) {
     throw new Error(`WebGL を初期化できませんでした: ${String(error)}`, { cause: error });
