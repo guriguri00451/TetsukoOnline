@@ -14,6 +14,11 @@ export interface CameraLevels {
   hostLevel: number;
   guestLevel: number;
   nowMs: number;
+  /**
+   * true の間は判定も状態更新もせず null を返す。OP のカメラパスが優先される間に音量で
+   * 候補やカット履歴が進むと、OP 明けに保持時間の判定が狂うため。省略時は有効
+   */
+  isSuspended?: boolean;
 }
 
 function judgeTarget(hostLevel: number, guestLevel: number): CameraCut {
@@ -34,7 +39,8 @@ export class CameraDirector {
   private lastCutAtMs: number | null = null;
 
   /** カットが変わるときだけ新しいカットを返す。変わらなければ null。 */
-  update({ hostLevel, guestLevel, nowMs }: CameraLevels): CameraCut | null {
+  update({ hostLevel, guestLevel, nowMs, isSuspended = false }: CameraLevels): CameraCut | null {
+    if (isSuspended) return null;
     const target = judgeTarget(hostLevel, guestLevel);
     if (target !== this.candidate || this.candidateSinceMs === null) {
       this.candidate = target;
