@@ -81,3 +81,4 @@
 | 2026-12-19 | T-504 | Sonnet | 1 | needs-human-review | lookStorage/lookEditor を確認（innerHTML 無し）。統合後 lint/typecheck/test(656)/build 成功。見た目は T-506 で確認 |
 | 2026-12-19 | T-503 | Sonnet | 1 | completed | guestAvatar.ts（複製時にマテリアルも複製）・seats/scene の factory 分離を確認。統合後 lint/typecheck/test(671)/build 成功。scene.ts の旧 createAvatar オプションは互換で残存→T-506 で main.ts を移したら削除 |
 | 2026-12-19 | T-505 | Sonnet | 1 | completed | callLogic/call.ts の guest:look を確認（ゲストのみ送信・司会のみ受理）。統合後 lint/typecheck/test(676)/build 成功。main.ts への結線は T-506 |
+| 2026-12-19 | T-502 | Sonnet | 1 | needs-human-review | guest-parts.glb（685KB・約1.2万三角）を実 glb で loadGuestPartsTemplate＋createGuestAvatarFactory＋applyGuestLook に通して検証OK（一時テストは削除）。preview_all.jpg で作風は徹子と揃い、髪は顔の窓を塞がない。懸念：short/bob/ponytail は正面だと似ている。追加ノード Bottom（ズボン・靴）は Torso の子。統合後 lint/test/build 成功 |
