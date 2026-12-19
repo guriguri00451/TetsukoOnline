@@ -4,6 +4,12 @@ import { guestLookSchema } from './guestLook';
 // web からは '@tetsuko/shared'（= protocol.ts）だけを import するので、カタログもここから出す。
 export * from './guestLook';
 
+export const CAMERA_CUTS = ['wide', 'host', 'guest'] as const;
+export type CameraCut = (typeof CAMERA_CUTS)[number];
+/** カット上でのカメラの動き。pan-* は wide から該当の話者へ向けて振る */
+export const CAMERA_MOVES = ['none', 'dolly-in', 'pan-host', 'pan-guest', 'handheld'] as const;
+export type CameraMove = (typeof CAMERA_MOVES)[number];
+
 // SDP は音声 1・映像 1・DataChannel 1 でも数 KB。余裕を見つつ巨大ペイロードは弾く。
 export const SDP_MAX_LENGTH = 16_384;
 export const ICE_CANDIDATE_MAX_LENGTH = 1_024;
@@ -116,7 +122,9 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({
     type: z.literal('camera'),
-    cut: z.enum(['wide', 'host', 'guest']),
+    cut: z.enum(CAMERA_CUTS),
+    // 古い司会（move なし）との互換のため省略可。省略時は動きなし
+    move: z.enum(CAMERA_MOVES).optional(),
     sentAt: finiteNumber,
   }),
   z.strictObject({

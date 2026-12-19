@@ -84,7 +84,7 @@ import { MIC_CONSTRAINTS } from './net/peer';
 import { FpsCounter, formatDebugText, shouldShowDebug } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
 import { DEFAULT_GUEST_LOOK, type GuestLook, type Role } from '@tetsuko/shared';
-import type { CameraCut } from './show/cameraDirector';
+import type { CameraCut, CameraMove } from './show/cameraDirector';
 import type { GuestProfile } from './ui/lobbyForm';
 import { getLookStorage, loadGuestLook, saveGuestLook } from './app/lookStorage';
 import { mountLookEditor, type LookEditor } from './ui/lookEditor';
@@ -363,6 +363,7 @@ async function main(): Promise<void> {
       setHeadPose(previewNodes[preview.getRole()], current);
       previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.setExpression(currentExpression);
     }
+    studio.update(frameDtMs);
     studio.render();
     // WebGL の描画バッファは次フレームで消えるので、render と同じフレーム内で合成 canvas へ写す
     session?.drawRecording(canvas);
@@ -463,7 +464,7 @@ interface SessionOptions {
   stage: CallStage;
   studio: {
     setSeatsVisible: (isVisible: boolean) => void;
-    setCameraCut: (cut: CameraCut) => void;
+    setCameraCut: (cut: CameraCut, move: CameraMove) => void;
     refreshGuestCamera: () => void;
   };
   preview: Preview;

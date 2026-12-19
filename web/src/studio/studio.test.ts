@@ -30,6 +30,7 @@ import {
   HOST_TORSO_COLOR,
 } from './avatar';
 import { createCameraNodes, findCameraNodes } from './cameras';
+import { DOLLY_IN_DURATION_MS, DOLLY_IN_TRAVEL_M, PAN_DURATION_MS } from './cameraMoves';
 import { createStudioScene, WIDE_SHOT, type StudioScene } from './scene';
 import { createSeats, findSeatNodes, SEAT_LAYOUT, seatAvatars } from './seats';
 import { createVideoFaceTexture } from './videoTexture';
@@ -579,6 +580,65 @@ describe('camera cuts', () => {
       .project(studio.camera);
     expect(Math.abs(ndc.x)).toBeLessThan(0.3);
     expect(Math.abs(ndc.y)).toBeLessThan(0.3);
+  });
+
+  it('dolly-in moves the close-up camera toward the face and stops at full travel', () => {
+    const studio = createStudio();
+    const face = studio
+      .seatedAvatars!.host.getObjectByName('FaceAnchor')!
+      .getWorldPosition(new Vector3());
+    studio.setCameraCut('host');
+    const startDistance = studio.camera.position.distanceTo(face);
+    studio.setCameraCut('host', 'dolly-in');
+    studio.update(DOLLY_IN_DURATION_MS * 2);
+    expect(startDistance - studio.camera.position.distanceTo(face)).toBeCloseTo(
+      DOLLY_IN_TRAVEL_M,
+      3,
+    );
+  });
+
+  it('pan turns the wide camera toward the speaker', () => {
+    const studio = createStudio();
+    const face = studio
+      .seatedAvatars!.guest.getObjectByName('FaceAnchor')!
+      .getWorldPosition(new Vector3());
+    const angleToFace = (): number => {
+      const forward = new Vector3(0, 0, -1).applyQuaternion(studio.camera.quaternion);
+      return forward.angleTo(face.clone().sub(studio.camera.position));
+    };
+    studio.setCameraCut('wide');
+    const before = angleToFace();
+    studio.setCameraCut('wide', 'pan-guest');
+    studio.update(PAN_DURATION_MS);
+    expect(angleToFace()).toBeLessThan(before);
+  });
+
+  it('handheld keeps the wide camera within a few cm of the node', () => {
+    const studio = createStudio();
+    const wideNode = findCameraNodes(studio.scene).wide.getWorldPosition(new Vector3());
+    studio.setCameraCut('wide', 'handheld');
+    studio.update(1000);
+    const distance = studio.camera.position.distanceTo(wideNode);
+    expect(distance).toBeGreaterThan(0);
+    expect(distance).toBeLessThan(0.05);
+  });
+
+  it('ignores a move that does not fit the cut', () => {
+    const studio = createStudio();
+    const nodes = findCameraNodes(studio.scene);
+    studio.setCameraCut('host', 'handheld');
+    studio.update(1000);
+    const expected = nodes.host.getWorldPosition(new Vector3());
+    expect(studio.camera.position.distanceTo(expected)).toBeLessThan(1e-6);
+  });
+
+  it('does not rewind the move when the same cut and move are sent again', () => {
+    const studio = createStudio();
+    studio.setCameraCut('host', 'dolly-in');
+    studio.update(3000);
+    const before = studio.camera.position.clone();
+    studio.setCameraCut('host', 'dolly-in');
+    expect(studio.camera.position.distanceTo(before)).toBeLessThan(1e-6);
   });
 
   it('throws on setCameraCut for a non-seated studio', () => {

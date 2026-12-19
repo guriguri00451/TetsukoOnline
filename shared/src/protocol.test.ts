@@ -284,12 +284,20 @@ describe('show messages in parsePeerMessage', () => {
     ]);
   });
 
+  it.each(['none', 'dolly-in', 'pan-host', 'pan-guest', 'handheld'])(
+    'accepts camera move %s',
+    (move) => {
+      expect(ok({ ...camera, move })).toBe(true);
+    },
+  );
+
   it.each([
     ['negative index', { ...segment, index: -1 }],
     ['fractional index', { ...segment, index: 1.5 }],
     ['negative remainingMs', { ...segment, remainingMs: -1 }],
     ['null remainingMs (Infinity serialized)', { ...segment, remainingMs: null }],
     ['unknown cut', { ...camera, cut: 'closeup' }],
+    ['unknown move', { ...camera, move: 'zoom' }],
     ['empty topicId', { ...topic, topicId: '' }],
     ['65-char topicId', { ...topic, topicId: 'a'.repeat(65) }],
     ['empty topicIds', { ...choices, topicIds: [] }],

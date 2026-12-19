@@ -79,7 +79,7 @@ describe('ShowRunner 効果の振り分け', () => {
     const { runner, outputs } = createHost();
     runner.start(0);
     for (let nowMs = 0; nowMs <= 3000; nowMs += 100) runner.levels(0.5, 0, nowMs);
-    expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('host');
+    expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('host', 'dolly-in');
     expect(outputs.send).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'camera', cut: 'host' }),
     );
@@ -100,7 +100,7 @@ describe('ShowRunner 効果の振り分け', () => {
     const { runner, outputs } = createGuest();
     runner.start(0);
     runner.receive({ type: 'camera', cut: 'guest', sentAt: 0 }, 10);
-    expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('guest');
+    expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('guest', 'none');
   });
 
   it('選択中の画面には候補と選択の残り時間が出て、お題本文はまだない', () => {
@@ -159,7 +159,7 @@ describe('ShowRunner reset', () => {
     runner.start(0);
     runner.reset();
     expect(outputs.media.stopAll).toHaveBeenCalledTimes(1);
-    expect(outputs.scene.setCameraCut).toHaveBeenLastCalledWith('wide');
+    expect(outputs.scene.setCameraCut).toHaveBeenLastCalledWith('wide', 'handheld');
     expect(outputs.overlay.hide).toHaveBeenCalledTimes(1);
   });
 

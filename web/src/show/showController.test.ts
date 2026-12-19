@@ -188,8 +188,15 @@ describe('host', () => {
       { type: 'levels', hostLevel: 0.5, guestLevel: 0, nowMs: at(0) },
       { type: 'levels', hostLevel: 0.5, guestLevel: 0, nowMs: at(1_000) },
     ]);
-    expect(effects).toContainEqual({ type: 'set-camera', cut: 'host' });
-    expect(sent(effects, 'camera')).toHaveLength(1);
+    expect(effects).toContainEqual({ type: 'set-camera', cut: 'host', move: 'dolly-in' });
+    // 話者が優勢になった時点の pan-host と、切り替え時の host の 2 通
+    expect(
+      sent(effects, 'camera').map((effect) =>
+        effect.type === 'send' && effect.message.type === 'camera'
+          ? effect.message.move
+          : undefined,
+      ),
+    ).toEqual(['pan-host', 'dolly-in']);
   });
 
   it('keeps guest:profile and ignores show:segment from the guest', () => {
@@ -252,10 +259,18 @@ describe('guest', () => {
       { type: 'start', nowMs: START },
       peer({ type: 'show:topic-choices', topicIds: ['a', 'b'], sentAt: 0 }),
       peer({ type: 'show:topic', topicId: 'b', sentAt: 0 }),
-      peer({ type: 'camera', cut: 'guest', sentAt: 0 }),
+      peer({ type: 'camera', cut: 'guest', move: 'dolly-in', sentAt: 0 }),
     ]);
     expect(state.topic).toEqual({ choiceIds: ['a', 'b'], chosenId: 'b' });
-    expect(effects).toContainEqual({ type: 'set-camera', cut: 'guest' });
+    expect(effects).toContainEqual({ type: 'set-camera', cut: 'guest', move: 'dolly-in' });
+  });
+
+  it('shows a camera message without move (older host) with no motion', () => {
+    const { effects } = run(guest(), [
+      { type: 'start', nowMs: START },
+      peer({ type: 'camera', cut: 'host', sentAt: 0 }),
+    ]);
+    expect(effects).toContainEqual({ type: 'set-camera', cut: 'host', move: 'none' });
   });
 
   it('ignores skip-segment', () => {
@@ -289,7 +304,7 @@ describe('reset', () => {
   it.each([host, guest])('stops media and returns to wide, then ignores stale messages', (make) => {
     const reset = run(make(), [{ type: 'start', nowMs: START }, { type: 'reset' }]);
     expect(reset.effects).toContainEqual({ type: 'stop-media' });
-    expect(reset.effects).toContainEqual({ type: 'set-camera', cut: 'wide' });
+    expect(reset.effects).toContainEqual({ type: 'set-camera', cut: 'wide', move: 'handheld' });
 
     const after = run(reset.state, [
       peer({ type: 'show:segment', index: 0, remainingMs: 1, sentAt: 0 }),

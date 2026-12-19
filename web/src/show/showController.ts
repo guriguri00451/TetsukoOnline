@@ -1,5 +1,5 @@
 import type { PeerMessage, Role } from '@tetsuko/shared';
-import { CameraDirector, type CameraCut } from './cameraDirector';
+import { CameraDirector, type CameraCut, type CameraMove } from './cameraDirector';
 import { GuestShowClock, HostShowClock, type SegmentPosition } from './showClock';
 import { SHOW_TIMELINE, type SegmentKind, type TimelineSegment } from './timeline';
 import { pickTopic, pickTopicChoices, TOPIC_CHOICE_MS, type Topic } from './topics';
@@ -26,7 +26,7 @@ export type ShowEffect =
   | { type: 'send'; message: PeerMessage }
   | { type: 'play-media'; key: MediaKey }
   | { type: 'stop-media' }
-  | { type: 'set-camera'; cut: CameraCut }
+  | { type: 'set-camera'; cut: CameraCut; move: CameraMove }
   | { type: 'finished' };
 
 export interface ShowTopicState {
@@ -60,6 +60,7 @@ export interface ShowState {
   readonly segmentIndex: number | null;
   readonly topic: ShowTopicState | null;
   readonly cut: CameraCut;
+  readonly move: CameraMove;
   readonly director: CameraDirector;
   readonly guestProfile: GuestProfile | null;
   readonly hasFinished: boolean;
@@ -100,6 +101,7 @@ function initialState(role: Role, config: ShowConfig): ShowState {
     segmentIndex: null,
     topic: null,
     cut: 'wide',
+    move: 'handheld',
     director: new CameraDirector(),
     guestProfile: null,
     hasFinished: false,
@@ -142,7 +144,7 @@ export function transitionShow(state: ShowState, event: ShowEvent): ShowTransiti
 function reset(state: ShowState): ShowTransition {
   return {
     state: initialState(state.role, state.config),
-    effects: [{ type: 'stop-media' }, { type: 'set-camera', cut: 'wide' }],
+    effects: [{ type: 'stop-media' }, { type: 'set-camera', cut: 'wide', move: 'handheld' }],
   };
 }
 
@@ -263,11 +265,14 @@ function peerMessage(state: ShowState, message: PeerMessage, nowMs: number): Sho
       };
       return { state: { ...state, topic }, effects: [] };
     }
-    case 'camera':
+    case 'camera': {
+      // move 省略は古い司会から。動きなしで映す
+      const move = message.move ?? 'none';
       return {
-        state: { ...state, cut: message.cut },
-        effects: [{ type: 'set-camera', cut: message.cut }],
+        state: { ...state, cut: message.cut, move },
+        effects: [{ type: 'set-camera', cut: message.cut, move }],
       };
+    }
     default:
       return noop(state);
   }
@@ -309,13 +314,14 @@ function levels(
   event: { hostLevel: number; guestLevel: number; nowMs: number },
 ): ShowTransition {
   if (state.role !== 'host') return noop(state);
-  const cut = state.director.update(event);
-  if (cut === null) return noop(state);
+  const shot = state.director.update(event);
+  if (shot === null) return noop(state);
+  const { cut, move } = shot;
   return {
-    state: { ...state, cut },
+    state: { ...state, cut, move },
     effects: [
-      { type: 'set-camera', cut },
-      { type: 'send', message: { type: 'camera', cut, sentAt: event.nowMs } },
+      { type: 'set-camera', cut, move },
+      { type: 'send', message: { type: 'camera', cut, move, sentAt: event.nowMs } },
     ],
   };
 }

@@ -1,21 +1,27 @@
+import type { CameraMove } from '@tetsuko/shared';
 import {
   AmbientLight,
   Color,
   DirectionalLight,
+  Euler,
   type Group,
+  Matrix4,
   type Object3D,
   PerspectiveCamera,
+  Quaternion,
   Scene,
   Vector3,
   WebGLRenderer,
 } from 'three';
 import type { AvatarFactory } from './avatarModel';
 import { createCameraNodes, findCameraNodes, retargetGuestCamera, type CameraCut } from './cameras';
+import { dollyInTravelM, handheldOffset, panBlend, resolveMove } from './cameraMoves';
 import { findRequiredNodes } from './nodes';
 import { createSeats, seatAvatars, type SeatedAvatars } from './seats';
 import { WIDE_SHOT } from './wide';
 
 const CAMERA_FOV_DEG = 30;
+const UP_AXIS = new Vector3(0, 1, 0);
 const MAX_PIXEL_RATIO = 2;
 const STUDIO_BACKGROUND = 0x202733;
 // トップのプレビューは楽屋の鏡に映った壁（tokens.css の --tetsuko-wall-deep）。暗いと鏡に見えない
@@ -43,7 +49,10 @@ export interface StudioScene {
   /** seated: true のときだけ使える。false で席を隠してカメラを 1 体用に戻す（トップのプレビュー） */
   setSeatsVisible(isVisible: boolean): void;
   /** seated: true のときだけ使える。テレビのカットなので補間せず、ノードのワールド位置・向きへ即座に切り替える */
-  setCameraCut(cut: CameraCut): void;
+  /** move は cut に合うものだけ効く（合わなければ動きなし）。省略時は動きなし */
+  setCameraCut(cut: CameraCut, move?: CameraMove): void;
+  /** 毎フレーム呼ぶ。カメラの動き（ドリー・パン・手持ち揺れ）を dtMs 進める */
+  update(dtMs: number): void;
   /** seated: true のときだけ使える。ゲスト席の見た目（身長）を変えた後に呼び、CamGuest を新しい顔の位置へ置き直す */
   refreshGuestCamera(): void;
   resize(width: number, height: number): void;
@@ -111,14 +120,66 @@ export function createStudioScene(
     cameraRig = rig;
     cameraNodes = findCameraNodes(rig);
   }
-  const setCameraCut = (cut: CameraCut): void => {
+  // 動きの時計。moveElapsedMs はカット／動きが変わるたび 0 に戻り、handheldMs は流れ続ける
+  let currentMove: CameraMove = 'none';
+  let moveElapsedMs = 0;
+  let handheldMs = 0;
+  const scratch = {
+    position: new Vector3(),
+    forward: new Vector3(),
+    quaternion: new Quaternion(),
+    target: new Quaternion(),
+    euler: new Euler(0, 0, 0, 'YXZ'),
+    lookAtMatrix: new Matrix4(),
+  };
+  const applyCamera = (): void => {
+    if (cameraNodes === undefined || currentCut === undefined) return;
+    const node = cameraNodes[currentCut];
+    node.updateWorldMatrix(true, false);
+    node.getWorldPosition(scratch.position);
+    node.getWorldQuaternion(scratch.quaternion);
+    if (currentMove === 'dolly-in') {
+      // カメラは顔を向いているので、前方へ進めば顔へ寄る
+      scratch.forward.set(0, 0, -1).applyQuaternion(scratch.quaternion);
+      scratch.position.addScaledVector(scratch.forward, dollyInTravelM(moveElapsedMs));
+    } else if (currentMove === 'pan-host' || currentMove === 'pan-guest') {
+      const who = currentMove === 'pan-host' ? 'host' : 'guest';
+      if (seatedAvatars !== undefined) {
+        scratch.lookAtMatrix.lookAt(
+          scratch.position,
+          faceAnchorPosition(seatedAvatars[who]),
+          UP_AXIS,
+        );
+        scratch.target.setFromRotationMatrix(scratch.lookAtMatrix);
+        scratch.quaternion.slerp(scratch.target, panBlend(moveElapsedMs));
+      }
+    }
+    if (currentCut === 'wide') {
+      // 待機中の手持ち揺れ。pan 中も重ねて、pan の開始で揺れが途切れないようにする
+      const shake = handheldOffset(handheldMs);
+      scratch.position.x += shake.x;
+      scratch.position.y += shake.y;
+      scratch.euler.set(shake.pitchRad, shake.yawRad, 0);
+      scratch.target.setFromEuler(scratch.euler);
+      scratch.quaternion.multiply(scratch.target);
+    }
+    camera.position.copy(scratch.position);
+    camera.quaternion.copy(scratch.quaternion);
+  };
+  const setCameraCut = (cut: CameraCut, move: CameraMove = 'none'): void => {
     if (cameraNodes === undefined)
       throw new Error('seated: true で作ったスタジオでだけカットを切り替えられます');
+    const resolvedMove = resolveMove(cut, move);
+    // 同じカット・同じ動きの再通知で動きを巻き戻さない
+    if (cut !== currentCut || resolvedMove !== currentMove) moveElapsedMs = 0;
     currentCut = cut;
-    const node = cameraNodes[cut];
-    node.updateWorldMatrix(true, false);
-    node.getWorldPosition(camera.position);
-    node.getWorldQuaternion(camera.quaternion);
+    currentMove = resolvedMove;
+    applyCamera();
+  };
+  const update = (dtMs: number): void => {
+    moveElapsedMs += dtMs;
+    handheldMs += dtMs;
+    applyCamera();
   };
   const refreshGuestCamera = (): void => {
     if (cameraRig === undefined || seatedAvatars === undefined)
@@ -126,7 +187,7 @@ export function createStudioScene(
     scene.updateMatrixWorld(true);
     retargetGuestCamera(cameraRig, faceAnchorPosition(seatedAvatars.guest));
     // 今ゲストのカットを映している最中なら、映像にもすぐ反映する
-    if (currentCut === 'guest') setCameraCut('guest');
+    if (currentCut === 'guest') applyCamera();
   };
   const setSeatsVisible = (isVisible: boolean): void => {
     if (seats === undefined)
@@ -152,6 +213,7 @@ export function createStudioScene(
     camera,
     setSeatsVisible,
     setCameraCut,
+    update,
     refreshGuestCamera,
     resize,
     render: () => renderer.render(scene, camera),

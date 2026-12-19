@@ -1,3 +1,4 @@
+import type { CameraCut } from '@tetsuko/shared';
 import { Group, Matrix4, type Object3D, Vector3 } from 'three';
 import { SEAT_LAYOUT, type SeatPlacement } from './seats';
 import { WIDE_SHOT } from './wide';
@@ -5,7 +6,7 @@ import { WIDE_SHOT } from './wide';
 /** TECH 8.1：スタジオ側のカメラワーク 3 カットの空ノード名 */
 export const CAMERA_NODE_NAMES = ['CamWide', 'CamHost', 'CamGuest'] as const;
 
-export type CameraCut = 'wide' | 'host' | 'guest';
+export type { CameraCut };
 
 export interface CameraNodes {
   wide: Object3D;

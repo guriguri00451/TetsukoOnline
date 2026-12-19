@@ -1,5 +1,5 @@
 import { LIVE_CAPTION_MAX_LENGTH, type PeerMessage, type Role } from '@tetsuko/shared';
-import type { CameraCut } from '../show/cameraDirector';
+import type { CameraCut, CameraMove } from '../show/cameraDirector';
 import type { MediaKey } from '../show/media';
 import {
   createShowState,
@@ -36,7 +36,7 @@ export function parseShowSpeed(value: string | null, isDev: boolean): number {
 /** 効果の出力先。実体（MediaPlayer・StudioScene・DOM・DataChannel）は main 側で注入する */
 export interface ShowOutputs {
   media: { play: (key: MediaKey) => void; stopAll: () => void };
-  scene: { setCameraCut: (cut: CameraCut) => void };
+  scene: { setCameraCut: (cut: CameraCut, move: CameraMove) => void };
   /** 省略時は音声認識なし（台本の字幕だけ） */
   recognizer?: SpeechRecognizer;
   overlay: { render: (state: ShowOverlayState) => void; hide: () => void };
@@ -168,7 +168,7 @@ export class ShowRunner {
         outputs.media.stopAll();
         return;
       case 'set-camera':
-        outputs.scene.setCameraCut(effect.cut);
+        outputs.scene.setCameraCut(effect.cut, effect.move);
         return;
       case 'finished':
         outputs.onFinished();
