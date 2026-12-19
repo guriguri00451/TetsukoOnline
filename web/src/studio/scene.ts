@@ -23,12 +23,10 @@ export { WIDE_SHOT };
 export interface StudioSceneOptions {
   /** true なら 2 席とアバター 2 体を置き、カメラを引きの 1 カットにする。省略時は従来どおり空のスタジオ */
   seated?: boolean;
-  /** 司会席のアバターの作り方。省略時は createAvatar、それも無ければ仮モデル */
+  /** 司会席のアバターの作り方。省略時は仮モデル */
   createHostAvatar?: AvatarFactory;
-  /** ゲスト席のアバターの作り方。省略時は createAvatar、それも無ければ仮モデル */
+  /** ゲスト席のアバターの作り方。省略時は仮モデル */
   createGuestAvatar?: AvatarFactory;
-  /** 両席共通の作り方（旧オプション。呼び出し側を createHostAvatar / createGuestAvatar へ移すまでの互換） */
-  createAvatar?: AvatarFactory;
   /** 部屋のモデル（loadRoom の結果）。seated: true のときだけ置く。トップのプレビュー（席を隠す間）は隠れる */
   room?: Object3D | null;
 }
@@ -89,8 +87,8 @@ export function createStudioScene(
     seats = createSeats();
     scene.add(seats);
     seatedAvatars = seatAvatars(seats, {
-      createHostAvatar: options.createHostAvatar ?? options.createAvatar,
-      createGuestAvatar: options.createGuestAvatar ?? options.createAvatar,
+      createHostAvatar: options.createHostAvatar,
+      createGuestAvatar: options.createGuestAvatar,
     });
   }
   let cameraNodes: ReturnType<typeof findCameraNodes> | undefined;
