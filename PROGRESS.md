@@ -96,3 +96,5 @@
 | 2026-12-19 | T-601 | Sonnet | 1 | completed | 土台 d6a3562 を確認。CSS 64 ルール同一、#error と [hidden] だけ順序が前へ（[hidden] は !important なので影響なし）。統合後 lint/test(689) 成功。typecheck/build は T-602 の赤のため未確定→T-602 修正後に再確認。1280px/375px の並置比較は未実施（headless は WebGL 非対応で entry-unsupported のみ）→T-603 以降の画面確認で見る |
 | 2026-12-19 | T-602 | Sonnet | 1(2回目) | completed | undefined を明示分岐で処理。統合後 lint/typecheck/test(689)/build 終了コード 0 を自分で確認。T-601 の typecheck/build もこれで確定 |
 | 2026-12-19 | T-603 | Sonnet | - | dispatched | 土台は orch/m6-2（T-601・T-602 統合済み） |
+| 2026-12-19 | T-603 | Sonnet | 1,2 | needs-human-review | tokens.css/base.css/index.html/main.ts の差分を確認（新しい生の色コード無し、Google Fonts は link で読む）。統合後 lint/typecheck/test(689)/build 終了コード 0。見た目はワーカーが / で壁の背景と #stage 非遮蔽を確認、.tk-* は一時ページで確認済み。人間確認は T-604 以降の画面と合わせて |
+| 2026-12-19 | T-604/T-605/T-606 | Sonnet | - | dispatched | 土台は orch/m6-2（T-603 統合済み）。T-607 は 3 体上限のため後から |
