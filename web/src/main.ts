@@ -1,4 +1,4 @@
-import { CanvasTexture } from 'three';
+import { CanvasTexture, type Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   computeHeadTarget,
@@ -16,11 +16,14 @@ import { FaceTracker } from './face/tracker';
 import { FaceUnwrapper } from './face/unwrap';
 import {
   createFaceMesh,
+  applyGuestLook,
   createAvatarFactory,
+  createGuestAvatarFactory,
   createStudioScene,
   createVideoFaceTexture,
   findRequiredNodes,
   loadAvatarTemplate,
+  loadGuestPartsTemplate,
   loadRoom,
   resolveExpressionStrength,
   resolveMaxJawDropCm,
@@ -66,9 +69,11 @@ import { parsePoseDelay } from './app/remotePose';
 import { MIC_CONSTRAINTS } from './net/peer';
 import { FpsCounter, formatDebugText } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
-import type { Role } from '@tetsuko/shared';
+import { DEFAULT_GUEST_LOOK, type GuestLook, type Role } from '@tetsuko/shared';
 import type { CameraCut } from './show/cameraDirector';
 import type { GuestProfile } from './ui/lobbyForm';
+import { loadGuestLook, saveGuestLook } from './app/lookStorage';
+import { mountLookEditor, type LookEditor } from './ui/lookEditor';
 import {
   getLobbyScreen,
   parseLobbyRole,
@@ -147,7 +152,14 @@ async function main(): Promise<void> {
     (url) => fetch(url),
     (bytes) => loader.parseAsync(bytes, ''),
   );
-  const createAvatar = createAvatarFactory(template);
+  const createHostAvatar = createAvatarFactory(template);
+  // glb が無ければ仮パーツ（読み込み側が 404 と壊れたファイルを区別する）
+  const createGuestAvatar = createGuestAvatarFactory(
+    await loadGuestPartsTemplate(
+      (url) => fetch(url),
+      (bytes) => loader.parseAsync(bytes, ''),
+    ),
+  );
   const room = await loadRoom(
     (url) => fetch(url),
     (bytes) => loader.parseAsync(bytes, ''),
@@ -157,7 +169,7 @@ async function main(): Promise<void> {
   let unwrapper;
   try {
     // 席とステージは最初から作り、トップでは隠してカメラを 1 体用にする
-    studio = createStudioScene(canvas, { seated: true, createAvatar, room });
+    studio = createStudioScene(canvas, { seated: true, createHostAvatar, createGuestAvatar, room });
     unwrapper = new FaceUnwrapper();
   } catch (error) {
     throw new Error(`WebGL を初期化できませんでした: ${String(error)}`, { cause: error });
@@ -171,22 +183,45 @@ async function main(): Promise<void> {
     expressionStrength: resolveExpressionStrength(window.location.search),
   };
   // トップ（M0 と同じ 1 体のプレビュー）と 2 席のステージを両方持ち、表示だけ切り替える
-  if (!studio.seatedAvatars) throw new Error('seated スタジオにアバターがありません');
+  const seatedAvatars = studio.seatedAvatars;
+  if (!seatedAvatars) throw new Error('seated スタジオにアバターがありません');
   const remoteVideo = requireElement('remote-video', HTMLVideoElement);
   const remoteTexture = createVideoFaceTexture(remoteVideo);
   const stage = createCallStage({
-    avatars: studio.seatedAvatars,
+    avatars: seatedAvatars,
     localTexture: faceTexture,
     remoteTexture,
     faceMeshOptions,
   });
-  const previewAvatar = createAvatar({});
-  studio.scene.add(previewAvatar);
-  const previewNodes = findRequiredNodes(previewAvatar);
-  const previewFaceMesh = createFaceMesh(faceTexture, faceMeshOptions);
-  previewNodes.faceAnchor.add(previewFaceMesh.mesh);
-  // カメラ許可前は顔の無いアバターを見せる（テクスチャがまだ空のため）
-  previewFaceMesh.mesh.visible = false;
+  // トップのプレビューは役割ごとに 1 体ずつ持ち、選んでいるほうだけ出す
+  const ownLook: { current: GuestLook } = { current: loadGuestLook(localStorage) };
+  const previewHost = createHostAvatar({});
+  const previewGuest = createGuestAvatar();
+  applyGuestLook(previewGuest, ownLook.current);
+  const previewFaceMeshes = [previewHost, previewGuest].map((avatar) => {
+    studio.scene.add(avatar);
+    const faceMesh = createFaceMesh(faceTexture, faceMeshOptions);
+    findRequiredNodes(avatar).faceAnchor.add(faceMesh.mesh);
+    // カメラ許可前は顔の無いアバターを見せる（テクスチャがまだ空のため）
+    faceMesh.mesh.visible = false;
+    return faceMesh;
+  });
+  const previewNodes = {
+    host: findRequiredNodes(previewHost),
+    guest: findRequiredNodes(previewGuest),
+  };
+  const lookEditor = mountLookEditor(requireElement('look-editor', HTMLElement), {
+    initial: ownLook.current,
+    onChange: (look) => {
+      ownLook.current = look;
+      applyGuestLook(previewGuest, look);
+      saveGuestLook(localStorage, look);
+    },
+  });
+  const preview = createPreview({
+    avatars: { host: previewHost, guest: previewGuest },
+    lookEditor,
+  });
 
   const resize = (): void => studio.resize(window.innerWidth, window.innerHeight);
   resize();
@@ -266,12 +301,14 @@ async function main(): Promise<void> {
         );
       }
       tracker = newTracker;
-      previewFaceMesh.mesh.visible = true;
+      for (const faceMesh of previewFaceMeshes) faceMesh.mesh.visible = true;
       hideEntryScreens();
       session = createSession({
         stage,
         studio,
-        previewAvatar,
+        preview,
+        ownLook,
+        guestSeatAvatar: seatedAvatars.guest,
         faceCanvas: unwrapper.canvas,
         remoteVideo,
       });
@@ -299,8 +336,8 @@ async function main(): Promise<void> {
       );
       stage.stepRemote(activeCall.takeRemotePose(nowMs));
     } else {
-      setHeadPose(previewNodes, current);
-      previewFaceMesh.setExpression(currentExpression);
+      setHeadPose(previewNodes[preview.getRole()], current);
+      previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.setExpression(currentExpression);
     }
     studio.render();
     // WebGL の描画バッファは次フレームで消えるので、render と同じフレーム内で合成 canvas へ写す
@@ -313,7 +350,9 @@ async function main(): Promise<void> {
       jawOpen: currentExpression.jawOpen,
       mouthPucker: currentExpression.mouthPucker,
       mouthSmile: currentExpression.mouthSmile,
-      jawDropCm: activeCall ? stage.getLocalJawDropCm() : previewFaceMesh.getJawDropCm(),
+      jawDropCm: activeCall
+        ? stage.getLocalJawDropCm()
+        : (previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.getJawDropCm() ?? 0),
       status,
       isMirrored,
       call: activeCall?.getDebugInfo(),
@@ -330,11 +369,52 @@ async function main(): Promise<void> {
     tracker?.stop();
     unwrapper.dispose();
     stage.dispose();
-    previewFaceMesh.dispose();
+    for (const faceMesh of previewFaceMeshes) faceMesh.dispose();
     remoteTexture.dispose();
     faceTexture.dispose();
     studio.dispose();
   });
+}
+
+interface Preview {
+  getRole: () => Role;
+  /** トップの役割の選択。表示中なら見た目とパネルもすぐ切り替える */
+  select: (role: Role) => void;
+  /** トップを出している間だけ true。待機・通話中はプレビューも着せ替えパネルも隠す */
+  setVisible: (isVisible: boolean) => void;
+}
+
+/** トップのプレビュー 2 体（徹子・着せ替え）の出し分け。着せ替えパネルはゲストのときだけ出す */
+function createPreview(options: { avatars: Record<Role, Group>; lookEditor: LookEditor }): Preview {
+  const toggleButtons: Record<Role, HTMLButtonElement> = {
+    host: requireElement('preview-role-host', HTMLButtonElement),
+    guest: requireElement('preview-role-guest', HTMLButtonElement),
+  };
+  let role: Role = 'host';
+  let isVisible = false;
+  const sync = (): void => {
+    options.avatars.host.visible = isVisible && role === 'host';
+    options.avatars.guest.visible = isVisible && role === 'guest';
+    options.lookEditor.setVisible(isVisible && role === 'guest');
+    for (const key of ['host', 'guest'] as const) {
+      toggleButtons[key].setAttribute('aria-pressed', String(key === role));
+    }
+  };
+  const select = (next: Role): void => {
+    role = next;
+    sync();
+  };
+  toggleButtons.host.addEventListener('click', () => select('host'));
+  toggleButtons.guest.addEventListener('click', () => select('guest'));
+  sync();
+  return {
+    getRole: () => role,
+    select,
+    setVisible: (next) => {
+      isVisible = next;
+      sync();
+    },
+  };
 }
 
 interface SessionOptions {
@@ -343,7 +423,10 @@ interface SessionOptions {
     setSeatsVisible: (isVisible: boolean) => void;
     setCameraCut: (cut: CameraCut) => void;
   };
-  previewAvatar: { visible: boolean };
+  preview: Preview;
+  /** 自分の着せ替え。ゲストのとき通話に出す。編集中は main 側で更新される */
+  ownLook: { current: GuestLook };
+  guestSeatAvatar: Group;
   faceCanvas: HTMLCanvasElement;
   remoteVideo: HTMLVideoElement;
 }
@@ -407,10 +490,18 @@ function createSession(options: SessionOptions): Session {
 
   const showTop = (): void => {
     options.studio.setSeatsVisible(false);
-    options.previewAvatar.visible = true;
+    options.preview.setVisible(true);
     setLobbyState(lobby, 'form');
     setNotice(noticeElement, null);
     setButtonsDisabled(false);
+  };
+
+  // ゲスト席は、自分がゲストなら自分の見た目、司会なら相手が来るまで既定の見た目
+  const showGuestSeatDefault = (role: Role): void => {
+    applyGuestLook(
+      options.guestSeatAvatar,
+      role === 'guest' ? options.ownLook.current : DEFAULT_GUEST_LOOK,
+    );
   };
 
   const applyState = (state: CallState): void => {
@@ -420,6 +511,7 @@ function createSession(options: SessionOptions): Session {
       setNotice(noticeElement, null);
     } else {
       setLobbyState(lobby, 'waiting');
+      showGuestSeatDefault(state.role ?? 'host');
       // 退出通知は onStateChange の直前に出るので、ここでは消さない（タイマーで消える）
       consent?.reset();
       // 司会がエンディングの終わりで先に leave すると、ゲストには退出として届く。番組の終わりとして扱う
@@ -600,8 +692,10 @@ function createSession(options: SessionOptions): Session {
       microphone = await startMicrophone();
       const microphoneTrack = microphone.getAudioTracks()[0];
       if (microphoneTrack === undefined) throw new Error('マイクのトラックを取得できませんでした');
-      options.previewAvatar.visible = false;
+      options.preview.select(role);
+      options.preview.setVisible(false);
       options.studio.setSeatsVisible(true);
+      showGuestSeatDefault(role);
       lobby.waitingText.textContent = waitingMessage(role);
       setLobbyState(lobby, 'waiting');
       currentRole = role;
@@ -643,6 +737,8 @@ function createSession(options: SessionOptions): Session {
         onChannelOpen: () => consent?.start(performance.now()),
         onRecMessage: (message) => consent?.receive(message, performance.now()),
         onShowMessage: (message) => runner?.receive(message, performance.now()),
+        getOwnLook: () => options.ownLook.current,
+        onGuestLook: (look) => applyGuestLook(options.guestSeatAvatar, look),
       });
     } catch (error) {
       endCall();

@@ -154,7 +154,8 @@ function namedMesh(
 function namedGroup(name: string, children: Object3D[] = []): Group {
   const group = new Group();
   group.name = name;
-  group.add(...children);
+  // three の add() は引数 0 個だと console.error を出すので、空のときは呼ばない
+  if (children.length > 0) group.add(...children);
   return group;
 }
 

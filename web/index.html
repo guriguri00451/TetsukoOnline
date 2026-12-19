@@ -110,6 +110,18 @@
         font-size: 12px;
         white-space: pre-line;
       }
+      #preview-role {
+        display: flex;
+        gap: 8px;
+      }
+      #preview-role button {
+        flex: 1;
+        cursor: pointer;
+      }
+      #preview-role button[aria-pressed='true'] {
+        font-weight: bold;
+        outline: 2px solid #fff;
+      }
       #lobby-buttons {
         display: flex;
         gap: 8px;
@@ -421,6 +433,10 @@
     <div id="lobby" hidden>
       <form id="lobby-form">
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>
+        <div id="preview-role" role="group" aria-label="プレビューする役割">
+          <button type="button" id="preview-role-host" aria-pressed="true">徹子</button>
+          <button type="button" id="preview-role-guest" aria-pressed="false">ゲスト</button>
+        </div>
         <fieldset>
           <legend>ゲストで待機する場合だけ入力</legend>
           <label>呼び名（必須・20文字まで）<input type="text" id="lobby-name" /></label>
