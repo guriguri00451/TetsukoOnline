@@ -1,3 +1,9 @@
+import './styles/base.css';
+import './styles/lobby.css';
+import './styles/look-editor.css';
+import './styles/show.css';
+import './styles/record.css';
+import './styles/entry.css';
 import { CanvasTexture, type Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
