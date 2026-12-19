@@ -169,33 +169,6 @@
   letter-spacing: 0.08em;
 }
 
-/* OP・エンディングの花の飾り。色は showOverlay.ts が pickFlowerColors で --show-flower-color に入れる */
-.show-flowers {
-  display: flex;
-  justify-content: center;
-  gap: var(--tetsuko-space-3);
-}
-.show-flower {
-  position: relative;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--show-flower-color);
-  border: 1px solid var(--tetsuko-green);
-  box-shadow:
-    0 -9px 0 -3px var(--show-flower-color),
-    0 9px 0 -3px var(--show-flower-color),
-    -9px 0 0 -3px var(--show-flower-color),
-    9px 0 0 -3px var(--show-flower-color);
-}
-.show-flower::after {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: var(--tetsuko-gold-light);
-}
-
 @media (max-width: 480px) {
   #show-choice-list {
     grid-template-columns: 1fr;
