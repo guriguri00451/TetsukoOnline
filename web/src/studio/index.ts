@@ -15,6 +15,15 @@ export {
   type AvatarParser,
   type ParsedAvatarModel,
 } from './avatarModel';
+export {
+  applyGuestLook,
+  createGuestAvatarFactory,
+  createPlaceholderGuestParts,
+  GUEST_PARTS_URL,
+  loadGuestPartsTemplate,
+  validateGuestParts,
+  type GuestAvatarFactory,
+} from './guestAvatar';
 export { loadRoom, ROOM_MODEL_URL, type ParsedRoomModel, type RoomParser } from './roomModel';
 export {
   createSeats,
@@ -23,6 +32,7 @@ export {
   findSeatNodes,
   SEAT_NODE_NAMES,
   seatAvatars,
+  type SeatAvatarFactories,
   type SeatedAvatars,
   type SeatNodes,
 } from './seats';

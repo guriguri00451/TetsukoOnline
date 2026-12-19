@@ -63,15 +63,25 @@ export interface SeatedAvatars {
   guest: Group;
 }
 
-/** 各席に色違いの仮アバターを座らせる。席ノードは findSeatNodes で名前から探す */
+export interface SeatAvatarFactories {
+  /** 司会席。省略時は仮アバター */
+  createHostAvatar?: AvatarFactory;
+  /** ゲスト席。省略時は仮アバター */
+  createGuestAvatar?: AvatarFactory;
+}
+
+/** 各席に色違いのアバターを座らせる（席ごとに別の factory）。席ノードは findSeatNodes で名前から探す */
 export function seatAvatars(
   root: Object3D,
-  createAvatar: AvatarFactory = createPlaceholderAvatar,
+  {
+    createHostAvatar = createPlaceholderAvatar,
+    createGuestAvatar = createPlaceholderAvatar,
+  }: SeatAvatarFactories = {},
 ): SeatedAvatars {
   const seats = findSeatNodes(root);
-  const host = createAvatar({ torsoColor: HOST_TORSO_COLOR });
+  const host = createHostAvatar({ torsoColor: HOST_TORSO_COLOR });
   host.name = 'HostAvatar';
-  const guest = createAvatar({ torsoColor: GUEST_TORSO_COLOR });
+  const guest = createGuestAvatar({ torsoColor: GUEST_TORSO_COLOR });
   guest.name = 'GuestAvatar';
   seats.host.add(host);
   seats.guest.add(guest);
