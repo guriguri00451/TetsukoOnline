@@ -1,5 +1,5 @@
 import type { CameraErrorDescription } from '../app/cameraError';
-import { SHOW_TITLE } from './showOverlay';
+import { createShowLogoElement } from './showOverlay';
 
 export type EntryScreen =
   | { kind: 'unsupported'; reason: string }
@@ -34,7 +34,7 @@ export function showEntryScreen(screen: EntryScreen): void {
       requireElement('entry-unsupported-reason').textContent = screen.reason;
       break;
     case 'title':
-      requireElement('entry-title-name').textContent = SHOW_TITLE;
+      requireElement('entry-title-name').replaceChildren(createShowLogoElement('entry-title-logo'));
       break;
     case 'camera-error':
       requireElement('entry-camera-error-title').textContent = screen.title;

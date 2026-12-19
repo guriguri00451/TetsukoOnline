@@ -5,7 +5,9 @@
   inset: 0;
   display: flex;
   align-items: flex-start;
-  justify-content: center;
+  /* 中央のアバターに重ならないよう左に寄せる */
+  justify-content: flex-start;
+  padding-left: var(--tetsuko-space-3);
   background: var(--tetsuko-shadow);
   font-size: 14px;
   line-height: 1.5;
@@ -69,20 +71,12 @@
 #preview-role button {
   flex: 1;
 }
-/* 選択中は金の枠＋太字（色だけに頼らない） */
-#preview-role button[aria-pressed='true'] {
+/* タブ。選択中は金の枠＋太字（色だけに頼らない） */
+#preview-role button[aria-selected='true'] {
   font-weight: 800;
   background: var(--tetsuko-sofa);
   border-color: var(--tetsuko-gold);
   box-shadow: 0 0 0 2px var(--tetsuko-gold);
-}
-#lobby-buttons {
-  display: flex;
-  gap: var(--tetsuko-space-2);
-}
-#lobby-buttons button {
-  flex: 1;
-  padding-inline: var(--tetsuko-space-2);
 }
 #lobby-waiting {
   align-items: center;
@@ -126,10 +120,63 @@
   --flower-size: 24px;
 }
 @media (max-width: 480px) {
-  #lobby-buttons {
-    flex-direction: column;
-  }
   .lobby-flower {
     --flower-size: 32px;
   }
+}
+
+/* 楽屋の鏡。トップのプレビュー中だけ（body.is-mirror）、canvas を左右反転して鏡に映った自分に見せる。
+   反転は表示だけで、番組・録画の映像（canvas の中身）は変えない */
+#mirror {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  height: 84vh;
+  max-width: 60vw;
+  aspect-ratio: 4 / 5;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border: 14px solid var(--tetsuko-wood-dark);
+  border-radius: var(--tetsuko-radius-arch);
+  /* 鏡の外側を楽屋の壁で塗りつぶす（canvas の外側を隠す） */
+  box-shadow:
+    0 0 0 200vmax var(--tetsuko-wall),
+    inset 0 0 40px rgba(59, 42, 32, 0.45);
+  /* ガラスの反射 */
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.14) 44%,
+    rgba(255, 255, 255, 0.04) 52%,
+    transparent 58%
+  );
+  pointer-events: none;
+}
+/* 鏡のまわりの電球 */
+#mirror::before {
+  content: '';
+  position: absolute;
+  inset: -34px;
+  padding: 20px;
+  border-radius: var(--tetsuko-radius-arch);
+  background: radial-gradient(
+      circle,
+      #fff6c8 0 4px,
+      rgba(255, 224, 140, 0.4) 5px 9px,
+      transparent 10px
+    )
+    0 0 / 30px 30px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+body.is-mirror #mirror {
+  display: block;
+}
+body.is-mirror #stage {
+  transform: scaleX(-1);
 }

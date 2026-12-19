@@ -6,6 +6,8 @@ import {
   formatRemaining,
   getShowOverlay,
   renderShowOverlay,
+  SHOW_LOGO_URL,
+  SHOW_TITLE,
   type ShowOverlay,
   type ShowOverlayState,
 } from './showOverlay';
@@ -92,5 +94,16 @@ describe('名前テロップ', () => {
     renderShowOverlay(overlay, { ...baseState, guestProfile: { name, title: '', intro: '' } });
     expect(overlay.nameTelop.textContent).toBe(`今日のお客様は ${name}さん`);
     expect(overlay.nameTelop.querySelector('script')).toBeNull();
+  });
+
+  it('オープニングタイトルにロゴ画像を表示し、再描画しても作り直さない', () => {
+    const overlay = mountOverlay();
+    renderShowOverlay(overlay, baseState);
+    const first = overlay.openingTitle.querySelector('img');
+    expect(first).not.toBeNull();
+    expect(first?.getAttribute('src')).toBe(SHOW_LOGO_URL);
+    expect(first?.getAttribute('alt')).toBe(SHOW_TITLE);
+    renderShowOverlay(overlay, baseState);
+    expect(overlay.openingTitle.querySelector('img')).toBe(first);
   });
 });

@@ -17,6 +17,9 @@ import { WIDE_SHOT } from './wide';
 
 const CAMERA_FOV_DEG = 30;
 const MAX_PIXEL_RATIO = 2;
+const STUDIO_BACKGROUND = 0x202733;
+// トップのプレビューは楽屋の鏡に映った壁（tokens.css の --tetsuko-wall-deep）。暗いと鏡に見えない
+const PREVIEW_BACKGROUND = 0xe4b285;
 
 export { WIDE_SHOT };
 
@@ -59,7 +62,7 @@ export function createStudioScene(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
 
   const scene = new Scene();
-  scene.background = new Color(0x202733);
+  scene.background = new Color(options.seated ? PREVIEW_BACKGROUND : STUDIO_BACKGROUND);
 
   const camera = new PerspectiveCamera(CAMERA_FOV_DEG, 1, 0.1, 50);
   const aimCamera = (isWide: boolean): void => {
@@ -67,8 +70,9 @@ export function createStudioScene(
       camera.position.set(...WIDE_SHOT.position);
       camera.lookAt(...WIDE_SHOT.target);
     } else {
-      camera.position.set(0, 0.95, 1.6);
-      camera.lookAt(0, 0.7, 0);
+      // トップのプレビュー。アバターが頭から腰まで収まる距離（fov 30° で縦約 1.8m が映る）
+      camera.position.set(0, 0.8, 3.4);
+      camera.lookAt(0, 0.65, 0);
     }
   };
   aimCamera(options.seated === true);
@@ -116,6 +120,8 @@ export function createStudioScene(
     seats.visible = isVisible;
     // プレビューのアバターは原点（座面の高さ）に置くので、床のある部屋の中だと腰から下が床に埋まる
     if (room) room.visible = isVisible;
+    // 席を出す（待機・通話）ときは従来のスタジオの背景に戻す
+    scene.background = new Color(isVisible ? STUDIO_BACKGROUND : PREVIEW_BACKGROUND);
     aimCamera(isVisible);
   };
 

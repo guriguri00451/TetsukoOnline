@@ -1,0 +1,2140 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>コードレビュー調査書 — 徹子の部屋オンライン (2026-12-19)</title>
+    <style>
+      :root {
+        --bg: #faf7f2;
+        --surface: #ffffff;
+        --surface-warm: #fff8ed;
+        --ink: #2b211a;
+        --ink-muted: #6b5b4e;
+        --border: #e4d8c8;
+        --border-strong: #c8b69e;
+        --accent-green: #2f6b57;
+        --accent-green-bg: #edf5f1;
+        --accent-gold: #a58040;
+        --accent-gold-bg: #fcf6e8;
+
+        --sev-critical: #b42318;
+        --sev-critical-bg: #fef3f2;
+        --sev-critical-border: #fecdca;
+        --sev-major: #c2410c;
+        --sev-major-bg: #fff7ed;
+        --sev-major-border: #fed7aa;
+        --sev-minor: #92600e;
+        --sev-minor-bg: #fefce8;
+        --sev-minor-border: #fde68a;
+        --sev-good: #1f6b4e;
+        --sev-good-bg: #ecfdf3;
+        --sev-good-border: #abefc6;
+        --sev-suggestion: #1d4ed8;
+        --sev-suggestion-bg: #eff6ff;
+        --sev-suggestion-border: #bfdbfe;
+
+        --code-bg: #1e1b18;
+        --code-ink: #f3ede4;
+        --code-muted: #9f9286;
+        --code-del-bg: rgba(248, 81, 73, 0.16);
+        --code-add-bg: rgba(63, 185, 80, 0.16);
+        --radius: 10px;
+        --radius-sm: 6px;
+        --shadow: 0 2px 10px rgba(43, 33, 26, 0.06);
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
+          'Yu Gothic UI', 'Meiryo', sans-serif;
+        --font-mono:
+          ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        font-size: 14.5px;
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 0 20px 64px;
+      }
+
+      /* Header */
+      .hero {
+        background: linear-gradient(135deg, #fffdf9 0%, #f8efe0 100%);
+        border-bottom: 3px solid var(--accent-gold);
+        box-shadow: var(--shadow);
+        margin-bottom: 28px;
+      }
+      .hero-inner {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 32px 20px 26px;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent-green);
+        background: var(--accent-green-bg);
+        border: 1px solid #bcd9cc;
+        padding: 3px 10px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(24px, 3.6vw, 34px);
+        line-height: 1.25;
+        letter-spacing: 0.01em;
+        color: var(--ink);
+      }
+      .subtitle {
+        margin: 0 0 20px;
+        color: var(--ink-muted);
+        font-size: 15px;
+      }
+      .meta-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      .meta-item {
+        background: rgba(255, 255, 255, 0.85);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 9px 12px;
+      }
+      .meta-label {
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--ink-muted);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .meta-value {
+        font-size: 13.5px;
+        font-weight: 700;
+        font-family: var(--font-mono);
+        color: var(--ink);
+        word-break: break-all;
+      }
+      .checks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .check-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 5px 11px;
+        border-radius: 999px;
+        background: var(--sev-good-bg);
+        color: var(--sev-good);
+        border: 1px solid var(--sev-good-border);
+      }
+
+      /* Navigation */
+      .toc {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 24px;
+      }
+      .toc a {
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--accent-green);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 5px 12px;
+        border-radius: 999px;
+        transition:
+          background 0.15s ease,
+          border-color 0.15s ease;
+      }
+      .toc a:hover {
+        background: var(--accent-green-bg);
+        border-color: var(--accent-green);
+      }
+
+      /* Section */
+      section {
+        margin-bottom: 34px;
+      }
+      .section-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 20px;
+        margin: 0 0 14px;
+        padding-bottom: 8px;
+        border-bottom: 2px solid var(--border);
+      }
+      .section-title .num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 6px;
+        background: var(--accent-green);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 800;
+      }
+
+      /* Summary Cards */
+      .summary-banner {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+      @media (max-width: 720px) {
+        .summary-banner {
+          grid-template-columns: 1fr;
+        }
+      }
+      .rating-card {
+        background: var(--surface-warm);
+        border: 2px solid var(--accent-gold);
+        border-radius: var(--radius);
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        box-shadow: var(--shadow);
+      }
+      .rating-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--accent-gold);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .rating-value {
+        font-size: 28px;
+        font-weight: 800;
+        color: var(--accent-green);
+        line-height: 1.2;
+        margin: 4px 0 6px;
+      }
+      .rating-note {
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        margin: 0;
+      }
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+      }
+      @media (max-width: 640px) {
+        .kpi-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      .kpi {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 14px 12px;
+        text-align: center;
+        box-shadow: var(--shadow);
+        cursor: pointer;
+        transition:
+          transform 0.12s ease,
+          border-color 0.15s ease;
+      }
+      .kpi:hover {
+        transform: translateY(-2px);
+      }
+      .kpi .count {
+        font-size: 28px;
+        font-weight: 800;
+        line-height: 1.1;
+      }
+      .kpi .label {
+        font-size: 12px;
+        font-weight: 700;
+        margin-top: 4px;
+      }
+      .kpi.critical {
+        border-top: 4px solid var(--sev-critical);
+      }
+      .kpi.critical .count {
+        color: var(--sev-critical);
+      }
+      .kpi.major {
+        border-top: 4px solid var(--sev-major);
+      }
+      .kpi.major .count {
+        color: var(--sev-major);
+      }
+      .kpi.minor {
+        border-top: 4px solid var(--sev-minor);
+      }
+      .kpi.minor .count {
+        color: var(--sev-minor);
+      }
+      .kpi.good {
+        border-top: 4px solid var(--sev-good);
+      }
+      .kpi.good .count {
+        color: var(--sev-good);
+      }
+      .kpi.suggestion {
+        border-top: 4px solid var(--sev-suggestion);
+      }
+      .kpi.suggestion .count {
+        color: var(--sev-suggestion);
+      }
+
+      /* Panel */
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 18px 20px;
+        box-shadow: var(--shadow);
+      }
+      .exec-list {
+        margin: 8px 0 0;
+        padding-left: 20px;
+      }
+      .exec-list li + li {
+        margin-top: 6px;
+      }
+
+      /* Two-col overview */
+      .two-col {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 16px;
+      }
+      @media (max-width: 820px) {
+        .two-col {
+          grid-template-columns: 1fr;
+        }
+      }
+      .bar-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 8px;
+      }
+      .bar-row {
+        display: grid;
+        grid-template-columns: 185px 1fr 54px;
+        align-items: center;
+        gap: 10px;
+        font-size: 12.5px;
+      }
+      @media (max-width: 520px) {
+        .bar-row {
+          grid-template-columns: 140px 1fr 48px;
+        }
+      }
+      .bar-name {
+        font-family: var(--font-mono);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .bar-track {
+        height: 12px;
+        background: #efe7db;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, var(--accent-green), #4b947a);
+      }
+      .bar-fill.warn {
+        background: linear-gradient(90deg, #d97706, #c2410c);
+      }
+      .bar-lines {
+        font-family: var(--font-mono);
+        color: var(--ink-muted);
+        text-align: right;
+      }
+
+      /* Table */
+      .table-wrap {
+        overflow-x: auto;
+        margin-top: 12px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th {
+        font-size: 11.5px;
+        font-weight: 700;
+        color: var(--ink-muted);
+        background: #f6f0e6;
+        letter-spacing: 0.03em;
+      }
+      code.inline {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        background: #f2ebe0;
+        color: #5a2e22;
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+
+      /* Filter Toolbar */
+      .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: rgba(250, 247, 242, 0.94);
+        backdrop-filter: blur(8px);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 12px 14px;
+        margin-bottom: 18px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        box-shadow: var(--shadow);
+      }
+      .filter-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .filter-btn {
+        font: inherit;
+        font-size: 12.5px;
+        font-weight: 700;
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--ink);
+        cursor: pointer;
+        transition: all 0.14s ease;
+      }
+      .filter-btn:hover {
+        background: #f4ece0;
+      }
+      .filter-btn.active {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .filter-btn.active[data-filter='critical'] {
+        background: var(--sev-critical);
+        border-color: var(--sev-critical);
+      }
+      .filter-btn.active[data-filter='major'] {
+        background: var(--sev-major);
+        border-color: var(--sev-major);
+      }
+      .filter-btn.active[data-filter='minor'] {
+        background: var(--sev-minor);
+        border-color: var(--sev-minor);
+      }
+      .filter-btn.active[data-filter='good'] {
+        background: var(--sev-good);
+        border-color: var(--sev-good);
+      }
+      .filter-btn.active[data-filter='suggestion'] {
+        background: var(--sev-suggestion);
+        border-color: var(--sev-suggestion);
+      }
+      .search-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .search-input {
+        font: inherit;
+        font-size: 13px;
+        padding: 6px 11px;
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        color: var(--ink);
+        min-width: 210px;
+      }
+      .toggle-label {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink-muted);
+        cursor: pointer;
+        user-select: none;
+      }
+      .filter-status {
+        font-size: 12px;
+        color: var(--ink-muted);
+        margin: 0 0 12px;
+      }
+
+      /* Finding Cards */
+      .findings {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .finding {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left-width: 5px;
+        border-radius: var(--radius);
+        padding: 18px 20px;
+        box-shadow: var(--shadow);
+      }
+      .finding[data-severity='critical'] {
+        border-left-color: var(--sev-critical);
+      }
+      .finding[data-severity='major'] {
+        border-left-color: var(--sev-major);
+      }
+      .finding[data-severity='minor'] {
+        border-left-color: var(--sev-minor);
+      }
+      .finding[data-severity='good'] {
+        border-left-color: var(--sev-good);
+      }
+      .finding[data-severity='suggestion'] {
+        border-left-color: var(--sev-suggestion);
+      }
+      .finding-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      .badge.critical {
+        background: var(--sev-critical-bg);
+        color: var(--sev-critical);
+        border: 1px solid var(--sev-critical-border);
+      }
+      .badge.major {
+        background: var(--sev-major-bg);
+        color: var(--sev-major);
+        border: 1px solid var(--sev-major-border);
+      }
+      .badge.minor {
+        background: var(--sev-minor-bg);
+        color: var(--sev-minor);
+        border: 1px solid var(--sev-minor-border);
+      }
+      .badge.good {
+        background: var(--sev-good-bg);
+        color: var(--sev-good);
+        border: 1px solid var(--sev-good-border);
+      }
+      .badge.suggestion {
+        background: var(--sev-suggestion-bg);
+        color: var(--sev-suggestion);
+        border: 1px solid var(--sev-suggestion-border);
+      }
+      .badge.diff {
+        background: #f3e8ff;
+        color: #6b21a8;
+        border: 1px solid #d8b4fe;
+      }
+      .fid {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        font-weight: 700;
+        color: var(--ink-muted);
+      }
+      .finding h3 {
+        margin: 0 0 6px;
+        font-size: 16.5px;
+        line-height: 1.4;
+      }
+      .location {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--accent-green);
+        background: var(--accent-green-bg);
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        margin-bottom: 10px;
+        word-break: break-all;
+      }
+      .finding p {
+        margin: 6px 0;
+      }
+      .code-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .code-grid.single {
+        grid-template-columns: 1fr;
+      }
+      @media (max-width: 820px) {
+        .code-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .code-box {
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+        border: 1px solid #38322c;
+        background: var(--code-bg);
+      }
+      .code-cap {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 5px 10px;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid #38322c;
+      }
+      .code-cap.bad {
+        background: #331b19;
+        color: #fda29b;
+      }
+      .code-cap.fix {
+        background: #142a1e;
+        color: #86efac;
+      }
+      .code-cap.idea {
+        background: #17233a;
+        color: #93c5fd;
+      }
+      pre {
+        margin: 0;
+        padding: 10px 12px;
+        overflow-x: auto;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        line-height: 1.55;
+        color: var(--code-ink);
+      }
+      .reason {
+        margin-top: 10px;
+        padding: 9px 12px;
+        border-radius: var(--radius-sm);
+        background: #f8f4ed;
+        border: 1px solid var(--border);
+        font-size: 13.5px;
+      }
+
+      /* Checklist */
+      .checklist {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      .checklist li {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      .checklist li:last-child {
+        border-bottom: none;
+      }
+      .checklist input[type='checkbox'] {
+        margin-top: 4px;
+        width: 16px;
+        height: 16px;
+        accent-color: var(--accent-green);
+        cursor: pointer;
+      }
+      .checklist li.done .task-text {
+        text-decoration: line-through;
+        color: var(--ink-muted);
+      }
+      .priority-tag {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 1px 7px;
+        border-radius: 4px;
+        margin-left: 6px;
+        white-space: nowrap;
+      }
+      .p-now {
+        background: var(--sev-critical-bg);
+        color: var(--sev-critical);
+      }
+      .p-soon {
+        background: var(--sev-major-bg);
+        color: var(--sev-major);
+      }
+      .p-next {
+        background: var(--sev-minor-bg);
+        color: var(--sev-minor);
+      }
+      .p-opt {
+        background: var(--sev-suggestion-bg);
+        color: var(--sev-suggestion);
+      }
+
+      footer {
+        margin-top: 40px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
+        font-size: 12.5px;
+        color: var(--ink-muted);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      @media print {
+        body {
+          background: #fff;
+        }
+        .toolbar,
+        .toc {
+          display: none;
+        }
+        .finding,
+        .panel {
+          box-shadow: none;
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-inner">
+        <div class="eyebrow">Code Review Investigation Report</div>
+        <h1>徹子の部屋オンライン — コードレビュー調査書</h1>
+        <p class="subtitle">
+          リポジトリ全体（<code class="inline">shared</code> / <code class="inline">worker</code> /
+          <code class="inline">web</code>）および <code class="inline">orch/m6-2</code> 上の未コミット差分 17
+          ファイルを対象とした多角的静的レビュー結果
+        </p>
+        <div class="meta-grid">
+          <div class="meta-item">
+            <div class="meta-label">レビュー日時</div>
+            <div class="meta-value">2026-12-19 18:36 JST</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">ブランチ / HEAD</div>
+            <div class="meta-value">orch/m6-2 @ 93ab039</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">未コミット変更</div>
+            <div class="meta-value">17 files (+251 / -162)</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-label">技術スタック</div>
+            <div class="meta-value">TS6 / Vite8 / Three / CF Worker</div>
+          </div>
+        </div>
+        <div class="checks">
+          <span class="check-pill">✓ ESLint / Prettier PASS</span>
+          <span class="check-pill">✓ TypeScript typecheck PASS</span>
+          <span class="check-pill">✓ Vitest 50 files / 687 tests PASS (1.22s)</span>
+          <span class="check-pill">✓ Vite production build PASS (105ms)</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <nav class="toc" aria-label="目次">
+        <a href="#summary">1. サマリー</a>
+        <a href="#overview">2. 構成と変更概観</a>
+        <a href="#findings">3. 指摘事項・良い点</a>
+        <a href="#testing">4. テスト評価</a>
+        <a href="#actions">5. アクションアイテム</a>
+      </nav>
+
+      <!-- 1. Summary -->
+      <section id="summary">
+        <h2 class="section-title"><span class="num">1</span>エグゼクティブサマリー</h2>
+        <div class="summary-banner">
+          <div class="rating-card">
+            <div class="rating-label">総合評価</div>
+            <div class="rating-value">Good</div>
+            <p class="rating-note">
+              純粋関数中心の設計とテスト品質が非常に高い。一方、公開前・M6 統合前に潰すべき異常系・3D
+              スケール変形・未コミット UI 差分の問題が残っている。
+            </p>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi critical" data-jump="critical">
+              <div class="count">2</div>
+              <div class="label">🔴 Critical</div>
+            </div>
+            <div class="kpi major" data-jump="major">
+              <div class="count">8</div>
+              <div class="label">🟠 Major</div>
+            </div>
+            <div class="kpi minor" data-jump="minor">
+              <div class="count">8</div>
+              <div class="label">🟡 Minor</div>
+            </div>
+            <div class="kpi good" data-jump="good">
+              <div class="count">7</div>
+              <div class="label">🟢 Good</div>
+            </div>
+            <div class="kpi suggestion" data-jump="suggestion">
+              <div class="count">5</div>
+              <div class="label">🔵 Suggestion</div>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <strong>総評（3 行要点）</strong>
+          <ul class="exec-list">
+            <li>
+              <strong>アーキテクチャの強み：</strong>
+              シグナリング（<code class="inline">lobbyState.ts</code> /
+              <code class="inline">signalingState.ts</code>）、通話（<code class="inline">callLogic.ts</code>）、番組進行（<code class="inline">showController.ts</code>）、録画同意（<code class="inline">consent.ts</code>）を純粋状態機械として切り出し、687 件の高速ユニットテストで守れている点は模範的。
+            </li>
+            <li>
+              <strong>優先修正すべき領域：</strong>
+              ① <code class="inline">FaceTracker</code> の例外未捕捉による無音停止、②
+              <code class="inline">worker</code> の WS Origin 検証・接続制限欠落、③
+              未コミット差分の <code class="inline">HEIGHT_SCALES</code> 非一様スケール＋<code class="inline">Neck</code>
+              逆スケールによる回転シアー変形、④ <code class="inline">MediaRecorder.stop()</code> ハングと
+              <code class="inline">peer.ts</code> の非同期競合。
+            </li>
+            <li>
+              <strong>UI / デザイン整合性：</strong>
+              M6 のデザインシステム（<code class="inline">tokens.css</code>）導入は好印象だが、録画合成テロップ（<code class="inline">compositor.ts</code>）の旧黒帯スタイル残存、本番ビルドでの <code class="inline">#debug</code> 常時表示、狭幅レイアウト衝突・色選択プルダウンの OS 互換性低下を解消すると完成度が一段上がる。
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 2. Overview -->
+      <section id="overview">
+        <h2 class="section-title"><span class="num">2</span>アーキテクチャ構成と未コミット変更概観</h2>
+        <div class="two-col">
+          <div class="panel">
+            <strong>モジュール構成とデータフロー</strong>
+            <svg
+              viewBox="0 0 600 250"
+              width="100%"
+              role="img"
+              aria-label="システム構成図"
+              style="margin-top: 10px; display: block"
+            >
+              <defs>
+                <marker
+                  id="arrow"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b5b4e" />
+                </marker>
+              </defs>
+              <!-- Browser / web -->
+              <rect
+                x="10"
+                y="12"
+                width="365"
+                height="226"
+                rx="10"
+                fill="#fff8ed"
+                stroke="#a58040"
+                stroke-width="1.5"
+              />
+              <text x="24" y="33" font-size="12" font-weight="700" fill="#5a2e22">
+                web (Vite + TypeScript + Three.js)
+              </text>
+
+              <rect x="24" y="48" width="106" height="44" rx="6" fill="#fff" stroke="#2f6b57" />
+              <text x="77" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b211a">
+                face/
+              </text>
+              <text x="77" y="83" text-anchor="middle" font-size="9.5" fill="#6b5b4e">
+                MediaPipe + UV展開
+              </text>
+
+              <rect x="142" y="48" width="106" height="44" rx="6" fill="#fff" stroke="#2f6b57" />
+              <text x="195" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b211a">
+                studio/
+              </text>
+              <text x="195" y="83" text-anchor="middle" font-size="9.5" fill="#6b5b4e">
+                3D / FaceMesh / 席
+              </text>
+
+              <rect x="259" y="48" width="102" height="44" rx="6" fill="#fff" stroke="#2f6b57" />
+              <text x="310" y="68" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b211a">
+                ui/ + styles/
+              </text>
+              <text x="310" y="83" text-anchor="middle" font-size="9.5" fill="#6b5b4e">
+                M6 トークン UI
+              </text>
+
+              <rect x="24" y="112" width="337" height="46" rx="6" fill="#edf5f1" stroke="#2f6b57" stroke-width="1.5" />
+              <text x="192" y="132" text-anchor="middle" font-size="12" font-weight="700" fill="#2f6b57">
+                app/ + main.ts (822行)
+              </text>
+              <text x="192" y="148" text-anchor="middle" font-size="9.5" fill="#3b5349">
+                Session / Call / ShowRunner / ConsentFlow / ShowRecording
+              </text>
+
+              <rect x="24" y="178" width="106" height="44" rx="6" fill="#fff" stroke="#6b5b4e" />
+              <text x="77" y="198" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b211a">
+                show/
+              </text>
+              <text x="77" y="213" text-anchor="middle" font-size="9.5" fill="#6b5b4e">
+                時計 / カメラ / お題
+              </text>
+
+              <rect x="142" y="178" width="106" height="44" rx="6" fill="#fff" stroke="#6b5b4e" />
+              <text x="195" y="198" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b211a">
+                record/
+              </text>
+              <text x="195" y="213" text-anchor="middle" font-size="9.5" fill="#6b5b4e">
+                合成 / 同意 / WebM
+              </text>
+
+              <rect x="259" y="178" width="102" height="44" rx="6" fill="#fff" stroke="#b42318" />
+              <text x="310" y="198" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b211a">
+                net/
+              </text>
+              <text x="310" y="213" text-anchor="middle" font-size="9.5" fill="#6b5b4e">
+                WS / WebRTC P2P
+              </text>
+
+              <!-- Arrows inside web -->
+              <line x1="77" y1="92" x2="77" y2="110" stroke="#6b5b4e" stroke-width="1.3" marker-end="url(#arrow)" />
+              <line x1="195" y1="92" x2="195" y2="110" stroke="#6b5b4e" stroke-width="1.3" marker-end="url(#arrow)" />
+              <line x1="310" y1="92" x2="310" y2="110" stroke="#6b5b4e" stroke-width="1.3" marker-end="url(#arrow)" />
+              <line x1="77" y1="158" x2="77" y2="176" stroke="#6b5b4e" stroke-width="1.3" marker-end="url(#arrow)" />
+              <line x1="195" y1="158" x2="195" y2="176" stroke="#6b5b4e" stroke-width="1.3" marker-end="url(#arrow)" />
+              <line x1="310" y1="158" x2="310" y2="176" stroke="#6b5b4e" stroke-width="1.3" marker-end="url(#arrow)" />
+
+              <!-- shared -->
+              <rect x="412" y="22" width="178" height="72" rx="10" fill="#f3f4f6" stroke="#6b5b4e" />
+              <text x="501" y="45" text-anchor="middle" font-size="12" font-weight="700" fill="#2b211a">
+                shared/
+              </text>
+              <text x="501" y="63" text-anchor="middle" font-size="10" fill="#6b5b4e">
+                protocol.ts (zod strict)
+              </text>
+              <text x="501" y="79" text-anchor="middle" font-size="10" fill="#6b5b4e">
+                guestLook.ts (カタログ)
+              </text>
+
+              <!-- worker -->
+              <rect x="412" y="138" width="178" height="86" rx="10" fill="#fef3f2" stroke="#b42318" stroke-width="1.5" />
+              <text x="501" y="161" text-anchor="middle" font-size="12" font-weight="700" fill="#b42318">
+                worker/ (CF DO)
+              </text>
+              <text x="501" y="179" text-anchor="middle" font-size="10" fill="#5a2e22">
+                index.ts / lobby.ts
+              </text>
+              <text x="501" y="195" text-anchor="middle" font-size="10" fill="#5a2e22">
+                lobbyState / matching
+              </text>
+              <text x="501" y="211" text-anchor="middle" font-size="10" fill="#5a2e22">
+                turn.ts (STUN/TURN)
+              </text>
+
+              <!-- cross links -->
+              <line x1="361" y1="200" x2="410" y2="184" stroke="#6b5b4e" stroke-width="1.4" marker-end="url(#arrow)" />
+              <text x="386" y="185" text-anchor="middle" font-size="9" fill="#6b5b4e">/ws</text>
+              <line x1="375" y1="58" x2="410" y2="58" stroke="#6b5b4e" stroke-width="1.2" stroke-dasharray="4 3" />
+              <line x1="501" y1="94" x2="501" y2="136" stroke="#6b5b4e" stroke-width="1.2" stroke-dasharray="4 3" />
+            </svg>
+          </div>
+          <div class="panel">
+            <strong>主要ソースファイルの行数（上位 5）</strong>
+            <div class="bar-list">
+              <div class="bar-row">
+                <span class="bar-name">web/src/main.ts</span>
+                <div class="bar-track"><div class="bar-fill warn" style="width: 100%"></div></div>
+                <span class="bar-lines">822 行</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-name">studio/guestAvatar.ts</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 45.5%"></div></div>
+                <span class="bar-lines">374 行</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-name">studio/faceMesh.ts</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 40.3%"></div></div>
+                <span class="bar-lines">331 行</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-name">show/showController.ts</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 39.1%"></div></div>
+                <span class="bar-lines">321 行</span>
+              </div>
+              <div class="bar-row">
+                <span class="bar-name">app/call.ts</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 37.2%"></div></div>
+                <span class="bar-lines">306 行</span>
+              </div>
+            </div>
+            <p style="font-size: 12.5px; color: var(--ink-muted); margin-top: 14px">
+              <code class="inline">main.ts</code> が他ファイルの 2 倍以上の規模になっており、責務が集中している。また
+              <code class="inline">npm run build</code> で
+              <code class="inline">main-DZn1bYHV.js</code> が <strong>564.19 kB</strong>（Vite の 500 kB
+              警告超過）となっている。
+            </p>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top: 16px">
+          <strong>未コミット変更（<code class="inline">git diff</code> 17 ファイル）の要点</strong>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>領域</th>
+                  <th>対象ファイル</th>
+                  <th>主な変更内容</th>
+                  <th>関連指摘</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>役割タブ UI</td>
+                  <td>
+                    <code class="inline">docs/SPEC.md</code>, <code class="inline">web/index.html</code>,
+                    <code class="inline">lobbyScreen.ts</code>, <code class="inline">main.ts</code>,
+                    <code class="inline">lobby.css</code>
+                  </td>
+                  <td>2 ボタン方式から <code class="inline">role="tablist"</code> タブ＋単一「待機を始める」ボタンへ統一。</td>
+                  <td><code class="inline">m-6</code>, <code class="inline">m-8</code></td>
+                </tr>
+                <tr>
+                  <td>楽屋の鏡プレビュー</td>
+                  <td>
+                    <code class="inline">web/index.html</code>, <code class="inline">main.ts</code>,
+                    <code class="inline">scene.ts</code>, <code class="inline">lobby.css</code>
+                  </td>
+                  <td>トップ画面に <code class="inline">#mirror</code> 枠・暖色背景・<code class="inline">body.is-mirror</code> 左右反転を追加。</td>
+                  <td><code class="inline">M-8</code>, <code class="inline">m-1</code>, <code class="inline">m-2</code></td>
+                </tr>
+                <tr>
+                  <td>身長非一様スケール</td>
+                  <td>
+                    <code class="inline">shared/src/guestLook.ts</code>,
+                    <code class="inline">guestAvatar.ts</code> (+test)
+                  </td>
+                  <td><code class="inline">HEIGHT_SCALES</code> を <code class="inline">[0.8, 1.0, 1.25]</code> に拡大し Y 軸のみスケール＋<code class="inline">Neck</code> 逆スケール。</td>
+                  <td><code class="inline">M-1</code>, <code class="inline">m-3</code>, <code class="inline">m-7</code></td>
+                </tr>
+                <tr>
+                  <td>着せ替えプルダウン</td>
+                  <td>
+                    <code class="inline">lookEditor.ts</code> (+test),
+                    <code class="inline">look-editor.css</code>
+                  </td>
+                  <td>色見本ボタンを <code class="inline">&lt;select&gt;</code> プルダウンへ変更し、タブに絵文字アイコンを追加。</td>
+                  <td><code class="inline">M-7</code>, <code class="inline">M-8</code>, <code class="inline">m-6</code></td>
+                </tr>
+                <tr>
+                  <td>収録中表示の同居</td>
+                  <td>
+                    <code class="inline">web/index.html</code>, <code class="inline">recordScreens.ts</code> (+test),
+                    <code class="inline">show.css</code>, <code class="inline">record.css</code>
+                  </td>
+                  <td>「● 収録中」を <code class="inline">#show-status</code> 内に統合し、OP 注意書きのみ別枠化。</td>
+                  <td><code class="inline">m-7</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Findings -->
+      <section id="findings">
+        <h2 class="section-title"><span class="num">3</span>指摘事項・良い点・改善提案</h2>
+
+        <div class="toolbar" role="region" aria-label="指摘フィルタ">
+          <div class="filter-group">
+            <button type="button" class="filter-btn active" data-filter="all">すべて (30)</button>
+            <button type="button" class="filter-btn" data-filter="critical">Critical (2)</button>
+            <button type="button" class="filter-btn" data-filter="major">Major (8)</button>
+            <button type="button" class="filter-btn" data-filter="minor">Minor (8)</button>
+            <button type="button" class="filter-btn" data-filter="good">Good (7)</button>
+            <button type="button" class="filter-btn" data-filter="suggestion">Suggestion (5)</button>
+          </div>
+          <div class="search-wrap">
+            <label class="toggle-label">
+              <input type="checkbox" id="diff-only" />
+              未コミット差分のみ
+            </label>
+            <input
+              type="search"
+              id="search-input"
+              class="search-input"
+              placeholder="ファイル名・キーワードで絞り込み..."
+              aria-label="キーワード検索"
+            />
+          </div>
+        </div>
+        <p class="filter-status" id="filter-status">全 30 件を表示中</p>
+
+        <div class="findings" id="findings-list">
+          <!-- CRITICAL -->
+          <article class="finding" data-severity="critical" data-diff="false">
+            <div class="finding-head">
+              <span class="badge critical">Critical</span>
+              <span class="fid">[C-1]</span>
+            </div>
+            <h3>FaceTracker のフレームコールバック内例外でトラッキングループが無音・永久停止する</h3>
+            <div class="location">web/src/face/tracker.ts:70-92</div>
+            <p>
+              <code class="inline">processFrame()</code> 内で呼ばれる
+              <code class="inline">detectForVideo()</code> や <code class="inline">extractExpression()</code>（必須 blendshape
+              欠落時に <code class="inline">throw new Error(...)</code> する）が例外を投げた場合、直後の
+              <code class="inline">if (this.isRunning) this.scheduleNextFrame()</code> に到達せず、エラー通知も画面表示も行われないまま顔追跡が永久停止する。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード</div>
+                <pre><code>private scheduleNextFrame(): void {
+  this.frameCallbackHandle = this.video.requestVideoFrameCallback((now) =&gt; {
+    this.frameCallbackHandle = null;
+    this.processFrame(now);
+    if (this.isRunning) this.scheduleNextFrame();
+  });
+}</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（onError コールバック注入）</div>
+                <pre><code>private scheduleNextFrame(): void {
+  this.frameCallbackHandle = this.video.requestVideoFrameCallback((now) =&gt; {
+    this.frameCallbackHandle = null;
+    try {
+      this.processFrame(now);
+    } catch (error) {
+      this.stop();
+      this.onError(error);
+      return;
+    }
+    if (this.isRunning) this.scheduleNextFrame();
+  });
+}</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              モデル仕様変更や GPU コンテキストロストなどで 1 回でも例外が発生すると、ユーザーには「アバターが突然動かなくなり復旧しない」症状に見え、デバッグも困難になる。
+            </div>
+          </article>
+
+          <article class="finding" data-severity="critical" data-diff="false">
+            <div class="finding-head">
+              <span class="badge critical">Critical</span>
+              <span class="fid">[C-2]</span>
+            </div>
+            <h3>WebSocket シグナリングに Origin 検証・接続数上限・不正メッセージ切断がない</h3>
+            <div class="location">worker/src/index.ts:13-22 / worker/src/lobby.ts:34-76</div>
+            <p>
+              全員が単一 Durable Object（<code class="inline">idFromName('lobby')</code>）に接続する設計だが、
+              <code class="inline">Origin</code> ヘッダーの検証（CSWSH 対策）、同時接続数上限、メッセージレート制限、および
+              <code class="inline">invalid-message</code> 連打時の切断処理が存在しない。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード (worker/src/index.ts)</div>
+                <pre><code>export default {
+  async fetch(request, env): Promise&lt;Response&gt; {
+    const url = new URL(request.url);
+    if (url.pathname !== '/ws') return new Response('Not Found', { status: 404 });
+    if (request.headers.get('Upgrade') !== 'websocket') {
+      return new Response('Expected WebSocket upgrade', { status: 426 });
+    }
+    const stub = env.LOBBY.get(env.LOBBY.idFromName(LOBBY_OBJECT_NAME));
+    return stub.fetch(request);
+  },
+} satisfies ExportedHandler&lt;Env&gt;;</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（Origin 検証＋DO 側の上限）</div>
+                <pre><code>const origin = request.headers.get('Origin');
+if (origin !== url.origin) {
+  return new Response('Forbidden', { status: 403 });
+}
+// さらに lobby.ts の fetch() で MAX_CONNECTIONS を超過したら 503 を返し、
+// handleMessage() で不正メッセージ回数 / 毎秒メッセージ数超過時に close(1008) する。</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              外部サイトから勝手に <code class="inline">/ws</code> へ大量接続されると、単一 DO のメモリ・CPU 枯渇や TURN
+              API 呼び出し枠の浪費、既存ユーザーのマッチング妨害につながる。
+            </div>
+          </article>
+
+          <!-- MAJOR -->
+          <article class="finding" data-severity="major" data-diff="true">
+            <div class="finding-head">
+              <span class="badge major">Major</span>
+              <span class="badge diff">未コミット差分</span>
+              <span class="fid">[M-1]</span>
+            </div>
+            <h3>非一様 Y スケール＋Neck 逆スケールにより、首を傾けると頭がせん断変形（シアー）する</h3>
+            <div class="location">shared/src/guestLook.ts:121 / web/src/studio/guestAvatar.ts:369-372</div>
+            <p>
+              <code class="inline">HEIGHT_SCALES</code> が <code class="inline">[0.8, 1.0, 1.25]</code> に拡大され、ルートに
+              <code class="inline">(1, heightScale, 1)</code>、<code class="inline">Neck</code> に
+              <code class="inline">(1, 1 / heightScale, 1)</code> を掛けている。親の非一様スケールと子の逆スケールは
+              <strong>回転が 0 度のときだけ</strong> 打ち消し合うが、<code class="inline">Neck</code> や
+              <code class="inline">Head</code> が pitch/roll 回転すると軸がずれて頭・顔メッシュ・帽子が斜めに歪む。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード</div>
+                <pre><code>// HEIGHT_SCALES = [0.8, 1.0, 1.25]
+const heightScale = HEIGHT_SCALES[look.height] as number;
+avatar.scale.set(1, heightScale, 1);
+findRequiredNodes(avatar).neck.scale.set(1, 1 / heightScale, 1);</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（胴体だけ伸ばし Neck 位置を上げる）</div>
+                <pre><code>// ルートは一様スケール (1, 1, 1) に戻し、Torso のみ Y スケールする。
+// Neck は scale (1, 1, 1) のまま、基準 Y 位置だけ torsoHeight * heightScale に合わせる。
+const torso = requireNode(avatar, TORSO_NODE);
+torso.scale.set(buildScale, heightScale, buildScale);
+const neck = findRequiredNodes(avatar).neck;
+neck.userData.baseY ??= neck.position.y;
+neck.position.y = (neck.userData.baseY as number) * heightScale;
+neck.scale.set(1, 1, 1);
+avatar.scale.set(1, 1, 1);</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              0.8 / 1.25 という大きな倍率では、ユーザーが首を傾げたりうなずいたりするだけで顔が明らかに歪む（加えて
+              <code class="inline">HandAcc_*</code> などの手持ち小物も縦に伸び縮みする）。
+            </div>
+          </article>
+
+          <article class="finding" data-severity="major" data-diff="false">
+            <div class="finding-head">
+              <span class="badge major">Major</span>
+              <span class="fid">[M-2]</span>
+            </div>
+            <h3>ShowRecorder.stop() にエラーハンドリング・タイムアウトがなく、保存処理が永久ハングしうる</h3>
+            <div class="location">web/src/record/recorder.ts:52-59</div>
+            <p>
+              <code class="inline">stop()</code> は <code class="inline">onstop</code> 発火だけを待っており、
+              <code class="inline">onerror</code> が起きた場合や <code class="inline">this.recorder.stop()</code> が例外を投げた場合、Promise が解決されないまま
+              <code class="inline">main.ts</code> の <code class="inline">isEnding = true</code> で固まる。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード</div>
+                <pre><code>stop(): Promise&lt;Blob&gt; {
+  if (this.recorder.state === 'inactive') return Promise.resolve(this.toBlob());
+  return new Promise((resolve) =&gt; {
+    this.recorder.onstop = () =&gt; resolve(this.toBlob());
+    this.recorder.stop();
+  });
+}</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（onerror / try-catch / タイムアウト）</div>
+                <pre><code>stop(): Promise&lt;Blob&gt; {
+  if (this.recorder.state === 'inactive') return Promise.resolve(this.toBlob());
+  return new Promise((resolve, reject) =&gt; {
+    const finish = (fn: () =&gt; void) =&gt; {
+      clearTimeout(timer);
+      this.recorder.onstop = null;
+      this.recorder.onerror = null;
+      fn();
+    };
+    const timer = setTimeout(() =&gt; finish(() =&gt; resolve(this.toBlob())), 5000);
+    this.recorder.onstop = () =&gt; finish(() =&gt; resolve(this.toBlob()));
+    this.recorder.onerror = (event) =&gt; finish(() =&gt; reject(event.error ?? new Error('recorder error')));
+    try {
+      this.recorder.stop();
+    } catch (error) {
+      finish(() =&gt; reject(error));
+    }
+  });
+}</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              長時間録画やタブ切り替え直後のブラウザ挙動で <code class="inline">MediaRecorder</code> が異常終了した際、ユーザーが保存画面にもトップ画面にも戻れなくなる。
+            </div>
+          </article>
+
+          <article class="finding" data-severity="major" data-diff="false">
+            <div class="finding-head">
+              <span class="badge major">Major</span>
+              <span class="fid">[M-3]</span>
+            </div>
+            <h3>peer.ts で close() 後にキュー済みアクションが再接続を生成しうる／bitrate 設定失敗で SDP 未送信</h3>
+            <div class="location">web/src/net/peer.ts:133-174</div>
+            <p>
+              2 つの非同期上のリスクがある。① <code class="inline">close()</code> は <code class="inline">resetConnection()</code>
+              を同期実行するだけで、Promise <code class="inline">queue</code> に積まれた <code class="inline">create-offer</code> /
+              <code class="inline">apply-offer</code> を無効化しないため、閉じた後に <code class="inline">ensureConnection()</code>
+              で新しい <code class="inline">RTCPeerConnection</code> が生まれる可能性がある。②
+              <code class="inline">limitVideoBitrate()</code> が <code class="inline">sendLocalDescription()</code> より前で
+              throw すると SDP が送信されず接続が成立しない。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード</div>
+                <pre><code>case 'create-offer': {
+  const target = ensureConnection();
+  bindChannel(target.createDataChannel(DATA_CHANNEL_LABEL, { ordered: true }));
+  await target.setLocalDescription(await target.createOffer());
+  await limitVideoBitrate(target);
+  sendLocalDescription(target);
+  return;
+}</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（isClosed ガード＋bitrate 失敗を非致命化）</div>
+                <pre><code>let isClosed = false;
+// execute 冒頭で: if (isClosed) return;
+// close 時: isClosed = true; resetConnection();
+
+case 'create-offer': {
+  const target = ensureConnection();
+  bindChannel(target.createDataChannel(DATA_CHANNEL_LABEL, { ordered: true }));
+  await target.setLocalDescription(await target.createOffer());
+  await limitVideoBitrate(target).catch((err) =&gt; reportError('bitrate limit skipped', err));
+  if (!isClosed) sendLocalDescription(target);
+  return;
+}</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              特定ブラウザでの <code class="inline">setParameters</code> 制約違反がそのまま通話失敗になり、退出直後の競合では不要な
+              ICE 収集やマイク/映像参照が残る。
+            </div>
+          </article>
+
+          <article class="finding" data-severity="major" data-diff="false">
+            <div class="finding-head">
+              <span class="badge major">Major</span>
+              <span class="fid">[M-4]</span>
+            </div>
+            <h3>FaceLandmarker 初期化失敗時に cameraStream が停止されずカメラが点灯し続ける</h3>
+            <div class="location">web/src/main.ts:288-320</div>
+            <p>
+              <code class="inline">startCamera(video)</code> が成功した直後に
+              <code class="inline">newTracker.start()</code>（CDN からの wasm/model 取得）が失敗すると、致命的エラーが表示されるが
+              <code class="inline">cameraStream</code> のトラックが停止されず <code class="inline">video.srcObject</code> も残る。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード</div>
+                <pre><code>} catch (error) {
+  throw new Error(
+    `Face Landmarker の初期化に失敗しました（モデル/wasm の読み込み等）: ${String(error)}`,
+    { cause: error },
+  );
+}</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（失敗時にカメラを停止）</div>
+                <pre><code>} catch (error) {
+  for (const track of cameraStream?.getTracks() ?? []) track.stop();
+  cameraStream = null;
+  video.srcObject = null;
+  throw new Error(
+    `Face Landmarker の初期化に失敗しました（モデル/wasm の読み込み等）: ${String(error)}`,
+    { cause: error },
+  );
+}</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              エラー画面で停止しているのにカメラのアクセスインジケータ（緑ランプ）が点いたままになり、プライバシー上の不安を与える。
+            </div>
+          </article>
+
+          <article class="finding" data-severity="major" data-diff="false">
+            <div class="finding-head">
+              <span class="badge major">Major</span>
+              <span class="fid">[M-5]</span>
+            </div>
+            <h3>録画合成テロップ（RecordingCompositor）が M6 のデザイン刷新と乖離している</h3>
+            <div class="location">web/src/record/compositor.ts:6-10</div>
+            <p>
+              画面上の番組テロップ（<code class="inline">styles/show.css</code>）は M6 でクリーム＋金枠・明朝体・花飾りに刷新されたが、録画動画に焼き込まれる
+              <code class="inline">RecordingCompositor</code> は旧仕様の「半透明の黒帯＋白文字＋sans-serif」のままになっている。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード</div>
+                <pre><code>// 配色・フォントは index.html の #show 系 CSS に合わせる（半透明の黒帯 + 白文字）
+const FONT_FAMILY = 'sans-serif';
+const BAND_COLOR = 'rgba(0, 0, 0, 0.65)';
+const TEXT_COLOR = '#fff';</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（CSS トークンを基準に同期）</div>
+                <pre><code>// getComputedStyle(document.documentElement) からトークンを読む（フォールバック付き）
+const style = getComputedStyle(document.documentElement);
+const BAND_COLOR = style.getPropertyValue('--tetsuko-glass').trim() || 'rgba(255, 241, 220, 0.72)';
+const TEXT_COLOR = style.getPropertyValue('--tetsuko-ink').trim() || '#3b2a20';
+const BORDER_COLOR = style.getPropertyValue('--tetsuko-gold').trim() || '#b9975b';</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              配信・保存される動画の見た目がプレイ中の画面と全く異なる。また <code class="inline">SHOW_TITLE</code> や
+              <code class="inline">ENDING_TEXT</code> も DOM 側との二重定義を避けて共有定数化すべき。
+            </div>
+          </article>
+
+          <article class="finding" data-severity="major" data-diff="false">
+            <div class="finding-head">
+              <span class="badge major">Major</span>
+              <span class="fid">[M-6]</span>
+            </div>
+            <h3>本番ビルドでも #debug オーバーレイが常時表示され、画面左上の UI と重なる</h3>
+            <div class="location">web/src/main.ts:346-362 / web/src/styles/base.css:30-42</div>
+            <p>
+              <code class="inline">import.meta.env.DEV</code> やクエリパラメータ（<code class="inline">?debug=1</code>）での分岐がなく、毎フレーム
+              <code class="inline">debugElement.textContent</code> を更新して画面左上に黒半透明ボックスを表示し続けている。
+              <code class="inline">#lobby-form</code>（左上配置）や <code class="inline">#show-skip</code>（左上配置）と重なる。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード</div>
+                <pre><code>debugElement.textContent = formatDebugText({
+  inferenceFps: inferenceFps.fps,
+  renderFps: renderFps.fps,
+  ...
+});</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（開発時または ?debug=1 時のみ表示）</div>
+                <pre><code>const isDebugEnabled =
+  import.meta.env.DEV || new URLSearchParams(window.location.search).get('debug') === '1';
+debugElement.hidden = !isDebugEnabled;
+// renderLoop 内:
+if (isDebugEnabled) {
+  debugElement.textContent = formatDebugText({ ... });
+}</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              一般ユーザーには FPS・RTT・yaw/pitch などの内部指標は不要であり、画面の雰囲気を損ねるうえ毎フレームの DOM テキスト書き換えコストも発生する。
+            </div>
+          </article>
+
+          <article class="finding" data-severity="major" data-diff="true">
+            <div class="finding-head">
+              <span class="badge major">Major</span>
+              <span class="badge diff">未コミット差分</span>
+              <span class="fid">[M-7]</span>
+            </div>
+            <h3>着せ替え色選択の &lt;option style="color"&gt; は macOS/iOS 等のネイティブ UI で色が表示されない</h3>
+            <div class="location">web/src/ui/lookEditor.ts:201-214</div>
+            <p>
+              未コミット差分で色見本ボタンを <code class="inline">&lt;select&gt;</code> に置き換え、各項目に
+              <code class="inline">● ラベル</code> と <code class="inline">option.style.color = choice.hex</code> を付けているが、macOS Chrome / Safari / iOS 等ではネイティブポップアップが <code class="inline">option</code> の文字色を無視することが多く、閉じた状態の <code class="inline">&lt;select&gt;</code> 自体にも現在色が出ない。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード</div>
+                <pre><code>const select = createElement('select', 'look-select');
+for (const choice of group.choices) {
+  const option = createElement('option');
+  option.textContent = choice.hex ? `● ${choice.label}` : choice.label;
+  if (choice.hex) option.style.color = choice.hex;
+  select.append(option);
+}</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（select に色チップを併設、またはスウォッチ維持）</div>
+                <pre><code>// 色パレットの項目はスウォッチ＋ラベル（選択中表示に border とチェック）が最も確実。
+// プルダウンを維持する場合は選択中カラーを横に小さな丸（&lt;span class="look-color-dot"&gt;）で表示する。
+const row = createElement('div', 'look-select-row');
+const dot = createElement('span', 'look-color-dot');
+dot.style.backgroundColor = selectedHex;
+row.append(dot, select);</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              特に髪色・服色・肌色のように微妙な違いを比較して選ぶ操作で、視覚プレビューが効かず操作性が大きく後退する。
+            </div>
+          </article>
+
+          <article class="finding" data-severity="major" data-diff="true">
+            <div class="finding-head">
+              <span class="badge major">Major</span>
+              <span class="badge diff">未コミット差分</span>
+              <span class="fid">[M-8]</span>
+            </div>
+            <h3>狭幅画面で #lobby-form・#look-editor・#mirror が互いに重なり合う</h3>
+            <div class="location">web/src/styles/lobby.css:128-181 / web/src/styles/look-editor.css:1-14</div>
+            <p>
+              <code class="inline">look-editor.css</code> の冒頭コメントには「狭い画面では幅いっぱいにする」とあるが、実際の CSS には
+              <code class="inline">@media</code> ルールが存在しない。また <code class="inline">#lobby-form</code>（幅 360px・左上）、
+              <code class="inline">#look-editor</code>（幅 360px・右下）、<code class="inline">#mirror</code>（中央 84vh）が独立に
+              <code class="inline">position: fixed</code> されており、1024px 以下の画面でパネル同士や鏡が完全に重なる。
+            </p>
+            <div class="code-grid">
+              <div class="code-box">
+                <div class="code-cap bad">❌ 現在のコード (look-editor.css)</div>
+                <pre><code>/* 狭い画面では幅いっぱいにする */
+#look-editor {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: 360px;
+  max-width: calc(100% - 32px);
+}</code></pre>
+              </div>
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案（狭幅用レイアウト切り替え）</div>
+                <pre><code>@media (max-width: 960px) {
+  #lobby-form { width: calc(100% - 32px); max-height: 45vh; }
+  #look-editor { left: 16px; right: 16px; bottom: 16px; width: auto; max-height: 36vh; }
+  #mirror { height: 48vh; max-width: 82vw; }
+}</code></pre>
+              </div>
+            </div>
+            <div class="reason">
+              <strong>理由・リスク：</strong>
+              モバイル（Android Chrome）や小さめのノート PC ウィンドウで「待機を始める」ボタンや着せ替えタブが隠れて操作不能になる。
+            </div>
+          </article>
+
+          <!-- MINOR -->
+          <article class="finding" data-severity="minor" data-diff="true">
+            <div class="finding-head">
+              <span class="badge minor">Minor</span>
+              <span class="badge diff">未コミット差分</span>
+              <span class="fid">[m-1]</span>
+            </div>
+            <h3>body.is-mirror #stage と M キーのインライン transform が競合し反転トグルが壊れる</h3>
+            <div class="location">web/src/styles/lobby.css:178-180 / web/src/main.ts:233-237</div>
+            <p>
+              トップ画面（<code class="inline">body.is-mirror</code>）では CSS が <code class="inline">#stage</code> に
+              <code class="inline">transform: scaleX(-1)</code> を掛けている。そこへ M キー押下がインラインスタイル
+              <code class="inline">canvas.style.transform = isMirrored ? 'scaleX(-1)' : ''</code> を書くため、1 回目は見た目が変わらず、2 回目に解除すると CSS により再び反転したままになる。
+            </p>
+            <div class="code-grid single">
+              <div class="code-box">
+                <div class="code-cap fix">✅ 修正案</div>
+                <pre><code>// main.ts のインライン style 操作をやめ、クラスで状態を統一するか XOR で計算する
+canvas.classList.toggle('is-mirrored', isMirrored);
+// CSS では body.is-mirror #stage:not(.is-mirrored) のように責務を分離する（またはトップ中は M キーを無効化）。</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding" data-severity="minor" data-diff="true">
+            <div class="finding-head">
+              <span class="badge minor">Minor</span>
+              <span class="badge diff">未コミット差分</span>
+              <span class="fid">[m-2]</span>
+            </div>
+            <h3>tokens.css の「生の色コード禁止」規約が lobby.css と base.css で守られていない</h3>
+            <div class="location">web/src/styles/lobby.css:144-171 / web/src/styles/base.css:14,40,56,64</div>
+            <p>
+              <code class="inline">tokens.css:1</code> に「生の色コードはこのファイルだけに書く」とあるが、未コミットで追加された
+              <code class="inline">#mirror</code> に <code class="inline">#fff6c8</code> / <code class="inline">rgba(255, 224, 140, 0.4)</code> /
+              <code class="inline">rgba(59, 42, 32, 0.45)</code> / <code class="inline">#000</code> が直書きされている。
+              <code class="inline">base.css</code> の <code class="inline">#notice</code>・<code class="inline">#audio-prompt</code>・<code class="inline">#debug</code> も旧配色のまま残っている。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="minor" data-diff="true">
+            <div class="finding-head">
+              <span class="badge minor">Minor</span>
+              <span class="badge diff">未コミット差分</span>
+              <span class="fid">[m-3]</span>
+            </div>
+            <h3>guestAvatar.ts の JSDoc コメントが実装（非一様スケール）と食い違っている</h3>
+            <div class="location">web/src/studio/guestAvatar.ts:346</div>
+            <p>
+              実装が Y 軸のみスケールに変わったにもかかわらず、コメントが「<code class="inline">背はルートの一様スケール。</code>」のまま残っている。
+              （<code class="inline">[M-1]</code> の修正とあわせて更新すること）
+            </p>
+          </article>
+
+          <article class="finding" data-severity="minor" data-diff="false">
+            <div class="finding-head">
+              <span class="badge minor">Minor</span>
+              <span class="fid">[m-4]</span>
+            </div>
+            <h3>姿勢・表情の補間係数（alpha）がフレームレートに依存している</h3>
+            <div class="location">web/src/app/headTarget.ts:66-74 / web/src/app/expression.ts:10-20</div>
+            <p>
+              <code class="inline">POSE_SMOOTHING_ALPHA = 0.35</code> と <code class="inline">EXPRESSION_SMOOTHING_ALPHA = 0.5</code> が固定値で適用されており、
+              120Hz モニターや 30Hz 環境では追従速度が 2〜4 倍異なる。
+              <code class="inline">1 - Math.pow(1 - alpha, dtMs / 16.67)</code> のように時間基準にすると端末差がなくなる。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="minor" data-diff="false">
+            <div class="finding-head">
+              <span class="badge minor">Minor</span>
+              <span class="fid">[m-5]</span>
+            </div>
+            <h3>FaceUnwrapper の dispose() で一部 WebGL リソースの明示解放が漏れている</h3>
+            <div class="location">web/src/face/unwrap.ts:64-83,128-134</div>
+            <p>
+              <code class="inline">aUv</code> バッファ、<code class="inline">indexBuffer</code>、リンク後のシェーダーオブジェクトの参照を保持しておらず
+              <code class="inline">dispose()</code> で削除していない。<code class="inline">WEBGL_lose_context</code> で回収されるものの、対称性を保つため
+              <code class="inline">linkProgram</code> 後に <code class="inline">deleteShader</code> し、全バッファをフィールドで管理・解放すると安全。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="minor" data-diff="true">
+            <div class="finding-head">
+              <span class="badge minor">Minor</span>
+              <span class="badge diff">未コミット差分</span>
+              <span class="fid">[m-6]</span>
+            </div>
+            <h3>role="tablist" に WAI-ARIA Tabs Pattern のキーボード操作（矢印キー・tabindex）がない</h3>
+            <div class="location">web/index.html:26-47 / web/src/ui/lookEditor.ts:221-235</div>
+            <p>
+              役割選択タブと着せ替えカテゴリタブに <code class="inline">role="tablist"</code> / <code class="inline">role="tab"</code> を付与したが、
+              左右矢印キーでの切り替え・非選択タブの <code class="inline">tabindex="-1"</code>・<code class="inline">aria-labelledby</code> 連携が未実装。
+              また <code class="inline">host</code> 選択時は <code class="inline">#lobby-panel</code> の中身が丸ごと hidden になるため空の tabpanel になる。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="minor" data-diff="false">
+            <div class="finding-head">
+              <span class="badge minor">Minor</span>
+              <span class="fid">[m-7]</span>
+            </div>
+            <h3>カメラ位置・テロップ配置・sendPeerMessage の細かな境界エッジケース</h3>
+            <div class="location">
+              studio/cameras.ts:69-88 / styles/record.css:8 / styles/show.css:54-60 / app/call.ts:226-232
+            </div>
+            <ul style="margin: 6px 0 0; padding-left: 18px">
+              <li>
+                <code class="inline">scene.ts</code> は起動時の 1 回だけ <code class="inline">FaceAnchor</code> から
+                <code class="inline">CamGuest</code> を生成するため、ゲストの身長（<code class="inline">0.8 / 1.25</code>）変更後は寄りカメラのフレーミングがずれる。
+              </li>
+              <li>
+                <code class="inline">record.css:8</code> の <code class="inline">#record-indicator { top: 56px; }</code> は
+                <code class="inline">#show-status</code> の高さのハードコード前提で、文字サイズ拡大や折り返し時に重なる。
+              </li>
+              <li>
+                <code class="inline">show.css:54-60</code> の <code class="inline">#show-opening-title</code> は
+                <code class="inline">max-width: calc(100% - 160px)</code> だが、収録中表示が <code class="inline">#show-status</code>
+                に同居したことで右上幅が 160px を超えやすくなった（狭幅でタイトルと衝突する）。
+              </li>
+              <li>
+                <code class="inline">peer.ts:175-179</code> の <code class="inline">channel.send()</code> がチャネル切断の瞬間に
+                <code class="inline">InvalidStateError</code> を投げうる（try/catch がない）。
+              </li>
+            </ul>
+          </article>
+
+          <article class="finding" data-severity="minor" data-diff="false">
+            <div class="finding-head">
+              <span class="badge minor">Minor</span>
+              <span class="fid">[m-8]</span>
+            </div>
+            <h3>小規模なコード衛生・入力検証の改善点</h3>
+            <div class="location">
+              app/callLogic.ts:3 / app/consentFlow.ts:44 / main.ts:198 / ui/lobbyScreen.ts:87 / shared/src/protocol.ts:76-85
+            </div>
+            <ul style="margin: 6px 0 0; padding-left: 18px">
+              <li>
+                <code class="inline">callLogic.ts:3</code>：<code class="inline">import</code> ブロックの途中に
+                <code class="inline">type GuestLookMessage = ...</code> が挟まっている。
+              </li>
+              <li>
+                <code class="inline">consentFlow.ts:44</code>：他メソッドは <code class="inline">nowMs</code> を引数受け渡ししているのに
+                <code class="inline">onAnswer</code> 内だけ <code class="inline">performance.now()</code> を直読みしており、時刻制御がしにくい。
+              </li>
+              <li>
+                <code class="inline">main.ts:198</code>：<code class="inline">loadGuestLook(localStorage)</code> は引数評価時に
+                <code class="inline">localStorage</code> ゲッター自体が <code class="inline">SecurityError</code> を投げる環境（一部制限ブラウザ）を守れない。
+              </li>
+              <li>
+                <code class="inline">lobbyScreen.ts:87</code>：<code class="inline">role === 'host'</code> 時も毎回
+                <code class="inline">validateGuestProfile</code> と DOM 更新を走らせている。
+              </li>
+              <li>
+                <code class="inline">shared/src/protocol.ts:76-85</code>：<code class="inline">pose</code> の
+                <code class="inline">translation</code> に極端な値（例: <code class="inline">1e20</code>）のレンジ上限がない（有限数チェックのみ）。
+              </li>
+            </ul>
+          </article>
+
+          <!-- GOOD -->
+          <article class="finding" data-severity="good" data-diff="false">
+            <div class="finding-head">
+              <span class="badge good">Good</span>
+              <span class="fid">[G-1]</span>
+            </div>
+            <h3>純粋関数ベースのステートマシン設計と高速なユニットテスト</h3>
+            <div class="location">
+              worker/src/lobbyState.ts / worker/src/matching.ts / net/signalingState.ts / app/callLogic.ts / show/showController.ts / record/consent.ts
+            </div>
+            <p>
+              すべてのコア状態遷移が副作用（WebSocket・DOM・WebRTC・タイマー）から完全に分離されており、50 ファイル / 687 テストがわずか
+              <strong>1.22 秒</strong> で全件パスする。時刻も引数で注入する徹底ぶりにより、境界条件（10秒/12秒タイムアウト、再マッチ緩和など）を確実に検証できている。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="good" data-diff="false">
+            <div class="finding-head">
+              <span class="badge good">Good</span>
+              <span class="fid">[G-2]</span>
+            </div>
+            <h3>非同期レースコンディションへの堅牢な防御</h3>
+            <div class="location">worker/src/lobby.ts:91-125 / worker/src/lobbyState.ts:119-145 / web/src/net/peer.ts:57,169-173</div>
+            <p>
+              TURN 認証情報取得の <code class="inline">await</code> 中に再マッチが走って二重発行しないよう
+              <code class="inline">isMatching</code> / <code class="inline">shouldRematch</code> で直列化し、さらに
+              <code class="inline">plannedWaiting</code> の <code class="inline">enqueuedAtMs</code>
+              を比較して「await 中に離脱→別役割で再待機」した接続を弾く設計は見事。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="good" data-diff="false">
+            <div class="finding-head">
+              <span class="badge good">Good</span>
+              <span class="fid">[G-3]</span>
+            </div>
+            <h3>プライバシー・セキュリティへの徹底した配慮</h3>
+            <div class="location">shared/src/protocol.ts / worker/src/turn.ts / web/src/show/media.ts / web/src/ui/*</div>
+            <p>
+              サーバに映像・名前・IP を保存・ログ出力しない方針がコードレベルで徹底され、全 UI が
+              <code class="inline">textContent</code> のみを使用して XSS を防いでいる。
+              <code class="inline">zod.strictObject</code>＋<code class="inline">JSON.parse</code> 前のサイズ上限、
+              <code class="inline">sameOriginPathSchema</code> による外部音源読込防止も高水準。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="good" data-diff="false">
+            <div class="finding-head">
+              <span class="badge good">Good</span>
+              <span class="fid">[G-4]</span>
+            </div>
+            <h3>ブラウザ固有の落とし穴に対する「WHY」コメントの質</h3>
+            <div class="location">face/unwrap.ts:58 / worker/src/turn.ts:18-22 / app/call.ts:154 / studio/faceMesh.ts:238-246</div>
+            <p>
+              <code class="inline">preserveDrawingBuffer: true</code>、ポート 53 の TURN URL 除外、Chrome の
+              <code class="inline">&lt;audio&gt;</code> 接続必須、<code class="inline">polygonOffset</code> による z-fighting
+              防止、SPA フォールバック対策など、実運用で踏みがちなノウハウが理由（WHY）付きで簡潔に記録されている。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="good" data-diff="false">
+            <div class="finding-head">
+              <span class="badge good">Good</span>
+              <span class="fid">[G-5]</span>
+            </div>
+            <h3>サロゲートペア対応の文字列検証と保存データの防御的パース</h3>
+            <div class="location">shared/src/protocol.ts:34-41 / ui/lobbyForm.ts:18-20 / app/lookStorage.ts:7-30</div>
+            <p>
+              絵文字などを UTF-16 長ではなくコードポイント数で正しく数えており、localStorage から読む
+              <code class="inline">GuestLook</code> も毎回 <code class="inline">guestLookSchema.safeParse()</code>
+              で検証し、カタログ変更後も壊れない設計になっている。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="good" data-diff="false">
+            <div class="finding-head">
+              <span class="badge good">Good</span>
+              <span class="fid">[G-6]</span>
+            </div>
+            <h3>GLB アセット検証の丁寧なエラー報告とフォールバック設計</h3>
+            <div class="location">studio/avatarModel.ts / studio/guestAvatar.ts:81-93 / studio/roomModel.ts</div>
+            <p>
+              ファイル不在（404 / HTML フォールバック）は仮モデルへ安全に落としつつ、ファイルが存在するのに壊れている・必須ノード欠落時は
+              <strong>不足名をまとめて一覧で throw</strong> するため、Blender 側との往復コストを最小化できている。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="good" data-diff="true">
+            <div class="finding-head">
+              <span class="badge good">Good</span>
+              <span class="badge diff">未コミット差分</span>
+              <span class="fid">[G-7]</span>
+            </div>
+            <h3>tokens.css によるトークン設計と CSS の画面別分割</h3>
+            <div class="location">web/src/styles/tokens.css / base.css / lobby.css / look-editor.css / show.css / record.css / entry.css</div>
+            <p>
+              配色・余白・フォント・モーション時間が一貫したトークンに集約されており、アーチの高さ固定やフォーカスリング・<code class="inline">text-shadow</code>
+              相当の視認性配慮など、徹子の部屋の世界観を損なわず読みやすさを保つ工夫が見られる。
+            </p>
+          </article>
+
+          <!-- SUGGESTIONS -->
+          <article class="finding" data-severity="suggestion" data-diff="false">
+            <div class="finding-head">
+              <span class="badge suggestion">Suggestion</span>
+              <span class="fid">[S-1]</span>
+            </div>
+            <h3>822 行の web/src/main.ts を責務ごとに 3〜4 モジュールへ分割する</h3>
+            <div class="location">web/src/main.ts:1-822</div>
+            <p>
+              現在の <code class="inline">main.ts</code> は ① ブラウザ検査＆アセット読込、② プレビュー管理、③ 顔追跡ループ、④
+              セッション（通話・番組・同意・録画）を一手に担っている。
+              <code class="inline">app/session.ts</code> と <code class="inline">app/preview.ts</code> を切り出すだけで見通しとテスト容易性が飛躍的に向上する。
+              あわせて Three.js / MediaPipe の動的 <code class="inline">import()</code> を検討すると Vite の 500 kB チャンク警告も解消できる。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="suggestion" data-diff="false">
+            <div class="finding-head">
+              <span class="badge suggestion">Suggestion</span>
+              <span class="fid">[S-2]</span>
+            </div>
+            <h3>重複している GLB ローダー 3 箇所と smoothstep 3 箇所を共通化する</h3>
+            <div class="location">
+              studio/{avatarModel,guestAvatar,roomModel}.ts / face/{expression,jaw,mouth}.ts
+            </div>
+            <div class="code-grid single">
+              <div class="code-box">
+                <div class="code-cap idea">💡 共通化イメージ</div>
+                <pre><code>// web/src/face/math.ts
+export function smoothstep(edge0: number, edge1: number, value: number): number {
+  if (edge1 === edge0) return value &gt;= edge1 ? 1 : 0; // ゼロ除算防止
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+// web/src/studio/gltfLoader.ts: loadOptionalGlb(url, fetchFn, parse, label, validate?)</code></pre>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding" data-severity="suggestion" data-diff="false">
+            <div class="finding-head">
+              <span class="badge suggestion">Suggestion</span>
+              <span class="fid">[S-3]</span>
+            </div>
+            <h3>MEDIAPIPE_VERSION と web/package.json の一致をテストで自動検証する</h3>
+            <div class="location">web/src/face/mediapipeConfig.ts:6 / web/package.json:13</div>
+            <p>
+              現在はコメントで「必ず一致させること」と運用依存している（現在は両方 <code class="inline">1.2.3</code> で一致）。
+              Vitest で <code class="inline">package.json</code> の依存バージョンと比較する 10 行のテストを追加すれば、更新漏れによる起動時クラッシュを防げる。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="suggestion" data-diff="false">
+            <div class="finding-head">
+              <span class="badge suggestion">Suggestion</span>
+              <span class="fid">[S-4]</span>
+            </div>
+            <h3>worker/src/lobby.ts の TURN 資格情報共有とタイマー稼働のトレードオフ検討</h3>
+            <div class="location">worker/src/lobby.ts:116-137</div>
+            <p>
+              同時マッチした全ペアで同じ短命 TURN 資格情報を使い回す実装は性能面で合理的だが、同時規模が大きくなった場合は組別発行（並列上限付き）またはキャッシュ TTL 設計を検討する価値がある。また
+              <code class="inline">syncMatchTimer()</code> は「直前相手による緩和待ちの組がいるとき」だけ 1 秒ポーリングすると不要なウェイクアップを減らせる。
+            </p>
+          </article>
+
+          <article class="finding" data-severity="suggestion" data-diff="false">
+            <div class="finding-head">
+              <span class="badge suggestion">Suggestion</span>
+              <span class="fid">[S-5]</span>
+            </div>
+            <h3>I/O 境界モジュール（peer.ts / tracker.ts / unwrap.ts）の異常系テスト拡充</h3>
+            <div class="location">web/src/net/peer.ts / web/src/face/tracker.ts / web/src/face/unwrap.ts</div>
+            <p>
+              純粋ロジックは網羅的だが、上記 I/O 境界モジュールには現在単体テストがない。モック化した
+              <code class="inline">RTCPeerConnection</code> や <code class="inline">MediaRecorder</code> を用いて、
+              <code class="inline">close()</code> 後の非同期キュー挙動や <code class="inline">stop()</code> タイムアウトを固定化することを推奨する。
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <!-- 4. Testing -->
+      <section id="testing">
+        <h2 class="section-title"><span class="num">4</span>テストカバレッジ評価</h2>
+        <div class="panel">
+          <div class="table-wrap" style="margin-top: 0">
+            <table>
+              <thead>
+                <tr>
+                  <th>レイヤー</th>
+                  <th>現状</th>
+                  <th>不足・追加推奨ケース</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code class="inline">shared/</code></td>
+                  <td><code class="inline">protocol.test.ts</code>, <code class="inline">guestLook.test.ts</code></td>
+                  <td><code class="inline">pose</code> の極端な <code class="inline">translation</code>・非単位クォータニオン境界。</td>
+                </tr>
+                <tr>
+                  <td><code class="inline">worker/</code></td>
+                  <td><code class="inline">lobbyState</code>, <code class="inline">matching</code>, <code class="inline">turn</code></td>
+                  <td><code class="inline">lobby.ts</code> 自体の Origin 拒否・接続上限・異常メッセージ切断テスト。</td>
+                </tr>
+                <tr>
+                  <td><code class="inline">web/src/face/</code></td>
+                  <td>計算系 5 ファイルすべてあり</td>
+                  <td><code class="inline">tracker.ts</code>（例外発生時の復旧・停止）、<code class="inline">unwrap.ts</code>（WebGL 解放）。</td>
+                </tr>
+                <tr>
+                  <td><code class="inline">web/src/net/</code></td>
+                  <td><code class="inline">signalingState.test.ts</code></td>
+                  <td><code class="inline">peer.ts</code>（<code class="inline">close()</code> 後の非同期アクション、<code class="inline">setParameters</code> 失敗）。</td>
+                </tr>
+                <tr>
+                  <td><code class="inline">web/src/record/</code></td>
+                  <td>全 5 ファイルにテストあり</td>
+                  <td><code class="inline">recorder.ts</code> の <code class="inline">onerror</code> / <code class="inline">stop()</code> 例外・タイムアウト。</td>
+                </tr>
+                <tr>
+                  <td><code class="inline">web/src/ui/</code></td>
+                  <td>ほぼ全ファイルにテストあり</td>
+                  <td><code class="inline">tablist</code> の矢印キー操作、狭幅表示の崩れ確認（E2E / Playwright 推奨）。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Actions -->
+      <section id="actions">
+        <h2 class="section-title"><span class="num">5</span>優先度付きアクションアイテム</h2>
+        <div class="panel">
+          <ul class="checklist" id="action-list">
+            <li>
+              <input type="checkbox" id="act-c1" />
+              <label class="task-text" for="act-c1">
+                <strong>[C-1]</strong> <code class="inline">FaceTracker.scheduleNextFrame</code> に
+                <code class="inline">try/catch</code> とエラー通知を追加
+                <span class="priority-tag p-now">必須・今すぐ</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-c2" />
+              <label class="task-text" for="act-c2">
+                <strong>[C-2]</strong> <code class="inline">worker</code> に Origin 検証・接続数上限・レート制限を導入
+                <span class="priority-tag p-now">必須・今すぐ</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-m1" />
+              <label class="task-text" for="act-m1">
+                <strong>[M-1]</strong> <code class="inline">guestAvatar.ts</code> の身長表現を胴体 Y スケール＋Neck 位置調整に変更（シアー解消）
+                <span class="priority-tag p-soon">未コミット統合前</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-m2" />
+              <label class="task-text" for="act-m2">
+                <strong>[M-2]</strong> <code class="inline">ShowRecorder.stop()</code> に <code class="inline">onerror</code>・<code class="inline">try/catch</code>・タイムアウトを実装
+                <span class="priority-tag p-soon">必須・今週中</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-m3" />
+              <label class="task-text" for="act-m3">
+                <strong>[M-3]</strong> <code class="inline">peer.ts</code> の <code class="inline">isClosed</code> ガード追加と <code class="inline">limitVideoBitrate</code> 失敗の非致命化
+                <span class="priority-tag p-soon">必須・今週中</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-m4" />
+              <label class="task-text" for="act-m4">
+                <strong>[M-4]</strong> <code class="inline">FaceLandmarker</code> 初期化失敗時の <code class="inline">cameraStream</code> 停止処理を追加
+                <span class="priority-tag p-soon">必須・今週中</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-m5" />
+              <label class="task-text" for="act-m5">
+                <strong>[M-5]</strong> <code class="inline">RecordingCompositor</code> の配色・フォントを M6 トークンへ同期
+                <span class="priority-tag p-soon">M6 仕上げ</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-m6" />
+              <label class="task-text" for="act-m6">
+                <strong>[M-6]</strong> <code class="inline">#debug</code> オーバーレイを <code class="inline">DEV</code> または <code class="inline">?debug=1</code> 限定に変更
+                <span class="priority-tag p-soon">M6 仕上げ</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-m7" />
+              <label class="task-text" for="act-m7">
+                <strong>[M-7]</strong> <code class="inline">lookEditor.ts</code> の色選択 UI を OS 非依存で見える形（色チップ併設／スウォッチ）に改善
+                <span class="priority-tag p-soon">未コミット統合前</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-m8" />
+              <label class="task-text" for="act-m8">
+                <strong>[M-8]</strong> <code class="inline">lobby.css</code> / <code class="inline">look-editor.css</code> に狭幅画面向け <code class="inline">@media</code> を追加
+                <span class="priority-tag p-soon">未コミット統合前</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-minor" />
+              <label class="task-text" for="act-minor">
+                <strong>[m-1〜m-8]</strong> M キー競合解消・生色コードのトークン化・コメント修正・dt 補正・ARIA キーボード操作
+                <span class="priority-tag p-next">改善推奨</span>
+              </label>
+            </li>
+            <li>
+              <input type="checkbox" id="act-sug" />
+              <label class="task-text" for="act-sug">
+                <strong>[S-1〜S-5]</strong> <code class="inline">main.ts</code> 分割・重複共通化・バージョン一致テスト・I/O 境界テスト拡充
+                <span class="priority-tag p-opt">任意 / リファクタ</span>
+              </label>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <footer>
+        <span>Generated for <strong>TetsukoOnline</strong> (branch: orch/m6-2 @ 93ab039 + dirty tree)</span>
+        <span>Checks run: npm run lint · npm run typecheck · npm test · npm run build</span>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        const filterBtns = Array.from(document.querySelectorAll('.filter-btn'));
+        const kpiCards = Array.from(document.querySelectorAll('.kpi[data-jump]'));
+        const findings = Array.from(document.querySelectorAll('.finding'));
+        const diffOnly = document.getElementById('diff-only');
+        const searchInput = document.getElementById('search-input');
+        const statusEl = document.getElementById('filter-status');
+
+        let activeFilter = 'all';
+
+        function applyFilters() {
+          const query = searchInput.value.trim().toLowerCase();
+          const onlyDiff = diffOnly.checked;
+          let visibleCount = 0;
+
+          for (const card of findings) {
+            const sev = card.dataset.severity;
+            const isDiff = card.dataset.diff === 'true';
+            const text = card.textContent.toLowerCase();
+
+            const matchSev = activeFilter === 'all' || sev === activeFilter;
+            const matchDiff = !onlyDiff || isDiff;
+            const matchQuery = query === '' || text.includes(query);
+            const show = matchSev && matchDiff && matchQuery;
+
+            card.hidden = !show;
+            if (show) visibleCount++;
+          }
+
+          statusEl.textContent = `${visibleCount} 件を表示中（全 ${findings.length} 件）`;
+        }
+
+        function setFilter(next) {
+          activeFilter = next;
+          for (const btn of filterBtns) {
+            btn.classList.toggle('active', btn.dataset.filter === next);
+          }
+          applyFilters();
+        }
+
+        for (const btn of filterBtns) {
+          btn.addEventListener('click', () => setFilter(btn.dataset.filter));
+        }
+
+        for (const kpi of kpiCards) {
+          kpi.addEventListener('click', () => {
+            setFilter(kpi.dataset.jump);
+            document.getElementById('findings').scrollIntoView({ behavior: 'smooth' });
+          });
+        }
+
+        diffOnly.addEventListener('change', applyFilters);
+        searchInput.addEventListener('input', applyFilters);
+
+        // Checklist state persistence
+        const STORAGE_KEY = 'tetsuko-review-2026-12-19-checks';
+        const checkboxes = Array.from(document.querySelectorAll('#action-list input[type="checkbox"]'));
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+          for (const cb of checkboxes) {
+            if (saved[cb.id]) {
+              cb.checked = true;
+              cb.closest('li').classList.add('done');
+            }
+          }
+        } catch {
+          // ignore storage errors
+        }
+        for (const cb of checkboxes) {
+          cb.addEventListener('change', () => {
+            cb.closest('li').classList.toggle('done', cb.checked);
+            try {
+              const state = {};
+              for (const item of checkboxes) state[item.id] = item.checked;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch {
+              // ignore storage errors
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

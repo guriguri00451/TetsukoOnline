@@ -1,16 +1,17 @@
 /* 収録まわり。固定幅を避け、1280px / 375px のどちらでもはみ出さないようにする */
 
-/* 録画インジケータ：壁や番組の邪魔をしないよう小さく控えめに */
+/* 録画インジケータ：壁や番組の邪魔をしないよう小さく控えめに。
+   右上の #show-status（パート名・時計、高さ約46px）と重ならないよう、その下に置く */
 #record-indicator {
   position: fixed;
-  top: var(--tetsuko-space-2);
+  top: 56px;
   right: var(--tetsuko-space-2);
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--tetsuko-space-1);
   max-width: calc(100% - 16px);
-  font: 700 12px/1.4 var(--tetsuko-font-body);
+  font: 700 14px/1.4 var(--tetsuko-font-body);
   color: var(--tetsuko-ink);
   pointer-events: none;
 }

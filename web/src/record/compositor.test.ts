@@ -79,10 +79,14 @@ const baseState: ShowOverlayState = {
   choiceRemainingMs: 5000,
 };
 
-function drawWith(state: ShowOverlayState | null): { texts: string[]; drawCount: () => number } {
+function drawWith(
+  state: ShowOverlayState | null,
+  logo?:
+    (CanvasImageSource & { complete: boolean; naturalWidth: number; naturalHeight: number }) | null,
+): { texts: string[]; drawCount: () => number } {
   const fake = createFakeCanvas();
   const source = { width: 1920, height: 1080 } as HTMLCanvasElement;
-  new RecordingCompositor(fake.canvas).draw(source, state);
+  new RecordingCompositor(fake.canvas, logo).draw(source, state);
   return fake;
 }
 
@@ -104,9 +108,23 @@ describe('RecordingCompositor.draw', () => {
     expect(texts).toEqual(['お題トーク', '好きな食べ物']);
   });
 
-  it('カンペ・4 択・残り時間は描かない', () => {
-    const { texts } = drawWith({ ...baseState, kind: 'opening', label: 'オープニング' });
+  it('カンペ・4 択・残り時間は描かない（ロゴ未ロード時は文字へフォールバック）', () => {
+    const { texts } = drawWith({ ...baseState, kind: 'opening', label: 'オープニング' }, null);
     expect(texts).toEqual(['オープニング', '徹子の部屋オンライン']);
+  });
+
+  it('オープニングではロード済みロゴ画像を文字の代わりに描く', () => {
+    const logo = {
+      complete: true,
+      naturalWidth: 1200,
+      naturalHeight: 523,
+    } as unknown as HTMLImageElement;
+    const { texts, drawCount } = drawWith(
+      { ...baseState, kind: 'opening', label: 'オープニング' },
+      logo,
+    );
+    expect(drawCount()).toBe(2);
+    expect(texts).toEqual(['オープニング']);
   });
 
   it('エンディングでは謝辞を描く', () => {

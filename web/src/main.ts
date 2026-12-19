@@ -81,13 +81,7 @@ import type { CameraCut } from './show/cameraDirector';
 import type { GuestProfile } from './ui/lobbyForm';
 import { loadGuestLook, saveGuestLook } from './app/lookStorage';
 import { mountLookEditor, type LookEditor } from './ui/lookEditor';
-import {
-  getLobbyScreen,
-  parseLobbyRole,
-  setLobbyState,
-  syncLobbyForm,
-  waitingMessage,
-} from './ui/lobbyScreen';
+import { getLobbyScreen, setLobbyState, syncLobbyForm, waitingMessage } from './ui/lobbyScreen';
 
 const MIRROR_KEY = 'm';
 const RECORD_NOTICE_MS = 6000;
@@ -404,7 +398,7 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
     options.avatars.guest.visible = isVisible && role === 'guest';
     options.lookEditor.setVisible(isVisible && role === 'guest');
     for (const key of ['host', 'guest'] as const) {
-      toggleButtons[key].setAttribute('aria-pressed', String(key === role));
+      toggleButtons[key].setAttribute('aria-selected', String(key === role));
     }
   };
   const select = (next: Role): void => {
@@ -419,6 +413,8 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
     select,
     setVisible: (next) => {
       isVisible = next;
+      // 楽屋の鏡に映った自分に見せる（反転と鏡の枠は CSS）。番組・録画の映像には影響しない
+      document.body.classList.toggle('is-mirror', next);
       sync();
     },
   };
@@ -492,7 +488,7 @@ function createSession(options: SessionOptions): Session {
 
   // マイク許可待ちの間に二重に押されないようにする（ゲストボタンは入力が不正でも止まる）
   const setButtonsDisabled = (isDisabled: boolean): void => {
-    syncLobbyForm(lobby, isDisabled);
+    syncLobbyForm(lobby, isDisabled, options.preview.getRole());
   };
 
   const showTop = (): void => {
@@ -758,11 +754,11 @@ function createSession(options: SessionOptions): Session {
 
   lobby.form.addEventListener('submit', (event) => {
     event.preventDefault();
-    const submitter = event.submitter;
-    const role = parseLobbyRole(submitter instanceof HTMLButtonElement ? submitter.value : null);
-    if (role === null || isStarting || call !== null) return;
+    // 役割は上のタブの選択（Preview）が唯一の入力元
+    const role = options.preview.getRole();
+    if (isStarting || call !== null) return;
     if (role === 'guest') {
-      const result = syncLobbyForm(lobby, false);
+      const result = syncLobbyForm(lobby, false, role);
       if (!result.ok) return;
       guestProfile = result.value;
     } else {
@@ -771,7 +767,12 @@ function createSession(options: SessionOptions): Session {
     errorElement.hidden = true;
     void begin(role);
   });
-  lobby.form.addEventListener('input', () => syncLobbyForm(lobby, isStarting));
+  const resync = (): void => {
+    syncLobbyForm(lobby, isStarting, options.preview.getRole());
+  };
+  lobby.form.addEventListener('input', resync);
+  // タブの click ハンドラ（createPreview 側）が先に走って役割が更新された後に拾う
+  lobby.roleTabs.addEventListener('click', resync);
   lobby.cancelButton.addEventListener('click', () => {
     call?.stop();
     endCall();

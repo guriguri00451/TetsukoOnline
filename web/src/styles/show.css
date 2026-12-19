@@ -31,34 +31,49 @@
   position: absolute;
   top: var(--tetsuko-space-2);
   right: var(--tetsuko-space-2);
-  padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: var(--tetsuko-space-2);
+  padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+  font-size: 18px;
+  font-weight: 700;
 }
+#show-status > span:not([hidden]) + span {
+  padding-left: var(--tetsuko-space-2);
+  border-left: 1px solid var(--tetsuko-gold);
+}
+/* 右上は状態表示と録画インジケータが使うので、開発用ボタンは左上に置く */
 #show-skip {
   position: absolute;
-  top: 48px;
-  right: var(--tetsuko-space-2);
+  top: var(--tetsuko-space-2);
+  left: var(--tetsuko-space-2);
   pointer-events: auto;
 }
 
-#show-opening-title {
+#show-opening {
   position: absolute;
-  top: var(--tetsuko-space-3);
+  top: var(--tetsuko-space-2);
   left: 50%;
   transform: translateX(-50%);
-  max-width: calc(100% - 160px);
-  font-family: var(--tetsuko-font-title);
-  font-size: clamp(18px, 4vw, 32px);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  color: var(--tetsuko-gold);
-  background: var(--tetsuko-gold-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  /* 金文字は壁・映像の上で沈みやすいので、濃茶の縁で読みやすくする */
-  filter: drop-shadow(0 1px 1px var(--tetsuko-wood-dark));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tetsuko-space-3);
+  max-width: calc(100% - 180px);
+}
+#show-opening-title {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.show-opening-logo {
+  display: block;
+  width: auto;
+  height: clamp(64px, 14vh, 112px);
+  max-width: 100%;
+  object-fit: contain;
+  /* 金ロゴは壁・映像の上で沈みやすいので、濃茶の影で浮かせる */
+  filter: drop-shadow(0 2px 4px var(--tetsuko-wood-dark));
 }
 
 /* 下部の字幕エリア。中の帯は縦に積む */
@@ -151,12 +166,6 @@
   justify-content: center;
   gap: var(--tetsuko-space-3);
 }
-#show-opening-flowers {
-  position: absolute;
-  top: 68px;
-  left: 50%;
-  transform: translateX(-50%);
-}
 .show-flower {
   position: relative;
   width: 18px;
@@ -182,13 +191,13 @@
   #show-choice-list {
     grid-template-columns: 1fr;
   }
-  #show-opening-title {
-    max-width: calc(100% - 120px);
+  #show-opening {
     left: var(--tetsuko-space-2);
     transform: none;
+    align-items: flex-start;
+    max-width: calc(100% - 140px);
   }
-  #show-opening-flowers {
-    left: var(--tetsuko-space-2);
-    transform: none;
+  #show-opening-title {
+    justify-content: flex-start;
   }
 }

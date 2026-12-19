@@ -19,48 +19,42 @@
     <pre id="debug"></pre>
     <div id="notice" hidden></div>
     <button id="audio-prompt" type="button" hidden>クリックで相手の声を再生</button>
+    <div id="mirror" aria-hidden="true"></div>
     <div id="lobby" class="lobby" hidden>
       <form id="lobby-form" class="tk-panel tk-panel--flat">
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>
-        <div id="preview-role" role="group" aria-label="プレビューする役割">
+        <div id="preview-role" role="tablist" aria-label="役割">
           <button
             type="button"
+            role="tab"
             id="preview-role-host"
             class="tk-button tk-button--secondary"
-            aria-pressed="true"
+            aria-selected="true"
+            aria-controls="lobby-panel"
           >
-            徹子
+            徹子（司会）
           </button>
           <button
             type="button"
+            role="tab"
             id="preview-role-guest"
             class="tk-button tk-button--secondary"
-            aria-pressed="false"
+            aria-selected="false"
+            aria-controls="lobby-panel"
           >
             ゲスト
           </button>
         </div>
-        <fieldset>
-          <legend>ゲストで待機する場合だけ入力</legend>
-          <label>呼び名（必須・20文字まで）<input type="text" id="lobby-name" /></label>
-          <label>肩書き（20文字まで）<input type="text" id="lobby-title" /></label>
-          <label>紹介してほしいこと（60文字まで）<input type="text" id="lobby-intro" /></label>
-          <div id="lobby-errors" hidden></div>
-        </fieldset>
-        <div id="lobby-buttons">
-          <button type="submit" id="lobby-host" class="tk-button" name="role" value="host">
-            徹子（司会）で待機
-          </button>
-          <button
-            type="submit"
-            id="lobby-guest"
-            class="tk-button tk-button--secondary"
-            name="role"
-            value="guest"
-          >
-            ゲストで待機
-          </button>
+        <div id="lobby-panel" role="tabpanel">
+          <fieldset id="lobby-guest-fields" hidden>
+            <legend>ゲストのプロフィール</legend>
+            <label>呼び名（必須・20文字まで）<input type="text" id="lobby-name" /></label>
+            <label>肩書き（20文字まで）<input type="text" id="lobby-title" /></label>
+            <label>紹介してほしいこと（60文字まで）<input type="text" id="lobby-intro" /></label>
+            <div id="lobby-errors" hidden></div>
+          </fieldset>
         </div>
+        <button type="submit" id="lobby-start" class="tk-button">待機を始める</button>
       </form>
       <div id="lobby-waiting" class="tk-panel tk-panel--flat" hidden>
         <p id="lobby-waiting-text"></p>
@@ -79,7 +73,12 @@
     </button>
     <div id="look-editor" class="tk-panel tk-panel--flat" hidden></div>
     <div id="show" hidden>
-      <div id="show-status"><span id="show-segment"></span> <span id="show-clock"></span></div>
+      <div id="show-status">
+        <span><span id="show-segment"></span> <span id="show-clock"></span></span>
+        <span id="record-indicator-main" hidden
+          ><span id="record-indicator-dot">●</span> 収録中</span
+        >
+      </div>
       <button type="button" id="show-skip" hidden>次のパートへ（開発用）</button>
       <div id="show-opening">
         <div id="show-opening-title"></div>
@@ -102,8 +101,7 @@
       </div>
     </div>
     <div id="record-indicator" hidden>
-      <span id="record-indicator-main"><span id="record-indicator-dot">●</span> 収録中</span>
-      <span id="record-indicator-opening" hidden>この番組は収録されています</span>
+      <span id="record-indicator-opening">この番組は収録されています</span>
     </div>
     <div id="consent" hidden>
       <div id="consent-panel" class="tk-panel" role="dialog" aria-labelledby="consent-title">
@@ -154,7 +152,7 @@
     </div>
     <div id="entry-title" class="entry-screen" hidden>
       <div class="entry-panel tk-panel">
-        <h1 id="entry-title-name" class="tk-title"></h1>
+        <h1 id="entry-title-name"></h1>
         <p>知らない人と、顔と声だけでつながる 3 分間のトーク番組です。</p>
         <h2 class="entry-heading">ご利用にあたって</h2>
         <ul>

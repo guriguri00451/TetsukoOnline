@@ -10,9 +10,9 @@ import {
 } from './recordScreens';
 
 const BODY = `
+<span id="record-indicator-main" hidden></span>
 <div id="record-indicator" hidden>
-  <span id="record-indicator-main"></span>
-  <span id="record-indicator-opening" hidden></span>
+  <span id="record-indicator-opening"></span>
 </div>
 <div id="consent" hidden>
   <p id="consent-status"></p>
@@ -98,15 +98,17 @@ describe('同意ダイアログ', () => {
 describe('収録中表示', () => {
   it('収録していなければ全部隠す', () => {
     setRecordingIndicator({ isRecording: false, isOpening: true });
+    expect(byId('record-indicator-main').hidden).toBe(true);
     expect(byId('record-indicator').hidden).toBe(true);
   });
 
   it('オープニング中だけ注意書きを出す', () => {
     setRecordingIndicator({ isRecording: true, isOpening: true });
-    expect(byId('record-indicator-opening').hidden).toBe(false);
-    setRecordingIndicator({ isRecording: true, isOpening: false });
+    expect(byId('record-indicator-main').hidden).toBe(false);
     expect(byId('record-indicator').hidden).toBe(false);
-    expect(byId('record-indicator-opening').hidden).toBe(true);
+    setRecordingIndicator({ isRecording: true, isOpening: false });
+    expect(byId('record-indicator-main').hidden).toBe(false);
+    expect(byId('record-indicator').hidden).toBe(true);
   });
 });
 

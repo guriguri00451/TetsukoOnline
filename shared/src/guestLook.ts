@@ -117,8 +117,8 @@ export const SKIN_COLORS: readonly PaletteColor[] = [
 // Torso の X・Z スケール（Y は変えない）。
 export const BUILD_SCALES = [0.9, 1.0, 1.12] as const;
 export const BUILD_LABELS = ['細め', 'ふつう', 'がっしり'] as const;
-// アバターのルートの一様スケール。
-export const HEIGHT_SCALES = [0.92, 1.0, 1.08] as const;
+// アバターのルートの Y スケール（横は変えない。頭は Neck で打ち消す）。
+export const HEIGHT_SCALES = [0.8, 1.0, 1.25] as const;
 export const HEIGHT_LABELS = ['低め', 'ふつう', '高め'] as const;
 
 const paletteIndex = (palette: readonly PaletteColor[]) =>

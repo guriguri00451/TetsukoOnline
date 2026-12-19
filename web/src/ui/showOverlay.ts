@@ -2,8 +2,18 @@ import type { PeerMessage, Role } from '@tetsuko/shared';
 import type { SegmentKind } from '../show/timeline';
 import { pickFlowerColors } from './flowerColors';
 
-// 仮の番組名・ロゴ。差し替えはここ 1 か所
 export const SHOW_TITLE = '徹子の部屋オンライン';
+export const SHOW_LOGO_URL = '/images/logo.png';
+
+/** 番組ロゴの img 要素。差し替えは public/images/logo.png と SHOW_LOGO_URL */
+export function createShowLogoElement(className: string): HTMLImageElement {
+  const image = document.createElement('img');
+  image.className = className;
+  image.src = SHOW_LOGO_URL;
+  image.alt = SHOW_TITLE;
+  image.draggable = false;
+  return image;
+}
 
 export type GuestProfile = Pick<
   Extract<PeerMessage, { type: 'guest:profile' }>,
@@ -187,7 +197,10 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
   overlay.skipButton.hidden = !state.canSkip;
 
   overlay.opening.hidden = state.kind !== 'opening';
-  overlay.openingTitle.textContent = SHOW_TITLE;
+  // 毎フレーム呼ばれるので、すでに入っていれば作り直さない
+  if (!overlay.openingTitle.querySelector('img')) {
+    overlay.openingTitle.replaceChildren(createShowLogoElement('show-opening-logo'));
+  }
   // カンペはゲストに見せない
   overlay.cue.hidden = state.kind !== 'opening' || !isHost;
   overlay.cue.textContent = overlay.cue.hidden ? '' : buildCueText(state.guestProfile);

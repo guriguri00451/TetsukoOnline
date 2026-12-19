@@ -2,8 +2,8 @@
    狭い画面では幅いっぱいにする */
 #look-editor {
   position: fixed;
+  top: 16px;
   right: 16px;
-  bottom: 16px;
   width: 360px;
   max-width: calc(100% - 32px);
   max-height: calc(100% - 32px);
@@ -32,16 +32,26 @@
   outline-offset: 2px;
 }
 #look-editor .look-tabs {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--tetsuko-space-1);
   margin-bottom: var(--tetsuko-space-2);
   padding-bottom: var(--tetsuko-space-2);
   border-bottom: 1px solid var(--tetsuko-green);
 }
+/* アイコンを上、ラベルを下に縦積みして、何のタブかひと目で分かるようにする */
 #look-editor .look-tab {
-  padding: var(--tetsuko-space-1) 10px;
-  min-height: 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--tetsuko-space-1);
+  min-height: 56px;
+  font-size: 12px;
+}
+#look-editor .look-tab-icon {
+  font-size: 20px;
+  line-height: 1;
 }
 /* 選択中のタブは太字＋金の下線（色だけに頼らない） */
 #look-editor .look-tab.is-active {
@@ -57,29 +67,22 @@
   font-size: 12px;
   font-weight: 700;
 }
-#look-editor .look-options,
-#look-editor .look-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+/* ロビーの入力欄（lobby.css の input[type='text']）と同じ見た目に揃える */
+#look-editor .look-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
+  font: inherit;
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border: 1px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+  cursor: pointer;
 }
-#look-editor .look-option {
-  padding: var(--tetsuko-space-1) 12px;
-  min-height: 40px;
-}
-#look-editor .look-swatch {
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border-width: 2px;
-}
-#look-editor .is-selected {
-  border-color: var(--tetsuko-green);
-  box-shadow: 0 0 0 2px var(--tetsuko-gold);
-}
-#look-editor .look-option.is-selected {
-  font-weight: 800;
-  background: var(--tetsuko-sofa);
+#look-editor .look-select:focus-visible {
+  outline: 2px solid var(--tetsuko-gold);
+  outline-offset: 1px;
 }
 #look-editor .look-random {
   display: block;

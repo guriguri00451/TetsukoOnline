@@ -1,4 +1,4 @@
-import { SHOW_TITLE, type ShowOverlayState } from '../ui/showOverlay';
+import { SHOW_LOGO_URL, SHOW_TITLE, type ShowOverlayState } from '../ui/showOverlay';
 
 export const RECORD_WIDTH = 1280;
 export const RECORD_HEIGHT = 720;
@@ -12,6 +12,8 @@ const ENDING_TEXT = 'ご出演ありがとうございました';
 const MARGIN = 24;
 const SEGMENT_FONT_PX = 28;
 const TITLE_FONT_PX = 48;
+const TITLE_LOGO_MAX_WIDTH = 360;
+const TITLE_LOGO_MAX_HEIGHT = 120;
 const TOPIC_FONT_PX = 36;
 const TOPIC_LINE_HEIGHT = 1.4;
 const TOPIC_MAX_WIDTH = 960;
@@ -70,18 +72,36 @@ export function wrapText(
   return lines;
 }
 
+export interface LogoImage {
+  complete: boolean;
+  naturalWidth: number;
+  naturalHeight: number;
+}
+
+function loadDefaultLogo(): (HTMLImageElement & LogoImage) | null {
+  if (typeof Image === 'undefined') return null;
+  const image = new Image();
+  image.src = SHOW_LOGO_URL;
+  return image;
+}
+
 export class RecordingCompositor {
   private readonly canvas: HTMLCanvasElement;
   private readonly context: CanvasRenderingContext2D;
+  private readonly logo: (CanvasImageSource & LogoImage) | null;
 
   /** テストでは 2D コンテキストのフェイクを持つ canvas を渡す */
-  constructor(canvas: HTMLCanvasElement = document.createElement('canvas')) {
+  constructor(
+    canvas: HTMLCanvasElement = document.createElement('canvas'),
+    logo: (CanvasImageSource & LogoImage) | null = loadDefaultLogo(),
+  ) {
     canvas.width = RECORD_WIDTH;
     canvas.height = RECORD_HEIGHT;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('録画用 canvas の 2D コンテキストを取得できません');
     this.canvas = canvas;
     this.context = context;
+    this.logo = logo;
   }
 
   captureStream(fps: number): MediaStream {
@@ -143,6 +163,20 @@ export class RecordingCompositor {
 
   private drawOpeningTitle(): void {
     const ctx = this.context;
+    const logo = this.logo;
+    if (logo && logo.complete && logo.naturalWidth > 0 && logo.naturalHeight > 0) {
+      const scale = Math.min(
+        TITLE_LOGO_MAX_WIDTH / logo.naturalWidth,
+        TITLE_LOGO_MAX_HEIGHT / logo.naturalHeight,
+      );
+      const width = logo.naturalWidth * scale;
+      const height = logo.naturalHeight * scale;
+      ctx.shadowColor = '#000';
+      ctx.shadowBlur = 8;
+      ctx.drawImage(logo, (RECORD_WIDTH - width) / 2, MARGIN, width, height);
+      ctx.shadowBlur = 0;
+      return;
+    }
     this.setFont(TITLE_FONT_PX, true);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

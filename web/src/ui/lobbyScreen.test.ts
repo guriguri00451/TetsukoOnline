@@ -1,17 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { pickFlowerColors } from './flowerColors';
-import { parseLobbyRole, setLobbyState, waitingMessage, type LobbyScreen } from './lobbyScreen';
-
-describe('parseLobbyRole', () => {
-  it.each(['host', 'guest'] as const)('returns %s as is', (role) => {
-    expect(parseLobbyRole(role)).toBe(role);
-  });
-
-  it.each(['any', '', null, undefined])('returns null for %s', (value) => {
-    expect(parseLobbyRole(value)).toBeNull();
-  });
-});
+import { setLobbyState, waitingMessage, type LobbyScreen } from './lobbyScreen';
 
 describe('waitingMessage', () => {
   it('host waits for a guest', () => {

@@ -169,12 +169,13 @@ describe('applyGuestLook', () => {
     expect(glasses.parent).toBe(findRequiredNodes(avatar).faceAnchor);
   });
 
-  it('scales Torso in X and Z only and the root uniformly', () => {
+  it('scales Torso in X and Z only and the root in Y only, cancelling it at Neck', () => {
     const avatar = createGuestAvatarFactory(null)();
     applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, build: 2, height: 0 });
     const torso = avatar.getObjectByName('Torso') as Object3D;
     expect(torso.scale.toArray()).toEqual([1.12, 1, 1.12]);
-    expect(avatar.scale.toArray()).toEqual([0.92, 0.92, 0.92]);
+    expect(avatar.scale.toArray()).toEqual([1, 0.8, 1]);
+    expect(findRequiredNodes(avatar).neck.scale.y * 0.8).toBeCloseTo(1);
   });
 
   it('gives the same result when applied repeatedly', () => {

@@ -49,6 +49,8 @@ interface Group {
 interface Category {
   id: string;
   label: string;
+  /** タブに添える絵文字。文字だけだと何のタブか見分けにくいので */
+  icon: string;
   groups: Group[];
 }
 
@@ -76,26 +78,31 @@ function indexChoices(labels: readonly string[]): Choice[] {
 const CATEGORIES: readonly Category[] = [
   {
     id: 'hair',
+    icon: '💇',
     label: '髪型',
     groups: [{ key: 'hair', title: '髪型', choices: idChoices(HAIR_IDS, HAIR_LABELS) }],
   },
   {
     id: 'hairColor',
+    icon: '🎨',
     label: '髪色',
     groups: [{ key: 'hairColor', title: '髪色', choices: paletteChoices(HAIR_COLORS) }],
   },
   {
     id: 'top',
+    icon: '👕',
     label: '服',
     groups: [{ key: 'top', title: '服', choices: idChoices(TOP_IDS, TOP_LABELS) }],
   },
   {
     id: 'topColor',
+    icon: '🌈',
     label: '服の色',
     groups: [{ key: 'topColor', title: '服の色', choices: paletteChoices(TOP_COLORS) }],
   },
   {
     id: 'accessory',
+    icon: '👓',
     label: 'アクセサリー',
     groups: [
       {
@@ -118,6 +125,7 @@ const CATEGORIES: readonly Category[] = [
   },
   {
     id: 'body',
+    icon: '🧍',
     label: '体型',
     groups: [
       { key: 'build', title: '体型', choices: indexChoices(BUILD_LABELS) },
@@ -126,6 +134,7 @@ const CATEGORIES: readonly Category[] = [
   },
   {
     id: 'skin',
+    icon: '🖐️',
     label: '肌',
     groups: [{ key: 'skin', title: '肌の色', choices: paletteChoices(SKIN_COLORS) }],
   },
@@ -154,18 +163,17 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
   root.replaceChildren(tabBar, body, randomButton);
 
   const tabButtons = new Map<string, HTMLButtonElement>();
-  const optionButtons: {
-    button: HTMLButtonElement;
-    key: keyof GuestLook;
-    value: string | number;
-  }[] = [];
+  const groupSelects: { select: HTMLSelectElement; key: keyof GuestLook }[] = [];
   const panels = new Map<string, HTMLElement>();
+  const groupChoices = new Map<HTMLSelectElement, Choice[]>();
 
   function refreshSelection(): void {
-    for (const { button, key, value } of optionButtons) {
-      const isSelected = look[key] === value;
-      button.setAttribute('aria-pressed', String(isSelected));
-      button.classList.toggle('is-selected', isSelected);
+    for (const { select, key } of groupSelects) {
+      // option の value は文字列なので、選択肢の添字で現在値と突き合わせる
+      select.selectedIndex = Math.max(
+        0,
+        groupChoices.get(select)!.findIndex((choice) => choice.value === look[key]),
+      );
     }
   }
 
@@ -190,21 +198,22 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
     const section = createElement('div', 'look-group');
     const title = createElement('div', 'look-group-title');
     title.textContent = group.title;
-    const list = createElement('div', group.choices[0]?.hex ? 'look-swatches' : 'look-options');
+    // 選択肢が多いので、並べずプルダウンにする。色は ● を色付きで添える（描画できないブラウザでも名前で選べる）
+    const select = createElement('select', 'look-select');
+    select.setAttribute('aria-label', group.title);
     for (const choice of group.choices) {
-      const button = createElement('button', choice.hex ? 'look-swatch' : 'look-option');
-      button.type = 'button';
-      button.setAttribute('aria-label', choice.label);
-      button.title = choice.label;
-      if (choice.hex) {
-        button.style.backgroundColor = choice.hex;
-      } else {
-        button.textContent = choice.label;
-      }
-      button.addEventListener('click', () => choose(group.key, choice.value));
-      optionButtons.push({ button, key: group.key, value: choice.value });
-      list.append(button);
+      const option = createElement('option');
+      option.textContent = choice.hex ? `● ${choice.label}` : choice.label;
+      if (choice.hex) option.style.color = choice.hex;
+      select.append(option);
     }
+    select.addEventListener('change', () => {
+      const choice = group.choices[select.selectedIndex];
+      if (choice) choose(group.key, choice.value);
+    });
+    groupChoices.set(select, group.choices);
+    groupSelects.push({ select, key: group.key });
+    const list = select;
     section.append(title, list);
     return section;
   }
@@ -213,7 +222,12 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
     const tab = createElement('button', 'look-tab');
     tab.type = 'button';
     tab.setAttribute('role', 'tab');
-    tab.textContent = category.label;
+    const icon = createElement('span', 'look-tab-icon');
+    icon.textContent = category.icon;
+    icon.setAttribute('aria-hidden', 'true');
+    const label = createElement('span', 'look-tab-label');
+    label.textContent = category.label;
+    tab.append(icon, label);
     tab.addEventListener('click', () => showCategory(category.id));
     tabButtons.set(category.id, tab);
     tabBar.append(tab);
