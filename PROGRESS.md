@@ -73,3 +73,4 @@
 | 2026-12-17 | M3.5 | 人間の指示 | - | main へ反映 | ローカル main を orch/m3.5 へ fast-forward（d1cab9e まで）。push はしていない |
 | 2026-12-19 | M4 計画 | 指示役(Opus) | - | 承認 | 人間の回答：名称は変えない／OP BGM・セットは M4 から外す／glb はローダーだけ先に／非対応判定は UA で Chrome を見ず機能と iOS で判定。orch/m4 を orch/m3.5(7be619e) から作成し、docs 下書きと PLAN を ce893a2 でコミット |
 | 2026-12-19 | T-403 | Sonnet | 1 | completed | callLogic に notify-peer-left effect を追加（in-call の peer-left のみ）。signalingState は変更なし。統合後 lint/typecheck/test/build 成功。orch/m4 にマージ済み |
+| 2026-12-19 | T-402 | Sonnet | 1 | completed | avatarModel.ts を読んで確認。404 以外の非 OK（500 等）は例外にする挙動を採用（黙って仮モデルにしない）。統合後 lint/typecheck/test/build 成功 |
