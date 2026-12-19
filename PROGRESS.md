@@ -148,3 +148,4 @@
 
 **#7**（対応分：m-1〜m-8、S-2、S-3。S-1・S-4・S-5 は別 Issue）：m-1 鏡反転を body クラス（is-flipped）に統一／m-2 生の色コードをトークン化／m-4 補間を dt 補正（自分・相手の両方、100ms クランプ）／m-5 unwrap の GL リソース完全解放／m-6 タブの矢印キー・roving tabindex・aria 連携、司会時の空 tabpanel 解消／m-7 record.css の 56px をトークン計算に、狭幅で OP タイトルが収録表示と重ならないよう調整／m-8 5 項目（型移動、時刻注入、localStorage 保護、host 時の検証省略、pose.translation 上限 1m）／S-2 GLB 取得・検証の共通化と smoothstep の 1 か所化／S-3 MediaPipe 版数一致テスト。
 残った懸念：開発専用ボタン「次のパートへ」が 375px で状態表示と重なる（開発専用・範囲外）。
+| 2026-12-19 | I6-01, I6-02, I6-03, I6-04, I7-01, I7-04 | 人間 | 3 | OK → completed | 人間が実機で確認（録画テロップ、?debug=1、色スウォッチ、狭幅配置、鏡反転、タブ操作）。指示役は人間の「確認済みました」を受けて completed に更新 |
