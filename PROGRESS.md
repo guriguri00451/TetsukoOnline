@@ -105,3 +105,8 @@
 | 2026-12-19 | T-607 | Sonnet | 1,2 | needs-human-review | 差分は record.css と index.html の自ブロックのみ・新しい生の色コード無し。統合後 lint/typecheck/test(693)/build 終了コード 0。ワーカーが hidden を解除した静的ページで 1280px/375px を確認。実機の収録フロー通しは人間 |
 | 2026-12-19 | T-608 | Sonnet | - | dispatched | T-604〜607 統合済みの orch/m6-2 から |
 | 2026-12-19 | T-608 | Sonnet | 1 | completed | SPEC 8・9 章/TECH 1 章/wiki 2 ファイルのみ。styles のファイル名が ls と一致、記述は実装どおり。統合後 lint/typecheck/test(693)/build 終了コード 0。M6 全タスク統合済み（T-603〜T-607 は人間の見た目確認待ち） |
+| 2026-12-19 | I5-01 | Sonnet | 1 | completed | recorder.ts の差分を確認（finish で 1 回だけ resolve、タイマーとハンドラを解除）。統合後 lint/typecheck/test(692)/build 終了コード 0 |
+| 2026-12-19 | I2-01 | Sonnet | 1 | completed | onError は省略可（debugUnwrap.ts が 2 引数で生成しているため。省略時 console.error）。統合後 test(694)/build 0 |
+| 2026-12-19 | I4-01 | Sonnet | 1 | completed | Torso に Y スケール、Neck/Head は baseY×身長。HandAcc_* に逆スケール（指示外だが Torso 子で回転なしのため許容）。統合後 test(702)/build 0 |
+| 2026-12-19 | I5-02 | Sonnet | - | dispatched | |
+| 2026-12-19 | I5-03 | Sonnet | - | dispatched | main.ts が I4-02 と重なるため I4-02 は I5-03 の統合後に起動 |
