@@ -6,9 +6,20 @@ import { mountLookEditor } from './lookEditor';
 let root: HTMLElement;
 
 function findButton(text: string): HTMLButtonElement {
-  const button = [...root.querySelectorAll('button')].find((b) => b.textContent === text);
+  const labelOf = (b: HTMLElement) =>
+    b.querySelector('.look-tab-label')?.textContent ?? b.textContent;
+  const button = [...root.querySelectorAll('button')].find((b) => labelOf(b) === text);
   if (!button) throw new Error(`button "${text}" not found`);
   return button;
+}
+
+/** プルダウン（aria-label がグループ名）で、ラベルが label を含む選択肢を選ぶ */
+function choose(groupTitle: string, label: string): void {
+  const select = root.querySelector<HTMLSelectElement>(`select[aria-label="${groupTitle}"]`)!;
+  const index = [...select.options].findIndex((o) => o.textContent?.endsWith(label));
+  if (index < 0) throw new Error(`option "${label}" not found in "${groupTitle}"`);
+  select.selectedIndex = index;
+  select.dispatchEvent(new Event('change'));
 }
 
 beforeEach(() => {
@@ -17,11 +28,11 @@ beforeEach(() => {
 });
 
 describe('mountLookEditor', () => {
-  it('calls onChange once with the new look when an option is clicked', () => {
+  it('calls onChange once with the new look when an option is chosen', () => {
     const onChange = vi.fn();
     mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange });
 
-    findButton('アフロ').click();
+    choose('髪型', 'アフロ');
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_GUEST_LOOK, hair: 'afro' });
@@ -29,7 +40,7 @@ describe('mountLookEditor', () => {
 
   it('getLook reflects the selection', () => {
     const editor = mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange: () => {} });
-    findButton('アフロ').click();
+    choose('髪型', 'アフロ');
     expect(editor.getLook().hair).toBe('afro');
   });
 
@@ -37,16 +48,15 @@ describe('mountLookEditor', () => {
     const onChange = vi.fn();
     mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange });
 
-    findButton('アクセサリー').click();
-    findButton('マイク').click();
+    choose('手に持つもの', 'マイク');
 
     expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_GUEST_LOOK, handAcc: 'mic' });
   });
 
-  it('does not call onChange when the selected option is clicked again', () => {
+  it('does not call onChange when the selected option is chosen again', () => {
     const onChange = vi.fn();
     mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange });
-    findButton('ふつう').click();
+    choose('髪型', 'ふつう');
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -54,8 +64,7 @@ describe('mountLookEditor', () => {
     const onChange = vi.fn();
     mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange });
 
-    findButton('髪色').click();
-    root.querySelector<HTMLButtonElement>('[aria-label="金"]')!.click();
+    choose('髪色', '金');
 
     expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_GUEST_LOOK, hairColor: 4 });
   });

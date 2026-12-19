@@ -1,0 +1,92 @@
+/* 入口の画面。3D スタジオを背景に透かして重ねる。パネルは base.css の .tk-panel */
+.entry-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--tetsuko-space-3);
+  box-sizing: border-box;
+  background: var(--tetsuko-shadow);
+  font: 14px/1.6 var(--tetsuko-font-body);
+  color: var(--tetsuko-ink);
+  opacity: 1;
+  transition:
+    opacity var(--tetsuko-duration) var(--tetsuko-ease),
+    visibility 0s;
+}
+/*
+ * 閉じる演出。base.css の [hidden] は display:none !important で transition できないので、
+ * entry 画面だけ display を保ったまま「透明＋操作不可」にして、閉じ終わってから visibility を切る。
+ * hidden 属性の付け外し（entryScreens.ts）はそのまま
+ */
+.entry-screen[hidden] {
+  display: flex !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--tetsuko-duration) var(--tetsuko-ease),
+    visibility 0s linear var(--tetsuko-duration);
+}
+.entry-panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  overflow-y: auto;
+  /* 上部アーチ。999px だと半円で高さが幅の半分になり中身が入らないので、浅いアーチにする */
+  border-radius: 140px 140px var(--tetsuko-radius) var(--tetsuko-radius);
+  padding: var(--tetsuko-space-5) var(--tetsuko-space-4) var(--tetsuko-space-4);
+  overflow-wrap: anywhere;
+  transform: scale(1) translateY(0);
+  transition: transform var(--tetsuko-duration) var(--tetsuko-ease);
+}
+.entry-screen[hidden] .entry-panel {
+  transform: scale(0.92) translateY(var(--tetsuko-space-3));
+}
+#entry-title-name {
+  margin: 0 0 var(--tetsuko-space-3);
+  text-align: center;
+}
+.entry-title-logo {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  margin: 0 auto;
+  filter: drop-shadow(0 1px 2px var(--tetsuko-shadow));
+}
+.entry-heading {
+  margin: 0 0 var(--tetsuko-space-2);
+  font-family: var(--tetsuko-font-title);
+  font-size: 18px;
+}
+.entry-panel p,
+.entry-panel ul {
+  margin: 0 0 var(--tetsuko-space-3);
+}
+.entry-panel ul {
+  padding-left: 20px;
+}
+.entry-panel .tk-button {
+  display: block;
+  margin: var(--tetsuko-space-3) auto 0;
+  min-width: 160px;
+  font-size: 16px;
+}
+@media (max-width: 480px) {
+  .entry-panel {
+    border-radius: 100px 100px var(--tetsuko-radius) var(--tetsuko-radius);
+    padding: var(--tetsuko-space-5) var(--tetsuko-space-3) var(--tetsuko-space-3);
+  }
+  .entry-title-logo {
+    max-width: 260px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-screen,
+  .entry-panel {
+    transition-duration: 0s;
+  }
+}

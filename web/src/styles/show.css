@@ -1,0 +1,203 @@
+/*
+ * 番組表示（テロップ）。カメラ映像を隠しすぎないよう、上は小さな帯、下は半透明のガラス帯だけにする。
+ * 字幕・名前テロップは画面下部（docs/ui-design.md のガラステーブル風）。
+ */
+#show {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--tetsuko-font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tetsuko-ink);
+}
+
+/* 共通のガラス帯：半透明のクリーム＋細い金の縁 */
+#show-status,
+#show-name,
+#show-cue,
+#show-topic,
+#show-ending {
+  box-sizing: border-box;
+  padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+  background: var(--tetsuko-glass);
+  border: 1px solid var(--tetsuko-gold);
+  border-radius: var(--tetsuko-radius-small);
+  box-shadow: 0 2px 8px var(--tetsuko-shadow);
+  backdrop-filter: blur(4px);
+}
+
+#show-status {
+  position: absolute;
+  top: var(--tetsuko-space-2);
+  right: var(--tetsuko-space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--tetsuko-space-2);
+  padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+  font-size: 18px;
+  font-weight: 700;
+}
+#show-status > span:not([hidden]) + span {
+  padding-left: var(--tetsuko-space-2);
+  border-left: 1px solid var(--tetsuko-gold);
+}
+/* 右上は状態表示と録画インジケータが使うので、開発用ボタンは左上に置く */
+#show-skip {
+  position: absolute;
+  top: var(--tetsuko-space-2);
+  left: var(--tetsuko-space-2);
+  pointer-events: auto;
+}
+
+#show-opening {
+  position: absolute;
+  top: var(--tetsuko-space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tetsuko-space-3);
+  max-width: calc(100% - 180px);
+}
+#show-opening-title {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+.show-opening-logo {
+  display: block;
+  width: auto;
+  height: clamp(64px, 14vh, 112px);
+  max-width: 100%;
+  object-fit: contain;
+  /* 金ロゴは壁・映像の上で沈みやすいので、濃茶の影で浮かせる */
+  filter: drop-shadow(0 2px 4px var(--tetsuko-wood-dark));
+}
+
+/* 下部の字幕エリア。中の帯は縦に積む */
+#show-caption {
+  position: absolute;
+  bottom: var(--tetsuko-space-3);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tetsuko-space-2);
+  width: min(640px, calc(100% - 2 * var(--tetsuko-space-3)));
+}
+#show-caption > * {
+  width: 100%;
+  text-align: center;
+}
+#show-name {
+  font-family: var(--tetsuko-font-title);
+  font-size: clamp(16px, 3.4vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+#show-cue {
+  text-align: left;
+}
+#show-topic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+/* お題 4 択：クリームのカード＋細い緑の縁 */
+#show-topic-choices {
+  pointer-events: auto;
+}
+#show-choice-prompt {
+  margin-bottom: var(--tetsuko-space-2);
+  padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
+  font-weight: 700;
+  background: var(--tetsuko-glass);
+  border-radius: var(--tetsuko-radius-small);
+}
+#show-choice-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--tetsuko-space-2);
+}
+#show-choice-list button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+  font: inherit;
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border: 1px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+  box-shadow: 0 2px 6px var(--tetsuko-shadow);
+  cursor: pointer;
+  transition:
+    background var(--tetsuko-duration-fast) var(--tetsuko-ease),
+    border-color var(--tetsuko-duration-fast) var(--tetsuko-ease);
+}
+#show-choice-list button:hover:not(:disabled) {
+  background: var(--tetsuko-sofa);
+  border-color: var(--tetsuko-gold);
+}
+/* ゲストには候補を見せるだけ。読めなくならないよう薄くしすぎない */
+#show-choice-list button:disabled {
+  cursor: default;
+  opacity: 0.88;
+}
+
+#show-ending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tetsuko-space-1);
+  font-family: var(--tetsuko-font-title);
+  font-size: clamp(16px, 3.6vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* OP・エンディングの花の飾り。色は showOverlay.ts が pickFlowerColors で --show-flower-color に入れる */
+.show-flowers {
+  display: flex;
+  justify-content: center;
+  gap: var(--tetsuko-space-3);
+}
+.show-flower {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--show-flower-color);
+  border: 1px solid var(--tetsuko-green);
+  box-shadow:
+    0 -9px 0 -3px var(--show-flower-color),
+    0 9px 0 -3px var(--show-flower-color),
+    -9px 0 0 -3px var(--show-flower-color),
+    9px 0 0 -3px var(--show-flower-color);
+}
+.show-flower::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--tetsuko-gold-light);
+}
+
+@media (max-width: 480px) {
+  #show-choice-list {
+    grid-template-columns: 1fr;
+  }
+  #show-opening {
+    left: var(--tetsuko-space-2);
+    transform: none;
+    align-items: flex-start;
+    max-width: calc(100% - 140px);
+  }
+  #show-opening-title {
+    justify-content: flex-start;
+  }
+}

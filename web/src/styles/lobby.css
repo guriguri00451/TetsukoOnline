@@ -1,0 +1,182 @@
+/* アバターのプレビューは画面中央に出るので、フォームは上寄せにして重ならないようにする。
+   パネルの見た目は base.css の .tk-panel（--flat）。ここは配置と中身だけ */
+#lobby {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  /* 中央のアバターに重ならないよう左に寄せる */
+  justify-content: flex-start;
+  padding-left: var(--tetsuko-space-3);
+  background: var(--tetsuko-shadow);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tetsuko-ink);
+}
+#lobby-form,
+#lobby-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tetsuko-space-2);
+  margin-top: var(--tetsuko-space-3);
+  width: 360px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+}
+#lobby p {
+  margin: 0;
+}
+#lobby fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tetsuko-space-2);
+  margin: 0;
+  padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+  border: 1px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+}
+#lobby legend {
+  padding: 0 var(--tetsuko-space-1);
+  font-size: 12px;
+}
+#lobby label {
+  display: block;
+}
+#lobby input[type='text'] {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
+  font: inherit;
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border: 1px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+}
+#lobby input[type='text']:focus-visible {
+  outline: 2px solid var(--tetsuko-gold);
+  outline-offset: 1px;
+}
+#lobby-errors {
+  margin-top: var(--tetsuko-space-1);
+  color: var(--tetsuko-red);
+  font-size: 12px;
+  white-space: pre-line;
+}
+#preview-role {
+  display: flex;
+  gap: var(--tetsuko-space-2);
+}
+#preview-role button {
+  flex: 1;
+}
+/* タブ。選択中は金の枠＋太字（色だけに頼らない） */
+#preview-role button[aria-selected='true'] {
+  font-weight: 800;
+  background: var(--tetsuko-sofa);
+  border-color: var(--tetsuko-gold);
+  box-shadow: 0 0 0 2px var(--tetsuko-gold);
+}
+#lobby-waiting {
+  align-items: center;
+  text-align: center;
+}
+#lobby-skip {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+}
+
+/* 待機中の隅の花飾り。色は lobbyScreen.ts が --flower-color に入れる（表示のたびに変わる） */
+#lobby-flowers {
+  position: absolute;
+  left: var(--tetsuko-space-3);
+  bottom: var(--tetsuko-space-3);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--tetsuko-space-2);
+  pointer-events: none;
+}
+.lobby-flower {
+  --flower-size: 44px;
+  position: relative;
+  width: var(--flower-size);
+  height: var(--flower-size);
+  /* 花びら 5 枚を円形に並べる代わりに、放射状グラデーションで花の輪郭を作る */
+  background:
+    radial-gradient(circle at 50% 50%, var(--tetsuko-gold-light) 0 22%, transparent 23%),
+    radial-gradient(circle at 50% 18%, var(--flower-color) 0 24%, transparent 25%),
+    radial-gradient(circle at 82% 42%, var(--flower-color) 0 24%, transparent 25%),
+    radial-gradient(circle at 70% 80%, var(--flower-color) 0 24%, transparent 25%),
+    radial-gradient(circle at 30% 80%, var(--flower-color) 0 24%, transparent 25%),
+    radial-gradient(circle at 18% 42%, var(--flower-color) 0 24%, transparent 25%);
+  filter: drop-shadow(0 2px 3px var(--tetsuko-shadow));
+}
+.lobby-flower:nth-child(2) {
+  --flower-size: 32px;
+}
+.lobby-flower:nth-child(3) {
+  --flower-size: 24px;
+}
+@media (max-width: 480px) {
+  .lobby-flower {
+    --flower-size: 32px;
+  }
+}
+
+/* 楽屋の鏡。トップのプレビュー中だけ（body.is-mirror）、canvas を左右反転して鏡に映った自分に見せる。
+   反転は表示だけで、番組・録画の映像（canvas の中身）は変えない */
+#mirror {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  height: 84vh;
+  max-width: 60vw;
+  aspect-ratio: 4 / 5;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border: 14px solid var(--tetsuko-wood-dark);
+  border-radius: var(--tetsuko-radius-arch);
+  /* 鏡の外側を楽屋の壁で塗りつぶす（canvas の外側を隠す） */
+  box-shadow:
+    0 0 0 200vmax var(--tetsuko-wall),
+    inset 0 0 40px rgba(59, 42, 32, 0.45);
+  /* ガラスの反射 */
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.14) 44%,
+    rgba(255, 255, 255, 0.04) 52%,
+    transparent 58%
+  );
+  pointer-events: none;
+}
+/* 鏡のまわりの電球 */
+#mirror::before {
+  content: '';
+  position: absolute;
+  inset: -34px;
+  padding: 20px;
+  border-radius: var(--tetsuko-radius-arch);
+  background: radial-gradient(
+      circle,
+      #fff6c8 0 4px,
+      rgba(255, 224, 140, 0.4) 5px 9px,
+      transparent 10px
+    )
+    0 0 / 30px 30px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+body.is-mirror #mirror {
+  display: block;
+}
+body.is-mirror #stage {
+  transform: scaleX(-1);
+}

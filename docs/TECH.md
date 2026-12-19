@@ -14,7 +14,8 @@ web/        フロント（Vite + TypeScript + Three.js）
     net/        シグナリング・WebRTC・DataChannel
     show/       番組進行（タイマー・コーナー・お題・カンペ）
     record/     録画・音声ミックス
-    ui/         画面（トップ / 待機 / 本編 / 保存）
+    ui/         画面（トップ / 待機 / 本編 / 保存）。花の飾りの色選び `flowerColors.ts`（`pickFlowerColors`）もここ
+    styles/     CSS（tokens / base / entry / lobby / look-editor / show / record）
   public/
     models/     glTF（スタジオ・アバター・ゲストの着せ替えパーツ）
     audio/      BGM・ジングル
@@ -23,6 +24,13 @@ web/        フロント（Vite + TypeScript + Three.js）
 worker/     マッチング / シグナリング（Cloudflare Workers + Durable Objects）
 shared/     protocol.ts（WebSocket と DataChannel のメッセージ型）
 ```
+
+**CSS**（見た目の雰囲気は `docs/ui-design.md`）
+
+- 置き場：`web/index.html` に `<style>` は書かず、`web/src/styles/*.css` に画面ごとに分け、`web/src/main.ts` の先頭で import する（`tokens` → `base` → `lobby` → `look-editor` → `show` → `record` → `entry` の順。カスケード順に効くので並べ替えない）。
+- トークン：色・フォント・角丸・余白・動きの長さは `tokens.css` の `--tetsuko-*` に集める。生の色コードは `tokens.css` 以外に書かず、画面側は `var(--tetsuko-*)` と `base.css` の共通クラス（`.tk-panel`・`.tk-title`・`.tk-button`）を使う。
+- フォント：Shippori Mincho B1 は Google Fonts を `web/index.html` の `<head>` の `<link>`（`display=swap`）で読み込む。CSS の `@import` は使わない（読み込みが直列になるため）。
+- 花の飾り：待機・OP・エンディングで出るたびに `pickFlowerColors` で色を引き直し、`--flower-color` / `--show-flower-color` に入れる。名前テロップ（「今日のお客様は ○○さん」）は OP 中だけ出す。
 
 フロントの静的ファイルも Worker の static assets で配信し、デプロイ先を 1 つにまとめる（`wrangler deploy` 1 回で済む）。
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hideEntryScreens, onRetryClick, onStartClick, showEntryScreen } from './entryScreens';
-import { SHOW_TITLE } from './showOverlay';
+import { SHOW_LOGO_URL, SHOW_TITLE } from './showOverlay';
 
 const BODY = `
 <div id="entry-unsupported" hidden><p id="entry-unsupported-reason"></p></div>
@@ -29,9 +29,12 @@ describe('entryScreens', () => {
     expect(visibleIds()).toEqual(['entry-camera-request']);
   });
 
-  it('タイトルに SHOW_TITLE を入れる', () => {
+  it('タイトルにロゴ画像を入れる（alt は SHOW_TITLE）', () => {
     showEntryScreen({ kind: 'title' });
-    expect(byId('entry-title-name').textContent).toBe(SHOW_TITLE);
+    const img = byId('entry-title-name').querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toBe(SHOW_LOGO_URL);
+    expect(img?.getAttribute('alt')).toBe(SHOW_TITLE);
   });
 
   it('非対応の理由を textContent で入れる（HTML は解釈しない）', () => {

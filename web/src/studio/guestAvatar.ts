@@ -366,5 +366,9 @@ export function applyGuestLook(avatar: Group, look: GuestLook): void {
   const buildScale = BUILD_SCALES[look.build] as number;
   const torso = requireNode(avatar, TORSO_NODE);
   torso.scale.set(buildScale, torso.scale.y, buildScale);
-  avatar.scale.setScalar(HEIGHT_SCALES[look.height] as number);
+  // 身長は縦だけ伸ばす（一様スケールだと横幅も増える）。
+  // Neck に逆スケールを掛け、頭・顔メッシュ・髪が縦に歪まないようにする
+  const heightScale = HEIGHT_SCALES[look.height] as number;
+  avatar.scale.set(1, heightScale, 1);
+  findRequiredNodes(avatar).neck.scale.set(1, 1 / heightScale, 1);
 }

@@ -1,0 +1,103 @@
+/* 収録まわり。固定幅を避け、1280px / 375px のどちらでもはみ出さないようにする */
+
+/* 録画インジケータ：壁や番組の邪魔をしないよう小さく控えめに。
+   右上の #show-status（パート名・時計、高さ約46px）と重ならないよう、その下に置く */
+#record-indicator {
+  position: fixed;
+  top: 56px;
+  right: var(--tetsuko-space-2);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--tetsuko-space-1);
+  max-width: calc(100% - 16px);
+  font: 700 14px/1.4 var(--tetsuko-font-body);
+  color: var(--tetsuko-ink);
+  pointer-events: none;
+}
+#record-indicator > span {
+  padding: 2px var(--tetsuko-space-2);
+  background: var(--tetsuko-glass);
+  border: 1px solid var(--tetsuko-gold);
+  border-radius: var(--tetsuko-radius-small);
+}
+#record-indicator-dot {
+  color: var(--tetsuko-red);
+}
+
+#consent,
+#save-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--tetsuko-space-3);
+  box-sizing: border-box;
+  background: var(--tetsuko-shadow);
+  font: 14px/1.7 var(--tetsuko-font-body);
+  color: var(--tetsuko-ink);
+}
+#consent-panel,
+#save-panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: 100%;
+  overflow-y: auto;
+  /* 999px のままだと幅広の箱が半円になって文字が欠けるので、アーチの高さを固定する */
+  border-radius: 96px 96px var(--tetsuko-radius) var(--tetsuko-radius);
+  /* アーチの曲がりで文字が欠けないよう、上だけ余白を多めに取る */
+  padding-top: var(--tetsuko-space-5);
+  overflow-wrap: anywhere;
+}
+#consent-title,
+#save-title {
+  margin-bottom: var(--tetsuko-space-3);
+  font-size: 20px;
+  line-height: 1.5;
+  text-align: center;
+}
+#consent-notes {
+  margin: 0 0 var(--tetsuko-space-3);
+  padding-left: 20px;
+}
+#consent-status {
+  margin: 0;
+}
+#consent-buttons,
+#save-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--tetsuko-space-2);
+  margin-top: var(--tetsuko-space-3);
+}
+#consent-result {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 21;
+  max-width: calc(100% - 32px);
+  transform: translate(-50%, -50%);
+  padding: var(--tetsuko-space-3) var(--tetsuko-space-4);
+  font: 700 18px/1.5 var(--tetsuko-font-body);
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border: var(--tetsuko-border-outer);
+  border-radius: var(--tetsuko-radius);
+  box-shadow: 0 6px 18px var(--tetsuko-shadow);
+}
+#save-download {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+#save-guide a {
+  color: var(--tetsuko-green);
+}
+#save-warning {
+  color: var(--tetsuko-red);
+  font-weight: 700;
+}

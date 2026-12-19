@@ -3,424 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&display=swap"
+    />
     <title>徹子の部屋オンライン</title>
-    <style>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: #000;
-        overflow: hidden;
-      }
-      #stage {
-        display: block;
-        width: 100%;
-        height: 100%;
-      }
-      /* display:none だとブラウザが映像フレームを止めることがあるので、見えなくするだけにする */
-      #camera {
-        position: fixed;
-        width: 1px;
-        height: 1px;
-        opacity: 0;
-        pointer-events: none;
-      }
-      #debug {
-        position: fixed;
-        top: 8px;
-        left: 8px;
-        margin: 0;
-        padding: 6px 8px;
-        font:
-          12px/1.4 ui-monospace,
-          monospace;
-        color: #fff;
-        background: rgba(0, 0, 0, 0.5);
-        pointer-events: none;
-      }
-      /* display:none だと映像フレームが止まることがあるので、カメラと同様に見えなくするだけ */
-      #remote-video {
-        position: fixed;
-        width: 1px;
-        height: 1px;
-        opacity: 0;
-        pointer-events: none;
-      }
-      #notice,
-      #audio-prompt {
-        position: fixed;
-        left: 50%;
-        transform: translateX(-50%);
-        padding: 8px 16px;
-        font: 14px/1.5 sans-serif;
-        color: #fff;
-        background: rgba(0, 0, 0, 0.65);
-        border-radius: 6px;
-      }
-      #notice {
-        top: 16px;
-        pointer-events: none;
-      }
-      #audio-prompt {
-        bottom: 24px;
-        border: 1px solid #fff;
-        cursor: pointer;
-      }
-      /* アバターのプレビューは画面中央に出るので、フォームは上寄せにして重ならないようにする */
-      #lobby {
-        position: fixed;
-        inset: 0;
-        display: flex;
-        align-items: flex-start;
-        justify-content: center;
-        background: rgba(0, 0, 0, 0.45);
-        font: 14px/1.5 sans-serif;
-        color: #fff;
-      }
-      #lobby-form,
-      #lobby-waiting {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        margin-top: 12px;
-        width: 360px;
-        max-width: calc(100% - 32px);
-        padding: 20px;
-        background: rgba(0, 0, 0, 0.75);
-        border-radius: 8px;
-      }
-      #lobby p {
-        margin: 0;
-      }
-      #lobby fieldset {
-        margin: 0;
-        padding: 8px 12px;
-        border: 1px solid rgba(255, 255, 255, 0.4);
-      }
-      #lobby label {
-        display: block;
-      }
-      #lobby input[type='text'] {
-        box-sizing: border-box;
-        width: 100%;
-      }
-      #lobby-errors {
-        margin-top: 6px;
-        color: #ffb4b4;
-        font-size: 12px;
-        white-space: pre-line;
-      }
-      #preview-role {
-        display: flex;
-        gap: 8px;
-      }
-      #preview-role button {
-        flex: 1;
-        cursor: pointer;
-      }
-      #preview-role button[aria-pressed='true'] {
-        font-weight: bold;
-        outline: 2px solid #fff;
-      }
-      #lobby-buttons {
-        display: flex;
-        gap: 8px;
-      }
-      #lobby-buttons button {
-        flex: 1;
-      }
-      #lobby-skip {
-        position: fixed;
-        right: 16px;
-        bottom: 16px;
-      }
-      /* 着せ替えパネル。トップのロビーと同じ黒い半透明のカード。狭い画面では下に寄せて幅いっぱいにする */
-      #look-editor {
-        position: fixed;
-        right: 16px;
-        bottom: 16px;
-        box-sizing: border-box;
-        width: 360px;
-        max-width: calc(100% - 32px);
-        max-height: calc(100% - 32px);
-        overflow-y: auto;
-        padding: 12px;
-        font: 14px/1.5 sans-serif;
-        color: #fff;
-        background: rgba(0, 0, 0, 0.75);
-        border-radius: 8px;
-      }
-      #look-editor[hidden] {
-        display: none;
-      }
-      #look-editor button {
-        font: inherit;
-        color: #fff;
-        background: rgba(255, 255, 255, 0.12);
-        border: 1px solid rgba(255, 255, 255, 0.4);
-        border-radius: 6px;
-        cursor: pointer;
-        touch-action: manipulation;
-      }
-      #look-editor .look-tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 4px;
-        margin-bottom: 10px;
-      }
-      #look-editor .look-tab {
-        padding: 4px 10px;
-        min-height: 36px;
-      }
-      #look-editor .look-tab.is-active {
-        background: rgba(255, 255, 255, 0.35);
-        border-color: #fff;
-      }
-      #look-editor .look-group + .look-group {
-        margin-top: 10px;
-      }
-      #look-editor .look-group-title {
-        margin-bottom: 4px;
-        font-size: 12px;
-        opacity: 0.8;
-      }
-      #look-editor .look-options,
-      #look-editor .look-swatches {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      #look-editor .look-option {
-        padding: 4px 12px;
-        min-height: 40px;
-      }
-      #look-editor .look-swatch {
-        width: 40px;
-        height: 40px;
-        padding: 0;
-        border-width: 2px;
-      }
-      #look-editor .is-selected {
-        border-color: #fff;
-        box-shadow: 0 0 0 2px #e3c04a;
-      }
-      #look-editor .look-option.is-selected {
-        background: rgba(227, 192, 74, 0.45);
-      }
-      #look-editor .look-random {
-        display: block;
-        width: 100%;
-        margin-top: 12px;
-        min-height: 40px;
-      }
-      /* 番組表示。カメラ映像を隠しすぎないよう、縁と下部に小さく出す */
-      #show {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        font: 14px/1.5 sans-serif;
-        color: #fff;
-      }
-      #show-status {
-        position: absolute;
-        top: 8px;
-        right: 8px;
-        padding: 4px 10px;
-        background: rgba(0, 0, 0, 0.55);
-        border-radius: 6px;
-      }
-      #show-skip {
-        position: absolute;
-        top: 44px;
-        right: 8px;
-        pointer-events: auto;
-      }
-      #show-opening-title {
-        position: absolute;
-        top: 8px;
-        left: 50%;
-        transform: translateX(-50%);
-        font-size: 20px;
-        font-weight: bold;
-        text-shadow: 0 1px 4px #000;
-      }
-      #show-cue,
-      #show-topic,
-      #show-topic-choices,
-      #show-ending {
-        position: absolute;
-        bottom: 16px;
-        left: 50%;
-        transform: translateX(-50%);
-        max-width: min(640px, calc(100% - 32px));
-        padding: 8px 16px;
-        background: rgba(0, 0, 0, 0.65);
-        border-radius: 6px;
-      }
-      #show-topic {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      #show-topic-choices {
-        pointer-events: auto;
-      }
-      #show-choice-list {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin-top: 8px;
-      }
-      /* 収録まわり。固定幅を避け、1280px / 375px のどちらでもはみ出さないようにする */
-      #record-indicator {
-        position: fixed;
-        top: 8px;
-        right: 8px;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 4px;
-        max-width: calc(100% - 16px);
-        font: bold 14px/1.4 sans-serif;
-        color: #fff;
-        text-shadow: 0 1px 4px #000;
-        pointer-events: none;
-      }
-      #record-indicator-dot {
-        color: #ff3b3b;
-      }
-      #consent,
-      #save-screen {
-        position: fixed;
-        inset: 0;
-        z-index: 20;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-        box-sizing: border-box;
-        background: rgba(0, 0, 0, 0.75);
-        font: 14px/1.6 sans-serif;
-        color: #fff;
-      }
-      #consent-panel,
-      #save-panel {
-        width: 100%;
-        max-width: 480px;
-        max-height: 100%;
-        overflow-y: auto;
-        box-sizing: border-box;
-        padding: 20px;
-        background: #222;
-        border-radius: 8px;
-        overflow-wrap: anywhere;
-      }
-      #consent-title,
-      #save-title {
-        margin: 0 0 12px;
-        font-size: 18px;
-      }
-      #consent-notes {
-        margin: 0 0 12px;
-        padding-left: 20px;
-      }
-      #consent-buttons,
-      #save-buttons {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-top: 12px;
-      }
-      #consent-result {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        z-index: 21;
-        max-width: calc(100% - 32px);
-        transform: translate(-50%, -50%);
-        padding: 12px 20px;
-        font: bold 18px/1.5 sans-serif;
-        color: #fff;
-        background: rgba(0, 0, 0, 0.8);
-        border-radius: 8px;
-      }
-      #save-download {
-        display: inline-block;
-        padding: 8px 16px;
-        color: #fff;
-        background: #2a6fdb;
-        border-radius: 4px;
-        text-decoration: none;
-      }
-      #save-guide a {
-        color: #8ab8ff;
-      }
-      #save-warning {
-        color: #ffd27a;
-      }
-      /* 入口の画面。3D スタジオを背景に透かして重ねる */
-      .entry-screen {
-        position: fixed;
-        inset: 0;
-        z-index: 30;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 16px;
-        box-sizing: border-box;
-        background: rgba(0, 0, 0, 0.55);
-        font: 14px/1.6 sans-serif;
-        color: #fff;
-      }
-      .entry-panel {
-        width: 100%;
-        max-width: 480px;
-        max-height: 100%;
-        overflow-y: auto;
-        box-sizing: border-box;
-        padding: 24px;
-        background: rgba(0, 0, 0, 0.8);
-        border-radius: 8px;
-        overflow-wrap: anywhere;
-      }
-      .entry-panel h1,
-      .entry-panel h2 {
-        margin: 0 0 12px;
-      }
-      .entry-panel h1 {
-        font-size: 24px;
-      }
-      .entry-panel h2 {
-        font-size: 18px;
-      }
-      .entry-panel p,
-      .entry-panel ul {
-        margin: 0 0 12px;
-      }
-      .entry-panel ul {
-        padding-left: 20px;
-      }
-      .entry-panel button {
-        padding: 8px 24px;
-        font-size: 16px;
-      }
-      [hidden] {
-        display: none !important;
-      }
-      #error {
-        position: fixed;
-        top: 50%;
-        left: 50%;
-        max-width: calc(100% - 32px);
-        transform: translate(-50%, -50%);
-        padding: 16px 20px;
-        font: 14px/1.5 sans-serif;
-        color: #fff;
-        background: rgba(160, 20, 20, 0.9);
-        white-space: pre-wrap;
-        word-break: break-word;
-      }
-    </style>
   </head>
   <body>
     <canvas id="stage"></canvas>
@@ -430,71 +19,109 @@
     <pre id="debug"></pre>
     <div id="notice" hidden></div>
     <button id="audio-prompt" type="button" hidden>クリックで相手の声を再生</button>
-    <div id="lobby" hidden>
-      <form id="lobby-form">
+    <div id="mirror" aria-hidden="true"></div>
+    <div id="lobby" class="lobby" hidden>
+      <form id="lobby-form" class="tk-panel tk-panel--flat">
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>
-        <div id="preview-role" role="group" aria-label="プレビューする役割">
-          <button type="button" id="preview-role-host" aria-pressed="true">徹子</button>
-          <button type="button" id="preview-role-guest" aria-pressed="false">ゲスト</button>
+        <div id="preview-role" role="tablist" aria-label="役割">
+          <button
+            type="button"
+            role="tab"
+            id="preview-role-host"
+            class="tk-button tk-button--secondary"
+            aria-selected="true"
+            aria-controls="lobby-panel"
+          >
+            徹子（司会）
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="preview-role-guest"
+            class="tk-button tk-button--secondary"
+            aria-selected="false"
+            aria-controls="lobby-panel"
+          >
+            ゲスト
+          </button>
         </div>
-        <fieldset>
-          <legend>ゲストで待機する場合だけ入力</legend>
-          <label>呼び名（必須・20文字まで）<input type="text" id="lobby-name" /></label>
-          <label>肩書き（20文字まで）<input type="text" id="lobby-title" /></label>
-          <label>紹介してほしいこと（60文字まで）<input type="text" id="lobby-intro" /></label>
-          <div id="lobby-errors" hidden></div>
-        </fieldset>
-        <div id="lobby-buttons">
-          <button type="submit" id="lobby-host" name="role" value="host">徹子（司会）で待機</button>
-          <button type="submit" id="lobby-guest" name="role" value="guest">ゲストで待機</button>
+        <div id="lobby-panel" role="tabpanel">
+          <fieldset id="lobby-guest-fields" hidden>
+            <legend>ゲストのプロフィール</legend>
+            <label>呼び名（必須・20文字まで）<input type="text" id="lobby-name" /></label>
+            <label>肩書き（20文字まで）<input type="text" id="lobby-title" /></label>
+            <label>紹介してほしいこと（60文字まで）<input type="text" id="lobby-intro" /></label>
+            <div id="lobby-errors" hidden></div>
+          </fieldset>
         </div>
+        <button type="submit" id="lobby-start" class="tk-button">待機を始める</button>
       </form>
-      <div id="lobby-waiting" hidden>
+      <div id="lobby-waiting" class="tk-panel tk-panel--flat" hidden>
         <p id="lobby-waiting-text"></p>
-        <button type="button" id="lobby-cancel">やめる</button>
+        <button type="button" id="lobby-cancel" class="tk-button tk-button--secondary">
+          やめる
+        </button>
+      </div>
+      <div id="lobby-flowers" aria-hidden="true" hidden>
+        <span class="lobby-flower"></span>
+        <span class="lobby-flower"></span>
+        <span class="lobby-flower"></span>
       </div>
     </div>
-    <button id="lobby-skip" type="button" hidden>スキップ</button>
-    <div id="look-editor" hidden></div>
+    <button id="lobby-skip" class="tk-button tk-button--secondary" type="button" hidden>
+      スキップ
+    </button>
+    <div id="look-editor" class="tk-panel tk-panel--flat" hidden></div>
     <div id="show" hidden>
-      <div id="show-status"><span id="show-segment"></span> <span id="show-clock"></span></div>
+      <div id="show-status">
+        <span><span id="show-segment"></span> <span id="show-clock"></span></span>
+        <span id="record-indicator-main" hidden
+          ><span id="record-indicator-dot">●</span> 収録中</span
+        >
+      </div>
       <button type="button" id="show-skip" hidden>次のパートへ（開発用）</button>
       <div id="show-opening">
         <div id="show-opening-title"></div>
+        <div id="show-opening-flowers" class="show-flowers" aria-hidden="true"></div>
+      </div>
+      <div id="show-caption">
+        <div id="show-name" hidden></div>
         <div id="show-cue" hidden></div>
+        <div id="show-topic-choices" hidden>
+          <div id="show-choice-prompt"></div>
+          <div id="show-choice-list"></div>
+        </div>
+        <div id="show-topic" hidden>
+          <span id="show-topic-text"></span>
+        </div>
+        <div id="show-ending" hidden>
+          <span id="show-ending-text">ご出演ありがとうございました</span>
+          <div id="show-ending-flowers" class="show-flowers" aria-hidden="true"></div>
+        </div>
       </div>
-      <div id="show-topic-choices" hidden>
-        <div id="show-choice-prompt"></div>
-        <div id="show-choice-list"></div>
-      </div>
-      <div id="show-topic" hidden>
-        <span id="show-topic-text"></span>
-      </div>
-      <div id="show-ending" hidden>ご出演ありがとうございました</div>
     </div>
     <div id="record-indicator" hidden>
-      <span id="record-indicator-main"><span id="record-indicator-dot">●</span> 収録中</span>
-      <span id="record-indicator-opening" hidden>この番組は収録されています</span>
+      <span id="record-indicator-opening">この番組は収録されています</span>
     </div>
     <div id="consent" hidden>
-      <div id="consent-panel" role="dialog" aria-labelledby="consent-title">
-        <h2 id="consent-title">この番組を収録して動画に残しますか？</h2>
+      <div id="consent-panel" class="tk-panel" role="dialog" aria-labelledby="consent-title">
+        <h2 id="consent-title" class="tk-title">この番組を収録して動画に残しますか？</h2>
         <ul id="consent-notes">
           <li>相手の顔と声も録画されます</li>
           <li>保存した動画はこちらから消せません</li>
         </ul>
         <p id="consent-status"></p>
         <div id="consent-buttons">
-          <button type="button" id="consent-ok">OK</button>
-          <button type="button" id="consent-ng">NG</button>
+          <button type="button" id="consent-ok" class="tk-button">OK</button>
+          <button type="button" id="consent-ng" class="tk-button tk-button--secondary">NG</button>
         </div>
       </div>
     </div>
     <div id="consent-result" hidden></div>
     <div id="save-screen" hidden>
-      <div id="save-panel" role="dialog" aria-labelledby="save-title">
-        <h2 id="save-title"></h2>
-        <a id="save-download">動画を保存</a>
+      <div id="save-panel" class="tk-panel" role="dialog" aria-labelledby="save-title">
+        <h2 id="save-title" class="tk-title"></h2>
+        <a id="save-download" class="tk-button">動画を保存</a>
         <p id="save-guide">
           YouTube に上げるときは、YouTube Studio
           の「作成」→「動画をアップロード」から保存した動画を選んでください。
@@ -508,22 +135,26 @@
         </p>
         <p id="save-warning">閉じると動画は消えます</p>
         <div id="save-buttons">
-          <button type="button" id="save-requeue">待機に戻る</button>
-          <button type="button" id="save-top">トップへ</button>
+          <button type="button" id="save-requeue" class="tk-button tk-button--secondary">
+            待機に戻る
+          </button>
+          <button type="button" id="save-top" class="tk-button tk-button--secondary">
+            トップへ
+          </button>
         </div>
       </div>
     </div>
     <div id="entry-unsupported" class="entry-screen" hidden>
-      <div class="entry-panel">
-        <h2>このブラウザでは遊べません</h2>
+      <div class="entry-panel tk-panel">
+        <h2 class="entry-heading">このブラウザでは遊べません</h2>
         <p id="entry-unsupported-reason"></p>
       </div>
     </div>
     <div id="entry-title" class="entry-screen" hidden>
-      <div class="entry-panel">
+      <div class="entry-panel tk-panel">
         <h1 id="entry-title-name"></h1>
         <p>知らない人と、顔と声だけでつながる 3 分間のトーク番組です。</p>
-        <h2>ご利用にあたって</h2>
+        <h2 class="entry-heading">ご利用にあたって</h2>
         <ul>
           <li>知らない人とランダムにつながります</li>
           <li>相手に届くのは顔だけです</li>
@@ -531,23 +162,23 @@
           <li>録画は双方が OK のときだけ行います</li>
         </ul>
         <p>イヤホン推奨（BGM がマイクに回り込むのを防ぐため）</p>
-        <button type="button" id="entry-start">はじめる</button>
+        <button type="button" id="entry-start" class="tk-button">はじめる</button>
       </div>
     </div>
     <div id="entry-camera-request" class="entry-screen" hidden>
-      <div class="entry-panel">
-        <h2>カメラを使います</h2>
+      <div class="entry-panel tk-panel">
+        <h2 class="entry-heading">カメラを使います</h2>
         <p>ブラウザの許可ダイアログで、カメラを「許可」してください。</p>
       </div>
     </div>
     <div id="entry-camera-error" class="entry-screen" hidden>
-      <div class="entry-panel">
-        <h2 id="entry-camera-error-title"></h2>
+      <div class="entry-panel tk-panel">
+        <h2 id="entry-camera-error-title" class="entry-heading"></h2>
         <p id="entry-camera-error-howto"></p>
-        <button type="button" id="entry-retry">もう一度</button>
+        <button type="button" id="entry-retry" class="tk-button">もう一度</button>
       </div>
     </div>
-    <div id="error" hidden></div>
+    <div id="error" class="tk-panel tk-panel--flat" role="alert" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

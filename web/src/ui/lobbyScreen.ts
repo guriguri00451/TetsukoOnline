@@ -1,4 +1,5 @@
 import type { Role } from '@tetsuko/shared';
+import { pickFlowerColors } from './flowerColors';
 import { validateGuestProfile, type GuestProfileResult } from './lobbyForm';
 
 export type LobbyState = 'form' | 'waiting' | 'in-call';
@@ -13,12 +14,14 @@ export interface LobbyScreen {
   titleInput: HTMLInputElement;
   introInput: HTMLInputElement;
   errors: HTMLElement;
-  hostButton: HTMLButtonElement;
-  guestButton: HTMLButtonElement;
+  roleTabs: HTMLElement;
+  guestFields: HTMLElement;
+  startButton: HTMLButtonElement;
   waiting: HTMLElement;
   waitingText: HTMLElement;
   cancelButton: HTMLButtonElement;
   skipButton: HTMLButtonElement;
+  flowers: HTMLElement;
 }
 
 function requireElement<T extends HTMLElement>(id: string): T {
@@ -35,18 +38,15 @@ export function getLobbyScreen(): LobbyScreen {
     titleInput: requireElement<HTMLInputElement>('lobby-title'),
     introInput: requireElement<HTMLInputElement>('lobby-intro'),
     errors: requireElement('lobby-errors'),
-    hostButton: requireElement<HTMLButtonElement>('lobby-host'),
-    guestButton: requireElement<HTMLButtonElement>('lobby-guest'),
+    roleTabs: requireElement('preview-role'),
+    guestFields: requireElement('lobby-guest-fields'),
+    startButton: requireElement<HTMLButtonElement>('lobby-start'),
     waiting: requireElement('lobby-waiting'),
     waitingText: requireElement('lobby-waiting-text'),
     cancelButton: requireElement<HTMLButtonElement>('lobby-cancel'),
     skipButton: requireElement<HTMLButtonElement>('lobby-skip'),
+    flowers: requireElement('lobby-flowers'),
   };
-}
-
-/** 押されたボタンの value を役割にする。想定外の値は null（DOM 改変などで来うる） */
-export function parseLobbyRole(value: unknown): Role | null {
-  return value === 'host' || value === 'guest' ? value : null;
 }
 
 /** 待っている相手は、自分と逆の役割の人 */
@@ -54,8 +54,22 @@ export function waitingMessage(role: Role): string {
   return role === 'host' ? 'ゲストを探しています…' : `${HOST_NAME}を探しています…`;
 }
 
-/** 3 状態のうち該当する要素だけを出す */
-export function setLobbyState(screen: LobbyScreen, state: LobbyState): void {
+/**
+ * 3 状態のうち該当する要素だけを出す。
+ * 待機画面を出すたびに花の色を引き直す（random はテストで固定するための引数）。
+ */
+export function setLobbyState(
+  screen: LobbyScreen,
+  state: LobbyState,
+  random: () => number = Math.random,
+): void {
+  if (state === 'waiting') {
+    const petals = Array.from(screen.flowers.children) as HTMLElement[];
+    pickFlowerColors(random, petals.length).forEach((color, index) => {
+      petals[index]?.style.setProperty('--flower-color', color);
+    });
+  }
+  screen.flowers.hidden = state !== 'waiting';
   screen.root.hidden = state === 'in-call';
   screen.form.hidden = state !== 'form';
   screen.waiting.hidden = state !== 'waiting';
@@ -63,19 +77,25 @@ export function setLobbyState(screen: LobbyScreen, state: LobbyState): void {
 }
 
 /**
- * 入力欄を検証し、結果をエラー表示とボタンの有効/無効に反映する。
- * 司会ボタンは入力に関係なく押せる（busy のときだけ止める）。
+ * 選択中の役割に合わせて入力欄の出し分けと開始ボタンの有効/無効を決める。
+ * 司会は入力が無いので常に押せる（busy のときだけ止める）。ゲストは入力が正しいときだけ。
+ * 戻り値の検証結果はゲスト用。司会のときは呼び出し側で使わない。
  */
-export function syncLobbyForm(screen: LobbyScreen, isBusy: boolean): GuestProfileResult {
+export function syncLobbyForm(
+  screen: LobbyScreen,
+  isBusy: boolean,
+  role: Role,
+): GuestProfileResult {
   const result = validateGuestProfile({
     name: screen.nameInput.value,
     title: screen.titleInput.value,
     intro: screen.introInput.value,
   });
+  const isGuest = role === 'guest';
+  screen.guestFields.hidden = !isGuest;
   // 表示は textContent のみ（入力由来ではない固定文だが、innerHTML は使わない方針）
   screen.errors.textContent = result.ok ? '' : result.errors.join('\n');
   screen.errors.hidden = result.ok;
-  screen.hostButton.disabled = isBusy;
-  screen.guestButton.disabled = isBusy || !result.ok;
+  screen.startButton.disabled = isBusy || (isGuest && !result.ok);
   return result;
 }

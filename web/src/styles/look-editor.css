@@ -1,0 +1,93 @@
+/* 着せ替えパネル（見た目は .tk-panel--flat）。読みやすさ優先で、緑は枠と線だけに使う。
+   狭い画面では幅いっぱいにする */
+#look-editor {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 360px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+  padding: var(--tetsuko-space-3);
+  font-size: 14px;
+  line-height: 1.5;
+}
+#look-editor[hidden] {
+  display: none;
+}
+#look-editor button {
+  font: inherit;
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border: 1px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#look-editor button:hover {
+  background: var(--tetsuko-sofa);
+}
+#look-editor button:focus-visible {
+  outline: 2px solid var(--tetsuko-gold);
+  outline-offset: 2px;
+}
+#look-editor .look-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--tetsuko-space-1);
+  margin-bottom: var(--tetsuko-space-2);
+  padding-bottom: var(--tetsuko-space-2);
+  border-bottom: 1px solid var(--tetsuko-green);
+}
+/* アイコンを上、ラベルを下に縦積みして、何のタブかひと目で分かるようにする */
+#look-editor .look-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--tetsuko-space-1);
+  min-height: 56px;
+  font-size: 12px;
+}
+#look-editor .look-tab-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+/* 選択中のタブは太字＋金の下線（色だけに頼らない） */
+#look-editor .look-tab.is-active {
+  font-weight: 800;
+  background: var(--tetsuko-sofa);
+  border-bottom: 3px solid var(--tetsuko-gold);
+}
+#look-editor .look-group + .look-group {
+  margin-top: 10px;
+}
+#look-editor .look-group-title {
+  margin-bottom: var(--tetsuko-space-1);
+  font-size: 12px;
+  font-weight: 700;
+}
+/* ロビーの入力欄（lobby.css の input[type='text']）と同じ見た目に揃える */
+#look-editor .look-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
+  font: inherit;
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border: 1px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+  cursor: pointer;
+}
+#look-editor .look-select:focus-visible {
+  outline: 2px solid var(--tetsuko-gold);
+  outline-offset: 1px;
+}
+#look-editor .look-random {
+  display: block;
+  width: 100%;
+  margin-top: var(--tetsuko-space-3);
+  min-height: 40px;
+  border-color: var(--tetsuko-gold);
+}

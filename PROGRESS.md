@@ -91,3 +91,17 @@
 | 2026-12-19 | T-554 | Sonnet | 1,2,3 | completed(人間確認済み) | preview_all.jpg で服7種を見分けられると判断。glb 1.13MB・19,898 三角形。ワーカーの一時テスト（全ID・hatLift・294組）成功・削除済み。統合後 lint/typecheck/test(684)/build 成功。人間確認：パーツ切替・寄りカメラ・鼻メガネと顔映像・regentの見え方。Blender はコマンドライン実行（MCP 不使用） |
 | 2026-12-19 | T-555 | Sonnet | 1 | completed | docs 7 ファイル。古い ID の grep 0 件、lint 成功。orch/m5-neta にマージ。M5.5 全タスク完了（T-554 は人間確認待ち） |
 | 2026-12-19 | M5.5 | 人間 | 3 | OK | 人間が `/` のゲストプレビューで目視確認。M5.5 完了。統合用ブランチ orch/m5-neta（main へのマージは人間） |
+| 2026-12-19 | T-602 | Sonnet | 1 | completed | flowerColors.ts を読んで確認（直前の色を除いて選ぶので乱数消費が一定）。統合後 lint/typecheck/test 成功 |
+| 2026-12-19 | T-602 | Sonnet | 1 | 差し戻し(1回目) | 統合後に web の typecheck が flowerColors で TS2345（noUncheckedIndexedAccess）。指示役が typecheck の出力を worker 分しか見ずに completed と記録したのは誤り（上の行は取り消し）。修正が入るまで新規ワーカーは起動しない |
+| 2026-12-19 | T-601 | Sonnet | 1 | completed | 土台 d6a3562 を確認。CSS 64 ルール同一、#error と [hidden] だけ順序が前へ（[hidden] は !important なので影響なし）。統合後 lint/test(689) 成功。typecheck/build は T-602 の赤のため未確定→T-602 修正後に再確認。1280px/375px の並置比較は未実施（headless は WebGL 非対応で entry-unsupported のみ）→T-603 以降の画面確認で見る |
+| 2026-12-19 | T-602 | Sonnet | 1(2回目) | completed | undefined を明示分岐で処理。統合後 lint/typecheck/test(689)/build 終了コード 0 を自分で確認。T-601 の typecheck/build もこれで確定 |
+| 2026-12-19 | T-603 | Sonnet | - | dispatched | 土台は orch/m6-2（T-601・T-602 統合済み） |
+| 2026-12-19 | T-603 | Sonnet | 1,2 | needs-human-review | tokens.css/base.css/index.html/main.ts の差分を確認（新しい生の色コード無し、Google Fonts は link で読む）。統合後 lint/typecheck/test(689)/build 終了コード 0。見た目はワーカーが / で壁の背景と #stage 非遮蔽を確認、.tk-* は一時ページで確認済み。人間確認は T-604 以降の画面と合わせて |
+| 2026-12-19 | T-604/T-605/T-606 | Sonnet | - | dispatched | 土台は orch/m6-2（T-603 統合済み）。T-607 は 3 体上限のため後から |
+| 2026-12-19 | T-604 | Sonnet | 1,2 | needs-human-review | 差分は entry.css/base.css(#error)/index.html(#entry-*,#error)のみ・新しい生の色コード無し。統合後 lint/typecheck/test(689)/build 終了コード 0。ワーカーが 1280px/375px で 5 画面を確認（静的ページにビルド済み CSS を当てた確認で、実機 dev での通しは人間）。375px のはみ出しは解消。「入室」の文言はテストが「はじめる」前提のため変更なし（PLAN の記述は「はじめる」が正） |
+| 2026-12-19 | T-607 | Sonnet | - | dispatched | T-604 の統合で枠が空いたので起動 |
+| 2026-12-19 | T-606 | Sonnet | 1,2 | needs-human-review | showOverlay.ts を読んで確認（textContent のみ・名前テロップは OP 中だけ・花は出すたび pickFlowerColors）。統合後 lint/typecheck/test(691)/build 終了コード 0。ワーカーが本物の index.html の show ブロックを静的化して OP・4択・お題・ED を 1280px/375px で確認（375px は Chrome の最小幅で右が切れる）。実機は ?showSpeed=20 で通しを人間が確認 |
+| 2026-12-19 | T-605 | Sonnet | 1,2 | needs-human-review | lobbyScreen.ts の差分を確認（pickFlowerColors の呼び出しは waiting 分岐の 1 か所）。innerHTML はテストの DOM 組み立てのみ。統合後 lint/typecheck/test(693)/build 終了コード 0。index.html は T-604/606 と衝突なく自動マージ。気になる点：375px で着せ替えパネルがフォーム下部に重なる（元の配置のまま max-height 45% で緩和）→人間確認で重なりを見て、直すなら修正タスク。実機の待機画面は未確認 |
+| 2026-12-19 | T-607 | Sonnet | 1,2 | needs-human-review | 差分は record.css と index.html の自ブロックのみ・新しい生の色コード無し。統合後 lint/typecheck/test(693)/build 終了コード 0。ワーカーが hidden を解除した静的ページで 1280px/375px を確認。実機の収録フロー通しは人間 |
+| 2026-12-19 | T-608 | Sonnet | - | dispatched | T-604〜607 統合済みの orch/m6-2 から |
+| 2026-12-19 | T-608 | Sonnet | 1 | completed | SPEC 8・9 章/TECH 1 章/wiki 2 ファイルのみ。styles のファイル名が ls と一致、記述は実装どおり。統合後 lint/typecheck/test(693)/build 終了コード 0。M6 全タスク統合済み（T-603〜T-607 は人間の見た目確認待ち） |

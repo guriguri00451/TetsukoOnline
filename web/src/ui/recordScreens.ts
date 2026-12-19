@@ -77,8 +77,9 @@ export function showConsentResult(isRecording: boolean): void {
 }
 
 export function setRecordingIndicator(state: { isRecording: boolean; isOpening: boolean }): void {
-  requireElement('record-indicator').hidden = !state.isRecording;
-  requireElement('record-indicator-opening').hidden = !(state.isRecording && state.isOpening);
+  // 「収録中」は番組の状態表示（#show-status）に同居し、注意書きだけ別枠で出す
+  requireElement('record-indicator-main').hidden = !state.isRecording;
+  requireElement('record-indicator').hidden = !(state.isRecording && state.isOpening);
 }
 
 /**
