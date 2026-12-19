@@ -629,4 +629,15 @@ describe('camera cuts', () => {
       expect(() => studio.updateCameraPath(0)).toThrow(/カメラパス/);
     });
   });
+
+  it('getGuestCameraPose returns the CamGuest world position with a target at face height', () => {
+    const studio = createStudio();
+    const node = findCameraNodes(studio.scene).guest;
+
+    const pose = studio.getGuestCameraPose();
+
+    const distance = new Vector3(...pose.position).distanceTo(node.getWorldPosition(new Vector3()));
+    expect(distance).toBeLessThan(1e-6);
+    expect(pose.target[1]).toBeCloseTo(pose.position[1], 6);
+  });
 });

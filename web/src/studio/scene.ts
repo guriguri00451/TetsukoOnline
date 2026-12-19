@@ -5,6 +5,7 @@ import {
   type Group,
   type Object3D,
   PerspectiveCamera,
+  Quaternion,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -20,6 +21,8 @@ const CAMERA_FOV_DEG = 30;
 const MAX_PIXEL_RATIO = 2;
 // スマホは推論・録画と GPU を取り合うので描画解像度を抑える。実機で足りなければさらに下げる
 const MAX_PIXEL_RATIO_TOUCH = 1.5;
+/** 注視点の距離。向きだけが画角を決めるので値は任意（寄りカットの顔までの距離に合わせた） */
+const GUEST_CAMERA_TARGET_DISTANCE_M = 1.6;
 const STUDIO_BACKGROUND = 0x202733;
 // トップのプレビューは楽屋の鏡に映った壁（tokens.css の --tetsuko-wall-deep）。暗いと鏡に見えない
 const PREVIEW_BACKGROUND = 0xe4b285;
@@ -51,6 +54,8 @@ export interface StudioScene {
   setCameraPath(keyframes: readonly CameraKeyframe[] | undefined): void;
   /** パス設定中のカメラを timeMs の位置に置く。時刻は呼び出し側が渡す（毎フレーム呼ぶ想定） */
   updateCameraPath(timeMs: number): void;
+  /** seated: true のときだけ使える。CamGuest の今の位置と、そこから正面へ向けた注視点（OP のカメラパスの終点用） */
+  getGuestCameraPose(): { position: [number, number, number]; target: [number, number, number] };
   /** seated: true のときだけ使える。ゲスト席の見た目（身長）を変えた後に呼び、CamGuest を新しい顔の位置へ置き直す */
   refreshGuestCamera(): void;
   resize(width: number, height: number): void;
@@ -158,6 +163,24 @@ export function createStudioScene(
     // 今ゲストのカットを映している最中なら、映像にもすぐ反映する
     if (currentCut === 'guest') setCameraCut('guest');
   };
+  const getGuestCameraPose = (): {
+    position: [number, number, number];
+    target: [number, number, number];
+  } => {
+    if (cameraNodes === undefined)
+      throw new Error('seated: true で作ったスタジオでだけゲストカメラの姿勢を取れる');
+    cameraNodes.guest.updateWorldMatrix(true, false);
+    const position = cameraNodes.guest.getWorldPosition(new Vector3());
+    const forward = new Vector3(0, 0, -1).applyQuaternion(
+      cameraNodes.guest.getWorldQuaternion(new Quaternion()),
+    );
+    // 寄りカメラは顔と同じ高さから水平に見るので、正面方向へ進めた点が同じ画角の注視点になる
+    const target = position.clone().addScaledVector(forward, GUEST_CAMERA_TARGET_DISTANCE_M);
+    return {
+      position: [position.x, position.y, position.z],
+      target: [target.x, target.y, target.z],
+    };
+  };
   const setSeatsVisible = (isVisible: boolean): void => {
     if (seats === undefined)
       throw new Error('seated: true で作ったスタジオでだけ席を切り替えられます');
@@ -184,6 +207,7 @@ export function createStudioScene(
     setCameraCut,
     setCameraPath,
     updateCameraPath,
+    getGuestCameraPose,
     refreshGuestCamera,
     resize,
     render: () => renderer.render(scene, camera),

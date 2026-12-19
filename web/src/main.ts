@@ -50,6 +50,9 @@ import {
   loadShowAssets,
   type ShowAssets,
 } from './app/showAssets';
+import { createGuestEntranceStage, type GuestEntranceStage } from './app/guestEntranceStage';
+import type { GuestAnimator } from './studio/guestAnimator';
+import { createAnimatedGuestAvatarFactory } from './studio/guestAvatar';
 import { parseShowSpeed, ShowRunner, type ShowDebugInfo } from './app/showRunner';
 import { ConsentFlow } from './app/consentFlow';
 import { ShowRecording } from './app/showRecording';
@@ -173,12 +176,19 @@ async function main(): Promise<void> {
   );
   const createHostAvatar = createAvatarFactory(template);
   // glb が無ければ仮パーツ（読み込み側が 404 と壊れたファイルを区別する）
-  const createGuestAvatar = createGuestAvatarFactory(
-    await loadGuestPartsTemplate(
-      (url) => fetch(url),
-      (bytes) => loader.parseAsync(bytes, ''),
-    ),
+  const guestPartsTemplate = await loadGuestPartsTemplate(
+    (url) => fetch(url),
+    (bytes) => loader.parseAsync(bytes, ''),
   );
+  // プレビューは動かさない（ミキサー不要）。ゲスト席だけ入場のアニメ用に animator を持つ
+  const createGuestAvatar = createGuestAvatarFactory(guestPartsTemplate);
+  const createAnimatedGuestAvatar = createAnimatedGuestAvatarFactory(guestPartsTemplate);
+  const seatGuest: { animator: GuestAnimator | null } = { animator: null };
+  const createSeatGuestAvatar = (): Group => {
+    const { avatar, animator } = createAnimatedGuestAvatar();
+    seatGuest.animator = animator;
+    return avatar;
+  };
   const room = await loadRoom(
     (url) => fetch(url),
     (bytes) => loader.parseAsync(bytes, ''),
@@ -188,7 +198,12 @@ async function main(): Promise<void> {
   let unwrapper;
   try {
     // 席とステージは最初から作り、トップでは隠してカメラを 1 体用にする
-    studio = createStudioScene(canvas, { seated: true, createHostAvatar, createGuestAvatar, room });
+    studio = createStudioScene(canvas, {
+      seated: true,
+      createHostAvatar,
+      createGuestAvatar: createSeatGuestAvatar,
+      room,
+    });
     unwrapper = new FaceUnwrapper();
   } catch (error) {
     throw new Error(`WebGL を初期化できませんでした: ${String(error)}`, { cause: error });
@@ -204,6 +219,12 @@ async function main(): Promise<void> {
   // トップ（M0 と同じ 1 体のプレビュー）と 2 席のステージを両方持ち、表示だけ切り替える
   const seatedAvatars = studio.seatedAvatars;
   if (!seatedAvatars) throw new Error('seated スタジオにアバターがありません');
+  if (seatGuest.animator === null) throw new Error('ゲスト席のアニメーションを作れていません');
+  const guestEntrance = createGuestEntranceStage({
+    avatar: seatedAvatars.guest,
+    animator: seatGuest.animator,
+    scene: studio,
+  });
   const remoteVideo = requireElement('remote-video', HTMLVideoElement);
   const remoteTexture = createVideoFaceTexture(remoteVideo);
   const stage = createCallStage({
@@ -338,6 +359,7 @@ async function main(): Promise<void> {
         preview,
         ownLook,
         guestSeatAvatar: seatedAvatars.guest,
+        guestEntrance,
         faceCanvas: unwrapper.canvas,
         remoteVideo,
       });
@@ -482,8 +504,9 @@ interface SessionOptions {
   studio: {
     setSeatsVisible: (isVisible: boolean) => void;
     setCameraCut: (cut: CameraCut) => void;
-    refreshGuestCamera: () => void;
   };
+  /** ゲストの入場演出。ゲストカメラの置き直しも、入場中に誤った姿勢を狙わないようここを通す */
+  guestEntrance: GuestEntranceStage;
   preview: Preview;
   /** 自分の着せ替え。ゲストのとき通話に出す。編集中は main 側で更新される */
   ownLook: { current: GuestLook };
@@ -563,7 +586,7 @@ function createSession(options: SessionOptions): Session {
       options.guestSeatAvatar,
       role === 'guest' ? options.ownLook.current : DEFAULT_GUEST_LOOK,
     );
-    options.studio.refreshGuestCamera();
+    options.guestEntrance.refreshGuestCamera();
   };
 
   const applyState = (state: CallState): void => {
@@ -707,6 +730,7 @@ function createSession(options: SessionOptions): Session {
         media: assets.media,
         recognizer,
         scene: options.studio,
+        entrance: options.guestEntrance,
         overlay: {
           render: (state) => {
             renderShowOverlay(showOverlay, state);
@@ -808,7 +832,7 @@ function createSession(options: SessionOptions): Session {
         getOwnLook: () => options.ownLook.current,
         onGuestLook: (look) => {
           applyGuestLook(options.guestSeatAvatar, look);
-          options.studio.refreshGuestCamera();
+          options.guestEntrance.refreshGuestCamera();
         },
       });
     } catch (error) {
@@ -865,7 +889,11 @@ function createSession(options: SessionOptions): Session {
       }
       syncRecordingIndicator();
       const activeRunner = runner;
-      if (activeRunner === null) return;
+      if (activeRunner === null) {
+        // 番組が無い間（ロビー・通話前）はいつでも着席状態にしておく。同じ入力なら何度呼んでも同じ結果
+        options.guestEntrance.update(null);
+        return;
+      }
       activeRunner.tick(nowMs);
       if (levelMonitor === null || call === null) return;
       const { ownLevel, remoteLevel } = levelMonitor.read(call.getRemoteAudioStream());

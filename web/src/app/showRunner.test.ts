@@ -19,6 +19,7 @@ function createOutputs() {
   const outputs = {
     media: { play: vi.fn(), stopAll: vi.fn() },
     scene: { setCameraCut: vi.fn() },
+    entrance: { update: vi.fn<(openingElapsedMs: number | null) => void>() },
     recognizer: { setEnabled: vi.fn<(isEnabled: boolean) => void>() },
     overlay: { render: vi.fn(), hide: vi.fn() },
     send: vi.fn<(message: PeerMessage) => boolean>(() => true),
@@ -78,7 +79,11 @@ describe('ShowRunner 効果の振り分け', () => {
   it('司会の levels で set-camera が scene へ行き、camera メッセージも送られる', () => {
     const { runner, outputs } = createHost();
     runner.start(0);
-    for (let nowMs = 0; nowMs <= 3000; nowMs += 100) runner.levels(0.5, 0, nowMs);
+    // 本番と同じく毎フレーム tick してから levels を渡す（OP の間は director が止まる）
+    for (let nowMs = 0; nowMs <= 3000; nowMs += 100) {
+      runner.tick(nowMs);
+      runner.levels(0.5, 0, nowMs);
+    }
     expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('host');
     expect(outputs.send).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'camera', cut: 'host' }),
@@ -285,5 +290,90 @@ describe('ShowRunner 音声認識の字幕', () => {
     runner.receive({ type: 'caption:live', text: 'ようこそ', isFinal: true, sentAt: 1 }, 10);
     runner.tick(20);
     expect(lastCaption(outputs)).toBeNull();
+  });
+});
+
+describe('ShowRunner ゲストの入場', () => {
+  // OP が 33 秒ある実際に近い構成表
+  const LONG_OPENING: TimelineSegment[] = [
+    { kind: 'opening', durationMs: 33_000, label: 'OP' },
+    { kind: 'greeting', durationMs: 20_000, label: 'ごあいさつ' },
+  ];
+  function createHostWithLongOpening() {
+    const outputs = createOutputs();
+    const runner = new ShowRunner({
+      role: 'host',
+      topics: TOPICS,
+      random: () => 0,
+      speed: 1,
+      ownProfile: null,
+      outputs,
+      timeline: LONG_OPENING,
+    });
+    return { runner, outputs };
+  }
+
+  it('OP の間は経過時間を毎 tick 渡す', () => {
+    const { runner, outputs } = createHostWithLongOpening();
+    runner.start(0);
+
+    runner.tick(10_000);
+
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(10_000);
+  });
+
+  it('ゲストも自分の時計（司会の残り時間）から同じ経過時間を出す', () => {
+    const outputs = createOutputs();
+    const runner = new ShowRunner({
+      role: 'guest',
+      topics: TOPICS,
+      random: () => 0,
+      speed: 1,
+      ownProfile: { name: '太郎', title: '', intro: '' },
+      outputs,
+      timeline: LONG_OPENING,
+    });
+    runner.start(0);
+    runner.receive({ type: 'show:segment', index: 0, remainingMs: 23_000, sentAt: 0 }, 0);
+
+    runner.tick(0);
+
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(10_000);
+  });
+
+  it('OP が終わってごあいさつに入ると null（着席状態）を渡す', () => {
+    const { runner, outputs } = createHostWithLongOpening();
+    runner.start(0);
+
+    runner.tick(33_500);
+
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null);
+  });
+
+  it('番組の開始前は渡さず、reset で null を渡す', () => {
+    const { runner, outputs } = createHostWithLongOpening();
+    runner.tick(1000);
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null);
+
+    runner.start(0);
+    runner.tick(5000);
+    runner.reset();
+
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null);
+  });
+
+  it('OP のカメラパス中は levels で director が動かず、着席完了後は動く', () => {
+    const { runner, outputs } = createHostWithLongOpening();
+    runner.start(0);
+    runner.tick(5000);
+    runner.levels(0.5, 0, 5000);
+    runner.levels(0.5, 0, 6000);
+    expect(outputs.scene.setCameraCut).not.toHaveBeenCalledWith('host');
+
+    runner.tick(20_000);
+    runner.levels(0.5, 0, 20_000);
+    runner.levels(0.5, 0, 21_000);
+
+    expect(outputs.scene.setCameraCut).toHaveBeenCalledWith('host');
   });
 });
