@@ -84,3 +84,4 @@
 | 2026-12-19 | T-502 | Sonnet | 1 | needs-human-review | guest-parts.glb（685KB・約1.2万三角）を実 glb で loadGuestPartsTemplate＋createGuestAvatarFactory＋applyGuestLook に通して検証OK（一時テストは削除）。preview_all.jpg で作風は徹子と揃い、髪は顔の窓を塞がない。懸念：short/bob/ponytail は正面だと似ている。追加ノード Bottom（ズボン・靴）は Torso の子。統合後 lint/test/build 成功 |
 | 2026-12-19 | T-506 | Sonnet | 1,2 | needs-human-review | main.ts 結線を確認（旧 createAvatar 削除済み）。範囲外の追加2点を許容：index.html に徹子/ゲストのプレビュー切替ボタン（トップに役割選択が無かったため）、guestAvatar.ts の空配列 add() ガード。統合後 lint/typecheck/test(676)/build 成功。1280px のゲスト画面（仮パーツ時）でパネル崩れ無し。実 glb での見た目・リロード保持・2ウィンドウ・メガネ位置・寄りカメラは人間確認。徹子プレビューが近すぎる件は既存挙動 |
 | 2026-12-19 | T-507 | Sonnet | 1 | completed | docs 10 ファイルのみ。guest-parts-contract.md の内容を確認。統合後 lint/typecheck/test/build 成功 |
+| 2026-12-19 | M5.5 計画 | 指示役(Opus) | - | 承認 | 人間の回答：ネタ髪型・肩書き系の衣装・手の小物と帽子のネタ化／ネタ全振り／既存 ID は消してよい。orch/m5-neta を orch/m5(1096c0c) から作成。帽子の高さは髪ごとの hatLift（glb extras）で合わせる |

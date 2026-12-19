@@ -1,129 +1,97 @@
-# PLAN — M5「ゲストの着せ替え」
+# PLAN — M5.5「ゲストのネタパーツ」
 
-目的：ゲストが Mii のようにパーツを選んで自分のアバターの見た目を作れるようにする。顔はカメラ映像なので、選べるのは**顔以外**（髪・服・アクセサリー・体型・肌）。司会は徹子（`avatar.glb`）で固定。M4 の計画は git 履歴（`2580480` 時点の PLAN.md）を参照。
+目的：M5 のゲスト着せ替えは、シルエットが似ていて隣の徹子に絵で負ける。**顔は本人の実写・体はデフォルメ**のギャップを笑いにするため、パーツを「ネタ寄り」に入れ替える。仕組み（1 つの glb・表示の切り替え・色の差し替え・`guest:look`）は M5 のまま。M5 の計画は git 履歴（`1096c0c` 時点の PLAN.md）を参照。
 
-- 統合用ブランチ：`orch/m5`（`orch/m4` の作業ツリーにある未コミットの変更（部屋 glb・`roomModel.ts`・`build-avatar-glb.mjs`・`web/assets/` ほか）をコミットした上に作る）
-- 範囲外：司会の着せ替え／パーツのサムネイル画像（UI は文字と色見本）／顔映像からの肌色の自動推定／アカウント・サーバ保存
+- 統合用ブランチ：`orch/m5-neta`（`orch/m5` の `1096c0c` から）
+- 範囲外：首・胸の小物（たすき等）／イヤリングの変更／ポーズ・アニメーションの変更／パーツのサムネイル画像
 
 ## 決まったこと（2026-12-19 人間の回答）
-1. 選べるもの：髪型＋髪色、服＋服の色、アクセサリー、体型・背の高さ・肌の色
-2. パーツのモデルは Blender MCP で AI が作る。**今の徹子 V3（`web/assets/TetsukoV3/`）の雰囲気**（ローポリ・フラットシェーディング・頭の大きいデフォルメ）に合わせる
-3. 司会は徹子で固定。着せ替えはゲストだけ
-4. 選んだ見た目は localStorage に保存して次回も使う
+1. 足すのは「ネタ髪型」「肩書き系の衣装」「手に持つ小物（新しい枠）と帽子のネタ化」
+2. テイストは**ネタ全振り**。普通のパーツは各カテゴリ 1 つだけ残す
+3. 既存の ID は消して入れ替えてよい（公開前なので互換性は気にしない）。保存キーは `tetsuko-online.guestLook.v1` のまま。古い保存値はスキーマで弾かれて既定値に戻る（今の `loadGuestLook` の挙動）
 
-## 設計の要点（各タスクの前提）
-- **見た目のデータ（`GuestLook`）は「カタログの ID と色の番号」だけ**。自由な RGB や寸法は持たない。DataChannel のメッセージが小さく、zod で全部検証でき、色が徹子の世界観から外れない
-  ```ts
-  { hair: HairId, hairColor: number, top: TopId, topColor: number, skin: number,
-    headAcc: HeadAccId | 'none', faceAcc: FaceAccId | 'none', earAcc: EarAccId | 'none',
-    build: 0 | 1 | 2, height: 0 | 1 | 2 }
-  ```
-  カタログ（ID の一覧・色パレット・既定値）は `shared/src/guestLook.ts` に 1 か所だけ置き、web・glb の検証・UI が全部ここを見る。最初の数の目安：髪型 6／服 4／帽子類 3／メガネ 2／イヤリング 2、パレットは髪 8・服 10・肌 6
-- **パーツは 1 つの `web/public/models/guest-parts.glb` に全種類を入れ、表示の切り替えと色の差し替えで組む**（パーツごとに glb を分けない。読み込みが 1 回で済み、ノード名だけで約束できる）。ノード名の約束：
-  | ノード | 親 | 中身 |
-  |---|---|---|
-  | `Torso` | ルート | 胴体。体型は **`Torso` の X・Z スケール**で表す（Y は変えないので首の位置は動かない） |
-  | `Body` | `Torso` | 首・手など肌の出る部分 |
-  | `Top_<id>` | `Torso` | 服。体型スケールに一緒に乗る |
-  | `Neck` > `Head` > `FaceAnchor` | ルート | M4 と同じ約束（TECH 8.1）。`Neck` は `Torso` の子にしない（X・Z だけのスケールの下で回すと歪むため） |
-  | `Hair_<id>` / `HeadAcc_<id>` / `EarAcc_<id>` | `Head` | 髪・帽子類・イヤリング。髪の前面は V3 と同じく顔の窓を開けておく |
-  | `FaceAcc_<id>` | `FaceAnchor` | メガネ。**`FaceAnchor` の子にして canonical face の cm 座標で置く**ので、顔メッシュの大きさに自動で追従する |
-  - 色を差し替えるマテリアルは名前で決める：`Hair`・`TopMain`・`Skin`。それ以外のマテリアル（服の柄・ボタン等）は固定色
-  - 帽子は全髪型の上に乗る大きさで作る（髪型ごとの専用版は作らない。多少のめり込みは許容）
-  - 背の高さはアバターのルートの一様スケール（3 段階、例 0.92／1.0／1.08）。原点が座面なので座る位置はずれない。寄りのカメラは `FaceAnchor` を狙う作りなので追従する
-- **読み込みの方針は `avatar.glb` と同じ**：404・`glTF` で始まらない → 仮パーツ（コードで箱・球・円柱を組んだもの、同じノード名）で動く。あるのに壊れている・カタログの ID に対応するノードが 1 つでも無い → 不足名入りのエラーで止める
-- **複製したらマテリアルも複製する**。`SkeletonUtils.clone` はマテリアルを共有するので、そのまま色を変えるとプレビューとゲスト席が同時に変わる
-- 通信：新しい `guest:look`（ゲスト→司会）を DataChannel が開いた直後に 1 回送る（`guest:profile` はカンペ用、`guest:look` は描画用で用途が違うので分ける）。司会は届くまで・不正なときは既定の見た目で描く。向きの検証は他の `guest:*` と同じく受信側
-- 保存：localStorage の `tetsuko-online.guestLook.v1`。読むときも同じ zod スキーマで検証し、壊れていれば既定値（カタログの ID を消したときに古い保存値で落ちないため）
-- 画面：トップで「ゲスト」を選んでいるときだけ「見た目を変える」パネルを出す。カテゴリのタブ＋選択肢（文字）＋色見本、「おまかせ」（ランダム）。選ぶたびにプレビューに即反映。プレビューは役割に合わせて徹子／自分の着せ替えアバターを切り替える
+## カタログ（`shared/src/guestLook.ts`。全タスクの前提）
+
+| 枠 | ID（表示名） | 備考 |
+|---|---|---|
+| 髪型 `hair` | `short`（ふつう）・`afro`（アフロ）・`regent`（リーゼント）・`chonmage`（ちょんまげ）・`mohawk`（モヒカン）・`moriage`（盛り髪）・`bald`（スキンヘッド） | 7。既定は `short`。アフロは徹子の髪に張り合う大きさ |
+| 髪色 | 今の 8 色＋`#e0609c`（ピンク）・`#58b86a`（緑） | 10 |
+| 服 `top` | `tshirt`（Tシャツ）・`labcoat`（白衣）・`happi`（法被）・`montsuki`（紋付き）・`jersey`（ジャージ）・`tuxedo`（タキシード）・`spacesuit`（宇宙服） | 7。既定は `tshirt`。`TopMain` が服の本体（白衣なら白衣、タキシードなら上着）。蝶ネクタイ・紋・法被の襟・ジャージのライン・宇宙服の金具は固定色 |
+| 帽子類 `headAcc` | `silkhat`（シルクハット）・`crown`（王冠）・`hardhat`（工事ヘルメット）・`catears`（ネコ耳）・`partyhat`（パーティー帽） | 5＋`none` |
+| メガネ `faceAcc` | `round_glasses`（丸メガネ）・`hana_megane`（鼻メガネ）・`star_sunglasses`（星形サングラス） | 3＋`none`。鼻メガネの鼻・ひげは顔の映像の前に出る |
+| イヤリング `earAcc` | 変更なし（`hoop`・`stud`） | |
+| 手に持つもの `handAcc`（**新しい枠**） | `bouquet`（花束）・`sensu`（扇子）・`mic`（マイク）・`temiyage`（菓子折り）・`bear`（くまのぬいぐるみ） | 5＋`none`。既定は `none` |
+
+## 設計の要点（M5 からの差分）
+
+- **`HandAcc_<id>` は `Torso` の子**。膝の上で組んだ手の位置に置く。体型（`Torso` の X・Z スケール）で手と一緒に動くようにするため。体型による多少の潰れは許容
+- **帽子の高さは髪型ごとに変える**：各 `Hair_<id>` ノードに glTF の extras `hatLift`（数値・m・`Head` のローカルで上方向）を持たせる。Blender ではオブジェクトのカスタムプロパティ `hatLift` にして、書き出しで extras を出す（three.js では `userData.hatLift`）。`applyGuestLook` は、表示中の髪の `hatLift`（無ければ 0）だけ帽子類のノード全部を上へずらす。何回呼んでも同じ結果になるよう、元の位置からの差で付ける。モヒカン・ちょんまげの上に帽子がちょこんと乗るのはネタとして許容
+- 帽子類の大きさは `short` に合わせる（アフロ・盛り髪の上では小さく乗る。これもネタとして許容）
+- `GuestLook` に `handAcc: HandAccId | 'none'` を足す。`randomGuestLook` も `handAcc` を `pickOrNone` で選ぶ（順序は既存の最後に足す）
+- 新しい glb（T-554）が入るまで、統合用ブランチでは**今の `guest-parts.glb` がノード不足のエラーになる**（ID が変わるため）。途中の確認は仮パーツで行う（glb を一時的に退けて起動）
 
 ## 依存関係
 
 ```
-T-501 ──┬─ T-502（Blender）───────────┐
-        ├─ T-503 ──┐                 │
-        ├─ T-504 ──┼─ T-506 ── T-507 ┤
-        └─ T-505 ──┘                 │
-                    T-502 の glb を置いて見た目を最終確認
+T-551（カタログ＋組み立て＋UI） ─┐
+T-552（髪＋帽子）→ T-553（メガネ＋手）→ T-554（服＋書き出し）─┴→ T-555（docs）
 ```
-T-501 は小さいので先に終わらせる。T-503・T-504・T-505 は触るファイルが重ならないので同時に振る（3 体）。T-502 は Blender が 1 つしか無いので 1 体だけで、T-503 と並行（T-503 は仮パーツで進められる）。
+
+T-551 と T-552 は触るファイルが重ならないので同時に振る（2 体）。Blender は 1 つしか無いので T-552〜T-554 は順番に 1 体ずつ。
 
 ---
 
-### T-501 見た目のカタログと型（shared）
+### T-551 カタログ・組み立て・画面の更新（shared・studio・ui）
 - 種類：logic
 - やること：
-  - `shared/src/guestLook.ts`：カタログ（`HAIR_IDS`・`TOP_IDS`・`HEAD_ACC_IDS`・`FACE_ACC_IDS`・`EAR_ACC_IDS`、パレット `HAIR_COLORS`・`TOP_COLORS`・`SKIN_COLORS`、`BUILD_SCALES`・`HEIGHT_SCALES`、各 ID の日本語ラベル）、`guestLookSchema`（zod、色番号はパレットの範囲内）、`DEFAULT_GUEST_LOOK`、`randomGuestLook(random: () => number)`
-  - `shared/src/protocol.ts`：`peerMessageSchema` に `guest:look`（`look: guestLookSchema`, `sentAt`）を追加
-- 触ってよいファイル：`shared/src/guestLook.ts`・`guestLook.test.ts`・`protocol.ts`・`protocol.test.ts`・`shared/src/index.ts`（あれば）
-- 完成の条件：`npm test -- guestLook protocol` が通り、`npm run lint && npm run typecheck` も通る。テストに：既定値がスキーマを通る／パレット外の番号・未知の ID・余計なキーは弾く／`randomGuestLook` が固定の乱数で決まった結果を返し、常にスキーマを通る
+  - `shared/src/guestLook.ts`：上の「カタログ」に合わせて ID・表示名・髪色を更新し、`HAND_ACC_IDS`・`HandAccId`・`HAND_ACC_LABELS`・スキーマの `handAcc`・既定値・`randomGuestLook` を足す
+  - `web/src/studio/guestAvatar.ts`：`HandAcc_<id>`（`Torso` の子）を必須ノードと `applyGuestLook` に足す。`hatLift` の反映（設計の要点）。仮パーツ（`createPlaceholderGuestParts`）も新しい ID 全部に作り直す（箱・球・円柱で、髪型ごとに形が違うと分かれば十分。仮の髪にも `userData.hatLift` を入れる）
+  - `web/src/ui/lookEditor.ts`：アクセサリーのタブに「手に持つもの」（`handAcc`）を足す
+  - 消した ID を使っているテストを新しい ID に直す（テストを消したり条件をゆるめたりはしない）
+- 触ってよいファイル：`shared/src/guestLook.ts`・`guestLook.test.ts`・`protocol.test.ts`、`web/src/studio/guestAvatar.ts`・`guestAvatar.test.ts`、`web/src/ui/lookEditor.ts`・`lookEditor.test.ts`、`web/src/app/lookStorage.test.ts`
+- 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。テストに：`handAcc` 無しの古い形はスキーマで弾かれる／`HandAcc_*` が 1 つでも無い glb は不足名入りのエラー／`HandAcc_*` は `Torso` の子／`applyGuestLook` を髪型を変えて 2 回呼ぶと、帽子のずれは後の髪の `hatLift` だけになる（足し算にならない）／`'none'` で手の小物が全部消える／エディタで手の小物を選ぶと `onChange` の look に入る
 - 依存：なし
 - 状態：ready
 
-### T-502 パーツモデル（Blender MCP）
+### T-552 ネタ髪型と帽子類（Blender MCP）
 - 種類：asset
 - やること：
-  - 徹子 V3 と同じ作風で、ゲスト用の素体＋全パーツを作る。ソースは `web/assets/GuestV1/`（`build_guest_parts.py`・`guest_parts.blend`・正面と 3/4 のプレビュー画像・README）
-  - `web/assets/GuestV1/export_guest_parts.py`：「設計の要点」のノード名・マテリアル名・原点（座面）・単位 m・Y-up に合わせて `web/public/models/guest-parts.glb` へ書き出す（V3 の `export_avatar.py` と同じ流れ。スケールも徹子と並んで違和感のない寸法に合わせる）
-  - ID は T-501 のカタログと完全に一致させる
+  - `web/assets/GuestV1/build_guest_parts.py` の髪型と帽子類を「カタログ」の ID に入れ替える（消す ID の関数は消す）。作風は今と同じ（徹子 V3 と同じローポリ・フラットシェーディング）。**正面のシルエットだけで髪型が見分けられること**を優先する。顔の窓（今の髪と同じ寸法）は全部の髪で開けておく
+  - 各髪オブジェクトにカスタムプロパティ `hatLift` を付け、`export_guest_parts.py` で extras が出るようにする（帽子類を `short` の位置からどれだけ上げれば髪に乗るか）
+  - `guest_parts.blend` を作り直し、`render_preview.py` で `preview_all.jpg` を出し直す（服・メガネ・手の小物はまだ古いままでよい）
+  - **glb はまだ書き出さない**（T-554 でまとめて書き出す）
+- 触ってよいファイル：`web/assets/GuestV1/**`（`web/public/models/guest-parts.glb` は触らない）
+- 完成の条件：README のコマンドで .blend が作り直せる。`preview_all.jpg` で 7 種の髪型と 5 種の帽子類が見え、帽子は各髪の上に乗っている（指示役が画像を見て判断）
+- 依存：なし（ID は上のカタログで確定済み）
+- 状態：ready
+
+### T-553 ネタメガネと手に持つもの（Blender MCP）
+- 種類：asset
+- やること：
+  - メガネを「カタログ」の ID に入れ替える（`FaceAnchor` のローカル座標・canonical face の cm。今の `glasses_common` の流儀に合わせる）。鼻メガネの鼻・ひげは顔の前に出す
+  - `HandAcc_<id>` を 5 種作る（親は `Torso`。膝の上で組んだ手に持たせる。マイクは立てて持つ、扇子は開いた状態など、正面のバストアップで何を持っているか分かる大きさ・向き）。`export_guest_parts.py` の階層組みにも足す
+  - `.blend` と `preview_all.jpg` を出し直す。glb はまだ書き出さない
+- 触ってよいファイル：`web/assets/GuestV1/**`（glb は触らない）
+- 完成の条件：README のコマンドで .blend が作り直せる。`preview_all.jpg` で 3 種のメガネと 5 種の手の小物が見分けられ、手の小物が手からはみ出しすぎていない（指示役が画像を見て判断）
+- 依存：T-552
+- 状態：pending
+
+### T-554 肩書き系の衣装と glb の書き出し（Blender MCP）
+- 種類：asset
+- やること：
+  - 服を「カタログ」の ID に入れ替える。色を変える部分は `TopMain`、それ以外は固定色のマテリアル。正面のバストアップで何の衣装か分かること（白衣の襟と胸ポケット、法被の襟の帯、紋付きの紋、ジャージの白いライン、タキシードの蝶ネクタイ、宇宙服の首のリング）
+  - `export_guest_parts.py` で `web/public/models/guest-parts.glb` を書き出す。T-502 と同じく、実 glb を一時テストで `loadGuestPartsTemplate`＋`createGuestAvatarFactory`＋`applyGuestLook` に通して確認する（一時テストは消す）。`hatLift` が `userData` に入っていることもそこで確認
+  - `preview_all.jpg`・`preview_front.jpg`・`preview_three_quarter.jpg` を出し直し、README の数（三角形数・ファイルサイズ）を更新
 - 触ってよいファイル：`web/assets/GuestV1/**`、`web/public/models/guest-parts.glb`
-- 完成の条件：書き出しスクリプトを Blender の `-b` で流すと glb ができる。T-503 の `loadGuestPartsTemplate` で検証してエラーが出ない（T-503 が先に終わっていれば）。三角形数の合計が徹子 V3 と同程度（目安 2 万以下）
-- 見た目の条件：全髪型・全服・アクセサリーを並べたプレビュー画像を人間が確認。徹子と並べて作風が揃っていること、髪が顔の窓を塞がないこと
-- 依存：T-501
+- 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。一時テストで全 ID のノードがそろっている。glb は 1.5MB 以内
+- 見た目の条件：指示役が `preview_all.jpg` で 7 種の服が見分けられるか判断。人間が確認：`/` のゲストのプレビューで各パーツを切り替える／寄りのカメラで帽子・手の小物が切れない／鼻メガネが顔の映像に合っている
+- 依存：T-553、T-551（一時テストに新しい `guestAvatar.ts` が要る）
 - 状態：pending
 
-### T-503 着せ替えアバターの組み立て（studio）
-- 種類：logic
-- やること：
-  - `web/src/studio/guestAvatar.ts`：
-    - `GUEST_PARTS_URL = '/models/guest-parts.glb'`、`loadGuestPartsTemplate(fetchFn, parse)`（`avatarModel.ts` と同じ「無い／壊れている」の方針。カタログの全 ID のノードと `Hair`/`TopMain`/`Skin` マテリアルを検証し、不足は名前を並べたエラー）
-    - `createPlaceholderGuestParts()`：glb が無いときの仮パーツ（同じノード名・マテリアル名。形は箱・球・円柱で、髪型ごとに形が違うことが分かれば十分）
-    - `createGuestAvatarFactory(template | null)`：複製時にマテリアルも複製する
-    - `applyGuestLook(avatar, look)`：表示の切り替え・色・`Torso` の X・Z スケール・ルートの一様スケール。何回呼んでも同じ結果（前の選択を消してから付ける）
-  - `web/src/studio/seats.ts`・`scene.ts`：`createStudioScene` の options を `createHostAvatar` / `createGuestAvatar` に分け、司会席とゲスト席で別の factory を使う（今は両席とも同じ factory）
-  - `web/src/studio/index.ts`：export を追加
-- 触ってよいファイル：`web/src/studio/guestAvatar.ts`・`guestAvatar.test.ts`・`seats.ts`・`scene.ts`・`index.ts`・`studio.test.ts`
-- 完成の条件：`npm test -- guestAvatar studio` が通り、`npm run lint && npm run typecheck && npm run build` も通る。テストに：404 → null／ノード不足 → 不足名入りのエラー／複製した 2 体の片方の色を変えてももう片方は変わらない／`applyGuestLook` を 2 回（違う髪型）呼ぶと髪が 1 つだけ見える／`'none'` でアクセサリーが全部消える／メガネが `FaceAnchor` の子
-- 依存：T-501
-- 状態：pending
-
-### T-504 着せ替えの画面と保存（ui）
-- 種類：ui
-- やること：
-  - `web/src/app/lookStorage.ts`：`loadGuestLook(storage)` / `saveGuestLook(storage, look)`。`Storage` を注入できる形に。読めない・壊れている・スキーマ不一致は既定値（`console.warn` に理由）
-  - `web/src/ui/lookEditor.ts`：パネルの描画と選択。カテゴリのタブ（髪型・髪色・服・服の色・アクセサリー・体型・肌）、選択肢（`textContent` のみ）、色見本、「おまかせ」。`mountLookEditor(root, { initial, onChange })` → `{ setVisible, getLook }`。main.ts には結線しない（T-506）
-  - `web/index.html`：パネルの要素と CSS（トップ画面の既存のトーンに合わせる。1280px 基準、Android で崩れない）
-- 触ってよいファイル：`web/src/app/lookStorage.ts`・`web/src/ui/lookEditor.ts` とそれぞれの `*.test.ts`、`web/index.html`
-- 完成の条件：`npm test -- lookStorage lookEditor` が通り、`npm run lint && npm run typecheck && npm run build` も通る。テストに：保存 → 読み込みで同じ値／壊れた JSON・未知の ID・キー無し → 既定値／選択肢をクリックすると `onChange` が新しい look で 1 回呼ばれる／「おまかせ」で全カテゴリが変わりうる
-- 見た目の条件：T-506 でまとめて確認
-- 依存：T-501
-- 状態：pending
-
-### T-505 `guest:look` の送受信
-- 種類：logic
-- やること：ゲストは DataChannel が開いた直後に `guest:look` を 1 回送る。司会は受けたら呼び出し側へ渡す（`startCall` の options に `onGuestLook?: (look) => void` を足すなど、既存の `guest:profile` の流し方に合わせる）。向きの検証（ゲスト→司会以外は捨てる）は受信側
-- 触ってよいファイル：`web/src/app/call.ts`・`callLogic.ts`・`callLogic.test.ts`・`showRunner.ts`・`showRunner.test.ts`
-- 完成の条件：`npm test -- callLogic showRunner` が通り、`npm run lint && npm run typecheck && npm run build` も通る。テストに：ゲストがチャネル open で 1 回送る／司会は送らない／司会が受けると `onGuestLook` が呼ばれる／ゲストが `guest:look` を受けても無視
-- 依存：T-501
-- 状態：pending
-
-### T-506 M5 統合
-- 種類：ui
-- やること（`web/src/main.ts`）：
-  - `guest-parts.glb` を `loadGuestPartsTemplate` で読み、司会席は徹子、ゲスト席は着せ替えアバターで `createStudioScene`
-  - プレビューを 2 体（徹子・着せ替え）持ち、トップの役割の選択で表示を切り替える。ゲストのときだけ `lookEditor` を出し、`onChange` で `applyGuestLook`＋`saveGuestLook`
-  - 起動時に `loadGuestLook(localStorage)` を自分のプレビューに反映
-  - 通話：自分がゲストなら自分の look をゲスト席へ。司会なら、ゲスト席は既定の見た目で始め `onGuestLook` で差し替え、相手が抜けたら既定に戻す
-- 触ってよいファイル：`web/src/main.ts`、`web/index.html`（結線に必要な最小限）
-- 完成の条件：`npm run lint && npm run typecheck && npm test && npm run build` が通る。`guest-parts.glb` が無い状態でも起動してコンソールにエラーが出ない
-- 見た目の条件：`/` を 1280px（指示役はカメラ無しで撮れるトップのゲスト選択＋パネルまで）。人間が確認：着せ替え → リロードで残っている／2 ウィンドウで司会側に相手の着せ替えが出る／メガネが顔の映像の上に正しく乗る／体型・背を変えても寄りのカメラで顔が切れない
-- 依存：T-503、T-504、T-505（T-502 の glb があればそれで、無ければ仮パーツで確認）
-- 状態：pending
-
-### T-507 docs 更新
-- 種類：logic
-- やること：`docs/SPEC.md`（2 章の決定事項・3 章のフロー 1〜2・6 章のアバター・8 章に M5 行・9 章）、`docs/TECH.md`（5.4 章に `guest:look`、8 章に「着せ替えパーツの約束」と保存）、`docs/wiki/`（`tech/` に `guest-parts-contract.md` を新規、`spec/studio-and-avatar.md`・`spec/screens.md`・`tech/datachannel-messages.md`・`milestones/roadmap.md`・`open-questions.md`・`log.md`）に「決まったこと」と T-501〜T-506 の結果を反映
+### T-555 docs 更新
+- 種類：docs
+- やること：TECH 8.3 のカタログの数、wiki の `tech/guest-parts-contract.md`（`HandAcc_*`・`hatLift`）、`spec/studio-and-avatar.md`、`milestones/roadmap.md`（M5.5・T-551〜T-555）、`log.md`、SPEC 8 章の表に M5.5 の行
 - 触ってよいファイル：`docs/**`
-- 完成の条件：`npm run lint` が通る
-- 依存：T-506
+- 完成の条件：`npm run lint` が通る。`grep -rn "cap\|beanie\|square_glasses\|sweater" docs/` で古い ID が残っていない
+- 依存：T-554
 - 状態：pending
