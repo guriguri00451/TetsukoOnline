@@ -102,3 +102,5 @@
 | 2026-12-19 | T-607 | Sonnet | - | dispatched | T-604 の統合で枠が空いたので起動 |
 | 2026-12-19 | T-606 | Sonnet | 1,2 | needs-human-review | showOverlay.ts を読んで確認（textContent のみ・名前テロップは OP 中だけ・花は出すたび pickFlowerColors）。統合後 lint/typecheck/test(691)/build 終了コード 0。ワーカーが本物の index.html の show ブロックを静的化して OP・4択・お題・ED を 1280px/375px で確認（375px は Chrome の最小幅で右が切れる）。実機は ?showSpeed=20 で通しを人間が確認 |
 | 2026-12-19 | T-605 | Sonnet | 1,2 | needs-human-review | lobbyScreen.ts の差分を確認（pickFlowerColors の呼び出しは waiting 分岐の 1 か所）。innerHTML はテストの DOM 組み立てのみ。統合後 lint/typecheck/test(693)/build 終了コード 0。index.html は T-604/606 と衝突なく自動マージ。気になる点：375px で着せ替えパネルがフォーム下部に重なる（元の配置のまま max-height 45% で緩和）→人間確認で重なりを見て、直すなら修正タスク。実機の待機画面は未確認 |
+| 2026-12-19 | T-607 | Sonnet | 1,2 | needs-human-review | 差分は record.css と index.html の自ブロックのみ・新しい生の色コード無し。統合後 lint/typecheck/test(693)/build 終了コード 0。ワーカーが hidden を解除した静的ページで 1280px/375px を確認。実機の収録フロー通しは人間 |
+| 2026-12-19 | T-608 | Sonnet | - | dispatched | T-604〜607 統合済みの orch/m6-2 から |
