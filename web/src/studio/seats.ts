@@ -1,4 +1,5 @@
 import { Group, type Object3D } from 'three';
+import type { AvatarFactory } from './avatarModel';
 import { createPlaceholderAvatar, GUEST_TORSO_COLOR, HOST_TORSO_COLOR } from './avatar';
 
 /** TECH 8.1：スタジオ側の「アバターを置く位置」の空ノード名 */
@@ -47,11 +48,14 @@ export interface SeatedAvatars {
 }
 
 /** 各席に色違いの仮アバターを座らせる。席ノードは findSeatNodes で名前から探す */
-export function seatAvatars(root: Object3D): SeatedAvatars {
+export function seatAvatars(
+  root: Object3D,
+  createAvatar: AvatarFactory = createPlaceholderAvatar,
+): SeatedAvatars {
   const seats = findSeatNodes(root);
-  const host = createPlaceholderAvatar({ torsoColor: HOST_TORSO_COLOR });
+  const host = createAvatar({ torsoColor: HOST_TORSO_COLOR });
   host.name = 'HostAvatar';
-  const guest = createPlaceholderAvatar({ torsoColor: GUEST_TORSO_COLOR });
+  const guest = createAvatar({ torsoColor: GUEST_TORSO_COLOR });
   guest.name = 'GuestAvatar';
   seats.host.add(host);
   seats.guest.add(guest);

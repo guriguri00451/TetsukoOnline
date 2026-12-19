@@ -7,6 +7,7 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
+import type { AvatarFactory } from './avatarModel';
 import { createCameraNodes, findCameraNodes, type CameraCut } from './cameras';
 import { createSeats, seatAvatars, type SeatedAvatars } from './seats';
 import { WIDE_SHOT } from './wide';
@@ -19,6 +20,8 @@ export { WIDE_SHOT };
 export interface StudioSceneOptions {
   /** true なら 2 席とアバター 2 体を置き、カメラを引きの 1 カットにする。省略時は従来どおり空のスタジオ */
   seated?: boolean;
+  /** 席のアバターの作り方。省略時は仮モデル（glb を読めたときは createAvatarFactory の結果を渡す） */
+  createAvatar?: AvatarFactory;
 }
 
 export interface StudioScene {
@@ -69,7 +72,7 @@ export function createStudioScene(
   if (options.seated) {
     seats = createSeats();
     scene.add(seats);
-    seatedAvatars = seatAvatars(seats);
+    seatedAvatars = seatAvatars(seats, options.createAvatar);
   }
   let cameraNodes: ReturnType<typeof findCameraNodes> | undefined;
   if (options.seated) {
