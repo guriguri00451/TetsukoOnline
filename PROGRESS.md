@@ -177,3 +177,4 @@
 | 2026-12-20 | I14-D2 | Sonnet | 1 | 完了 | 統合ブランチで lint・typecheck・test・build すべて 0。guest カット座標は cameras.ts が非公開のため定数に写しテストで照合（E1 以降で export 化を検討） |
 | 2026-12-20 | I14-A1 | Sonnet | 1 | 完了 | 手ボーン無し・レストは座り姿勢・HandAcc は Forearm_R の子・体型は Armature スケール。ボーン名は Thigh_L 形式。統合ブランチで全チェック 0。guest-parts.glb 本体は未更新（A2）。B1 とずれた点を B2 で直す |
 | 2026-12-20 | I14-B2 | Sonnet | 1 | 完了 | ボーン名を _L/_R に修正、Armature スケール＋Neck 逆スケールを実装。統合ブランチで全チェック 0 |
+| 2026-12-20 | I14-A2 | Sonnet | 1 | 完了 | glb 再生成（Walk 2.0s・SitDown 3.0s・Seated 4.0s、0.54MB）。法線なしだが元もフラットシェーディングで見た目は同じ想定（E2 で確認）。verify_rig.mjs・全チェック 0 |
