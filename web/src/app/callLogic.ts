@@ -4,6 +4,10 @@ import type { Role } from '../net/signalingState';
 import { encodePose, shouldSendPose } from './remotePose';
 import type { HeadTarget } from './headTarget';
 
+/** 通話中に相手が退出・切断して待機に戻ったときの通知（自分のスキップでは出さない） */
+export const PEER_LEFT_NOTICE = '相手が退出しました';
+export const PEER_LEFT_NOTICE_MS = 4000;
+
 export const AUDIO_PLAY_PROMPT = '画面をクリックすると相手の声が聞こえます';
 
 export type Seat = 'host' | 'guest';
@@ -79,7 +83,7 @@ export type CallEvent =
   | { type: 'stop' };
 
 /** 配列の順に実行すること（skip は leave → queue の順）。 */
-export type CallEffect = 'send-leave' | 'send-queue' | 'release-peer';
+export type CallEffect = 'send-leave' | 'send-queue' | 'release-peer' | 'notify-peer-left';
 
 export interface CallTransition {
   state: CallState;
@@ -129,7 +133,7 @@ function transitionByServerMessage(state: CallState, message: ServerMessage): Ca
       };
     case 'peer-left':
       if (state.phase !== 'in-call') return { state, effects: [] };
-      return { state: WAITING_STATE, effects: ['release-peer', 'send-queue'] };
+      return { state: WAITING_STATE, effects: ['release-peer', 'send-queue', 'notify-peer-left'] };
     default:
       return { state, effects: [] };
   }
