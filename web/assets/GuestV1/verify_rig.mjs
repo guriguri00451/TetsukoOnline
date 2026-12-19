@@ -5,6 +5,21 @@ import { readFileSync } from 'node:fs';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as THREE from 'three';
 
+const ANIMATED_BONES = [
+  'Hips',
+  'Spine',
+  'Neck',
+  'Thigh_L',
+  'Shin_L',
+  'Foot_L',
+  'Thigh_R',
+  'Shin_R',
+  'Foot_R',
+  'UpperArm_L',
+  'Forearm_L',
+  'UpperArm_R',
+  'Forearm_R',
+];
 const EXPECTED_BONES = [
   'Hips',
   'Spine',
@@ -108,8 +123,10 @@ const lift = root.getObjectByName('Hair_moriage')?.userData.hatLift;
 if (lift !== 1.05) problems.push(`Hair_moriage の hatLift が ${lift}`);
 
 // 体型の確認：Armature の X・Z スケールでスキンメッシュが太るか。Neck の逆スケールで頭が太らないか
-const bounds = (object) =>
-  new THREE.Box3().setFromObject(object, true).getSize(new THREE.Vector3());
+const bounds = (object, part = 'size') => {
+  const box = new THREE.Box3().setFromObject(object, true);
+  return part === 'min' ? box.min : box.getSize(new THREE.Vector3());
+};
 const before = bounds(root.getObjectByName('Top_tshirt'));
 const armature = root.getObjectByName('Armature');
 armature.scale.set(1.12, 1, 1.12);
@@ -129,6 +146,80 @@ console.log(
   `参考: Torso ノードに掛けた場合の幅 ${torsoScaled.x.toFixed(3)}（変わらなければスキンメッシュには効かない）`,
 );
 
+// ---- クリップ ----
+const EXPECTED_CLIPS = { Walk: 2.0, SitDown: 3.0, Seated: 4.0 };
+for (const [clipName, durationSec] of Object.entries(EXPECTED_CLIPS)) {
+  const clip = gltf.animations.find((candidate) => candidate.name === clipName);
+  if (!clip) {
+    problems.push(`クリップが無い: ${clipName}`);
+    continue;
+  }
+  if (Math.abs(clip.duration - durationSec) > 0.05)
+    problems.push(`${clipName} の長さが ${clip.duration}s（期待 ${durationSec}s）`);
+  const scaleTracks = clip.tracks.filter((track) => track.name.endsWith('.scale'));
+  if (scaleTracks.length > 0) problems.push(`${clipName} にスケールのトラックがある`);
+  const animatedBones = new Set(clip.tracks.map((track) => track.name.split('.')[0]));
+  for (const bone of ANIMATED_BONES)
+    if (!animatedBones.has(bone)) problems.push(`${clipName} に ${bone} のトラックが無い`);
+  console.log(`${clipName}: ${clip.duration.toFixed(2)}s, ${clip.tracks.length} トラック`);
+}
+const sizeKb = (buffer.byteLength / 1024).toFixed(0);
+console.log(`glb サイズ ${buffer.byteLength} バイト（${sizeKb}KB）`);
+if (buffer.byteLength > 1.5 * 1024 * 1024) problems.push('glb が 1.5MB を超えている');
+
+// ---- 床と姿勢の確認 ----
+const restMatrices = ANIMATED_BONES.flatMap(
+  (name) => root.getObjectByName(name).matrixWorld.elements,
+);
+const FLOOR_Y = root.getObjectByName('Armature').getWorldPosition(new THREE.Vector3()).y;
+const mixer = new THREE.AnimationMixer(root);
+const actions = Object.fromEntries(
+  gltf.animations.map((clip) => [clip.name, mixer.clipAction(clip)]),
+);
+const poseAt = (clipName, timeSec) => {
+  for (const action of Object.values(actions)) action.stop();
+  actions[clipName].play();
+  mixer.setTime(timeSec);
+  root.updateMatrixWorld(true);
+};
+const lowestY = () => bounds(root.getObjectByName('Bottom'), 'min').y;
+const FLOOR_TOLERANCE_M = 0.02;
+for (const [clipName, timeSec] of [
+  ['Walk', 0],
+  ['Walk', 0.25],
+  ['Walk', 0.5],
+  ['Walk', 0.75],
+  ['Walk', 1.0],
+  ['Walk', 1.5],
+  ['SitDown', 0],
+]) {
+  poseAt(clipName, timeSec);
+  const gap = lowestY() - FLOOR_Y;
+  if (Math.abs(gap) > FLOOR_TOLERANCE_M)
+    problems.push(`${clipName} ${timeSec}s で足が床から ${gap.toFixed(3)}m ずれている`);
+}
+// ボーンのワールド行列を並べたもの。つなぎ目で姿勢が飛ばないかを数値の差で比べる
+const POSE_TOLERANCE = 5e-3;
+const poseMatrices = () =>
+  ANIMATED_BONES.flatMap((name) => root.getObjectByName(name).matrixWorld.elements);
+const poseDifference = (left, right) =>
+  Math.max(...left.map((value, i) => Math.abs(value - right[i])));
+const expectSamePose = (description, left, right) => {
+  const difference = poseDifference(left, right);
+  if (difference > POSE_TOLERANCE) problems.push(`${description}（差 ${difference.toFixed(4)}）`);
+};
+poseAt('Walk', 0);
+const walkStart = poseMatrices();
+poseAt('Walk', EXPECTED_CLIPS.Walk - 0.001);
+expectSamePose('Walk の終端が始端とつながらない', poseMatrices(), walkStart);
+poseAt('SitDown', 0);
+expectSamePose('SitDown の始端が Walk の位相 0 と一致しない', poseMatrices(), walkStart);
+// SitDown の終端と Seated の先頭は、クリップ無しのノード位置（レスト）と一致する。three.js は time=duration で先頭へ戻すので 1ms 手前
+poseAt('Seated', 0);
+const seatedStart = poseMatrices();
+poseAt('SitDown', EXPECTED_CLIPS.SitDown - 0.001);
+expectSamePose('SitDown の終端が Seated の先頭と一致しない', poseMatrices(), seatedStart);
+expectSamePose('Seated の先頭がレスト姿勢と一致しない', seatedStart, restMatrices);
 console.log(`ボーン ${EXPECTED_BONES.length} 個、スキンメッシュ ${SKINNED.length} 個を確認`);
 if (problems.length) {
   console.error('NG:\n' + problems.join('\n'));

@@ -41,7 +41,7 @@ def side_point(point, side):
 # 座り姿勢（メッシュを作った姿勢）がレストポーズ。head は関節の位置で、書き出し後のノードの位置になる
 def bone_table():
     bones = [
-        ("Hips", None, Vector((0, -0.02, 0.50)), Vector((0, -0.02, 0.58)), 0.20),
+        ("Hips", None, Vector((0, -0.02, 0.50)), Vector((0, -0.02, 0.58)), 0.10),
         ("Spine", "Hips", Vector((0, 0.0, 0.58)), Vector((0, -0.03, 1.05)), 0.22),
         ("Neck", "Spine", Vector((0, -0.03, 1.05)), Vector((0, -0.03, 1.20)), 0.06),
         ("Head", "Neck", Vector((0, -0.03, 1.20)), Vector((0, -0.03, 1.40)), 0.0),
@@ -52,7 +52,7 @@ def bone_table():
         ankle = Vector((0.12 * side, -0.58, 0.09))
         toe = Vector((0.12 * side, -0.70, 0.035))
         bones += [
-            (f"Thigh_{suffix}", "Hips", hip, knee, 0.09),
+            (f"Thigh_{suffix}", "Hips", hip, knee, 0.12),
             (f"Shin_{suffix}", f"Thigh_{suffix}", knee, ankle, 0.07),
             (f"Foot_{suffix}", f"Shin_{suffix}", ankle, toe, 0.05),
             (f"UpperArm_{suffix}", "Spine", side_point(SHOULDER, side), side_point(ELBOW, side), 0.05),
