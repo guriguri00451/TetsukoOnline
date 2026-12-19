@@ -15,6 +15,7 @@ export interface LobbyScreen {
   introInput: HTMLInputElement;
   errors: HTMLElement;
   roleTabs: HTMLElement;
+  rolePanel: HTMLElement;
   guestFields: HTMLElement;
   startButton: HTMLButtonElement;
   waiting: HTMLElement;
@@ -39,6 +40,7 @@ export function getLobbyScreen(): LobbyScreen {
     introInput: requireElement<HTMLInputElement>('lobby-intro'),
     errors: requireElement('lobby-errors'),
     roleTabs: requireElement('preview-role'),
+    rolePanel: requireElement('lobby-panel'),
     guestFields: requireElement('lobby-guest-fields'),
     startButton: requireElement<HTMLButtonElement>('lobby-start'),
     waiting: requireElement('lobby-waiting'),
@@ -93,9 +95,30 @@ export function syncLobbyForm(
   });
   const isGuest = role === 'guest';
   screen.guestFields.hidden = !isGuest;
+  // 司会のときパネルの中身は全部隠れるので、空の tabpanel が残らないようパネルごと隠す
+  screen.rolePanel.hidden = !isGuest;
   // 表示は textContent のみ（入力由来ではない固定文だが、innerHTML は使わない方針）
   screen.errors.textContent = result.ok ? '' : result.errors.join('\n');
   screen.errors.hidden = result.ok;
   screen.startButton.disabled = isBusy || (isGuest && !result.ok);
   return result;
+}
+
+/**
+ * tablist の矢印キー・Home・End の移動先。対象外のキーは null（既定動作を邪魔しない）。
+ * 端では反対側へ回り込む（WAI-ARIA Tabs Pattern）。
+ */
+export function nextTabIndex(key: string, current: number, count: number): number | null {
+  switch (key) {
+    case 'ArrowRight':
+      return (current + 1) % count;
+    case 'ArrowLeft':
+      return (current - 1 + count) % count;
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+    default:
+      return null;
+  }
 }

@@ -82,7 +82,13 @@ import type { CameraCut } from './show/cameraDirector';
 import type { GuestProfile } from './ui/lobbyForm';
 import { loadGuestLook, saveGuestLook } from './app/lookStorage';
 import { mountLookEditor, type LookEditor } from './ui/lookEditor';
-import { getLobbyScreen, setLobbyState, syncLobbyForm, waitingMessage } from './ui/lobbyScreen';
+import {
+  getLobbyScreen,
+  nextTabIndex,
+  setLobbyState,
+  syncLobbyForm,
+  waitingMessage,
+} from './ui/lobbyScreen';
 
 const MIRROR_KEY = 'm';
 const RECORD_NOTICE_MS = 6000;
@@ -402,6 +408,8 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
     host: requireElement('preview-role-host', HTMLButtonElement),
     guest: requireElement('preview-role-guest', HTMLButtonElement),
   };
+  const rolePanel = requireElement('lobby-panel', HTMLElement);
+  const roleOrder: Role[] = ['host', 'guest'];
   let role: Role = 'host';
   let isVisible = false;
   const sync = (): void => {
@@ -410,7 +418,10 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
     options.lookEditor.setVisible(isVisible && role === 'guest');
     for (const key of ['host', 'guest'] as const) {
       toggleButtons[key].setAttribute('aria-selected', String(key === role));
+      // roving tabindex：Tab で入れるのは選択中のタブだけ
+      toggleButtons[key].tabIndex = key === role ? 0 : -1;
     }
+    rolePanel.setAttribute('aria-labelledby', `preview-role-${role}`);
   };
   const select = (next: Role): void => {
     role = next;
@@ -418,6 +429,15 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
   };
   toggleButtons.host.addEventListener('click', () => select('host'));
   toggleButtons.guest.addEventListener('click', () => select('guest'));
+  requireElement('preview-role', HTMLElement).addEventListener('keydown', (event) => {
+    const nextIndex = nextTabIndex(event.key, roleOrder.indexOf(role), roleOrder.length);
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const next = roleOrder[nextIndex]!;
+    // click 経由にして、入力欄の出し分け（roleTabs の click リスナー）も同じ経路で更新する
+    toggleButtons[next].click();
+    toggleButtons[next].focus();
+  });
   sync();
   return {
     getRole: () => role,

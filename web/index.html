@@ -40,12 +40,13 @@
             id="preview-role-guest"
             class="tk-button tk-button--secondary"
             aria-selected="false"
+            tabindex="-1"
             aria-controls="lobby-panel"
           >
             ゲスト
           </button>
         </div>
-        <div id="lobby-panel" role="tabpanel">
+        <div id="lobby-panel" role="tabpanel" aria-labelledby="preview-role-host" hidden>
           <fieldset id="lobby-guest-fields" hidden>
             <legend>ゲストのプロフィール</legend>
             <label>呼び名（必須・20文字まで）<input type="text" id="lobby-name" /></label>
