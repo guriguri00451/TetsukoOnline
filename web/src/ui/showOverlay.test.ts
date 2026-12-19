@@ -27,27 +27,25 @@ describe('formatRemaining', () => {
 
 describe('buildCueText', () => {
   it('全項目あれば肩書き・呼び名・紹介を全部入れる', () => {
-    expect(buildCueText({ name: 'たろう', title: '大学生', intro: '趣味は釣りです' })).toBe(
-      '本日のゲストは、大学生のたろうさん。趣味は釣りです',
+    expect(buildCueText({ name: 'たろう', title: '大学生', intro: '趣味は釣り' })).toBe(
+      '大学生のたろうです。趣味は釣りだそうです。',
     );
   });
 
   it('肩書きが空なら「の」ごと省く', () => {
-    expect(buildCueText({ name: 'たろう', title: '', intro: '趣味は釣りです' })).toBe(
-      '本日のゲストは、たろうさん。趣味は釣りです',
+    expect(buildCueText({ name: 'たろう', title: '', intro: '趣味は釣り' })).toBe(
+      'たろうです。趣味は釣りだそうです。',
     );
   });
 
-  it('紹介が空なら末尾を省く', () => {
+  it('紹介が空なら「だそうです」ごと省く', () => {
     expect(buildCueText({ name: 'たろう', title: '大学生', intro: '' })).toBe(
-      '本日のゲストは、大学生のたろうさん。',
+      '大学生のたろうです。',
     );
   });
 
   it('呼び名だけでも文になる', () => {
-    expect(buildCueText({ name: 'たろう', title: '', intro: '' })).toBe(
-      '本日のゲストは、たろうさん。',
-    );
+    expect(buildCueText({ name: 'たろう', title: '', intro: '' })).toBe('たろうです。');
   });
 
   it('未受信なら受信中の文言', () => {
