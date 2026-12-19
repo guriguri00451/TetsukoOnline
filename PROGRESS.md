@@ -136,3 +136,4 @@
 | 2026-12-19 | I7-06 | Sonnet | 1 | completed | 取得→404/glb 判定→parse→エラー整形を glbLoader.ts の loadOptionalGlb/validateLoadedGlb に集約。公開 API（isGlb 等）と文言は維持、既存テスト無変更。GLTFLoader の生成は main.ts にあるため対象外（Issue の「3 箇所のローダー」は取得・検証の重複と解釈）。統合後 test(複数)/build 0 |
 | 2026-12-19 | I7-01 | Sonnet | 1,2 | needs-human-review | M キーの鏡反転を body クラス（is-flipped、純関数 toggleMirrorFlip）に統一、生の色コードを tokens.css へ、record.css の 56px をトークン計算に、狭幅(720px 以下)で OP タイトルを状態表示の下へ。指示役が本編 375px のスクショを確認：OP タイトルと収録表示は重ならない（開発専用ボタン「次のパートへ」が重なるのは範囲外）。is-mirror は鏡枠の表示も兼ねるため別クラス is-flipped を採用。統合後 test(748)/build 0 |
 | 2026-12-19 | I7-02 | Sonnet | - | dispatched | I7-01 統合後から |
+| 2026-12-19 | I7-02 | Sonnet | 1 | 差し戻し(1回目) | frameAlpha/smoothstep の共通化は合格。ただし相手側アバター（callStage.stepRemote）の補間が dt 未対応のままで、m-4 の「30/60/120Hz で一定」を満たさない。dt を渡すよう指示 |
