@@ -44,6 +44,8 @@ export class FaceUnwrapper {
   readonly canvas: HTMLCanvasElement;
   private readonly gl: WebGLRenderingContext;
   private readonly program: WebGLProgram;
+  private readonly uvBuffer: WebGLBuffer;
+  private readonly indexBuffer: WebGLBuffer;
   private readonly texcoordBuffer: WebGLBuffer;
   private readonly videoTexture: WebGLTexture;
   private readonly texcoords = new Float32Array(FACE_MESH_VERTEX_COUNT * 2);
@@ -63,19 +65,28 @@ export class FaceUnwrapper {
 
     const program = gl.createProgram();
     if (program === null) throw new Error('failed to create WebGL program');
-    gl.attachShader(program, compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER));
-    gl.attachShader(program, compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER));
+    const vertexShader = compileShader(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+    const fragmentShader = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+    gl.attachShader(program, vertexShader);
+    gl.attachShader(program, fragmentShader);
     gl.linkProgram(program);
+    // WHY: リンク後のシェーダはプログラムが保持するので不要。成否に関わらずここで解放する。
+    gl.deleteShader(vertexShader);
+    gl.deleteShader(fragmentShader);
     if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true) {
-      throw new Error(`program link failed: ${gl.getProgramInfoLog(program) ?? ''}`);
+      const log = gl.getProgramInfoLog(program) ?? '';
+      gl.deleteProgram(program);
+      throw new Error(`program link failed: ${log}`);
     }
     this.program = program;
     gl.useProgram(program);
 
     // UV とインデックスは固定なので初期化時に 1 回だけ転送する
     const uvData = new Float32Array(canonicalFace.uvs.flatMap(([u, v]) => [u, v]));
-    this.bindAttribute('aUv', uvData, gl.STATIC_DRAW);
+    this.uvBuffer = this.bindAttribute('aUv', uvData, gl.STATIC_DRAW);
     const indexBuffer = gl.createBuffer();
+    if (indexBuffer === null) throw new Error('failed to create index buffer');
+    this.indexBuffer = indexBuffer;
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(canonicalFace.indices), gl.STATIC_DRAW);
 
@@ -129,6 +140,8 @@ export class FaceUnwrapper {
     const gl = this.gl;
     gl.deleteTexture(this.videoTexture);
     gl.deleteBuffer(this.texcoordBuffer);
+    gl.deleteBuffer(this.uvBuffer);
+    gl.deleteBuffer(this.indexBuffer);
     gl.deleteProgram(this.program);
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
