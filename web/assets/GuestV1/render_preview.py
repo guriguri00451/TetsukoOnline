@@ -75,11 +75,34 @@ def stand_in_face(coll, offset):
          bpy.data.materials["HairTie"])
 
 
+# 実機では TopMain の色をプレイヤーが選ぶ。プレビューでは衣装ごとに「らしい色」で見せる
+TOP_PREVIEW_COLORS = {
+    "tshirt": "#3f7f8f", "labcoat": "#f2f2ee", "happi": "#c0392b", "montsuki": "#1d1d24",
+    "jersey": "#2d5fa8", "tuxedo": "#1d1d24", "spacesuit": "#d9dde2",
+}
+
+
+def tint_top(obj, top):
+    base = bpy.data.materials["TopMain"]
+    tinted = base.copy()
+    tinted.name = f"TopMain_pv_{top}"
+    bsdf = next(n for n in tinted.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    rgb = [c / 255 for c in bytes.fromhex(TOP_PREVIEW_COLORS[top].lstrip("#"))]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    bsdf.inputs["Base Color"].default_value = (*linear, 1.0)
+    for index, slot in enumerate(obj.material_slots):
+        if slot.material == base:
+            slot.link = "OBJECT"
+            slot.material = tinted
+
+
 def assemble(coll, offset, hair="short", top="tshirt", head=None, face=None, ear=None, hand=None):
     offset = Vector(offset)
     parts = ["Body", "Bottom", f"Top_{top}", f"Hair_{hair}"]
     for name in parts:
-        copy_part(name, coll, offset)
+        obj = copy_part(name, coll, offset)
+        if name.startswith("Top_"):
+            tint_top(obj, top)
     if head:
         # 帽子類は short の位置が基準。髪の hatLift だけ上げて乗せる（アプリの applyGuestLook と同じ）
         lift = bpy.data.objects[f"Hair_{hair}"].get("hatLift", 0.0)
@@ -165,7 +188,7 @@ def main():
 
     hairs = ["short", "afro", "regent", "chonmage", "mohawk", "moriage", "bald"]
     hats = ["silkhat", "crown", "hardhat", "catears", "partyhat"]
-    tops = ["tshirt", "shirt", "sweater", "jacket"]
+    tops = ["tshirt", "labcoat", "happi", "montsuki", "jersey", "tuxedo", "spacesuit"]
     # 1 行目：髪 7 種＋徹子
     for i, hair in enumerate(hairs):
         assemble(coll, (i * CELL_W, 0, 0), hair=hair, top="tshirt")
@@ -182,7 +205,7 @@ def main():
     combos = [("afro", "silkhat"), ("regent", "crown"), ("chonmage", "hardhat"), ("mohawk", "catears"),
               ("moriage", "partyhat"), ("bald", "silkhat"), ("afro", "crown")]
     for i, (hair, hat) in enumerate(combos):
-        assemble(coll, (i * CELL_W, 0, -3 * CELL_H), hair=hair, top="shirt", head=hat)
+        assemble(coll, (i * CELL_W, 0, -3 * CELL_H), hair=hair, top="tuxedo", head=hat)
     # 5 行目：手に持つもの 5 種＋イヤリング 2 種
     for i, hand in enumerate(["bouquet", "sensu", "mic", "temiyage", "bear"]):
         assemble(coll, (i * CELL_W, 0, -4 * CELL_H), hair="short", top="tshirt", hand=hand)
@@ -191,7 +214,7 @@ def main():
 
     # 徹子と並べた比較（正面・3/4）。ほかの絵と重ならないよう下の方に置く
     pair_z = -20.0
-    assemble(coll, (0, 0, pair_z), hair="short", top="jacket", face="round_glasses", ear="hoop", hand="bouquet")
+    assemble(coll, (0, 0, pair_z), hair="short", top="labcoat", face="round_glasses", ear="hoop", hand="bouquet")
     add_tetsuko_reference(coll, (1.4, 0, pair_z))
     for name, yaw in (("front", 0), ("three_quarter", 32)):
         shoot(cam, f"{OUT_DIR}/preview_{name}.jpg", (0.7, 0, pair_z + 1.0), 4.4, yaw, 1600, 1000)
