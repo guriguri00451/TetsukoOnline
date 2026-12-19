@@ -64,6 +64,15 @@ function closeUpEye(face: Vector3, seat: SeatPlacement): Vector3 {
 }
 
 /**
+ * 身長変更などで顔の位置が動いたあと、CamGuest を新しい顔に向けて置き直す。
+ * CamWide / CamHost は触らない。facePosition は FaceAnchor のワールド位置
+ */
+export function retargetGuestCamera(rig: Object3D, facePosition: Vector3): void {
+  const { guest } = findCameraNodes(rig);
+  placeLookingAt(guest, closeUpEye(facePosition, SEAT_LAYOUT.guest), facePosition);
+}
+
+/**
  * 空ノードのカメラ 3 つ。CamWide は引きの固定カット（WIDE_SHOT）と同じ位置・向き。
  * 寄りの 2 つは faces の顔を狙う。顔の高さはアバターのモデルで違うので、実際の FaceAnchor の位置を渡す。
  * 省略時は仮モデルの寸法から見込む
