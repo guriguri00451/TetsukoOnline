@@ -1,4 +1,6 @@
 import type { PeerMessage, Role } from '@tetsuko/shared';
+import { CAPTION_COLORS } from './captionStyle';
+import type { Caption } from '../show/script';
 import type { SegmentKind } from '../show/timeline';
 
 // 仮の番組名・ロゴ。差し替えはここ 1 か所
@@ -23,6 +25,8 @@ export interface ShowOverlayState {
   /** 選択中の 4 択。選択中でなければ空 */
   topicChoices: readonly { id: string; text: string }[];
   choiceRemainingMs: number;
+  /** いま出す字幕。台本のない区間は null */
+  caption: Caption | null;
 }
 
 export interface ShowOverlay {
@@ -39,6 +43,7 @@ export interface ShowOverlay {
   choicePrompt: HTMLElement;
   choiceList: HTMLElement;
   ending: HTMLElement;
+  caption: HTMLElement;
 }
 
 /**
@@ -87,6 +92,7 @@ export function getShowOverlay(): ShowOverlay {
     choicePrompt: requireElement('show-choice-prompt'),
     choiceList: requireElement('show-choice-list'),
     ending: requireElement('show-ending'),
+    caption: requireElement('show-caption'),
   };
 }
 
@@ -164,6 +170,24 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
   renderChoices(overlay, state);
 
   overlay.ending.hidden = state.kind !== 'ending';
+
+  renderCaption(overlay, state.caption);
+}
+
+/** 行ごとに span を作り、帯を文字幅ぴったりにする。textContent だけで入れる（紹介文は相手の入力） */
+function renderCaption(overlay: ShowOverlay, caption: Caption | null): void {
+  const key = caption ? `${caption.speaker}\n${caption.rows.join('\n')}` : '';
+  if (overlay.caption.dataset.key === key) return;
+  overlay.caption.dataset.key = key;
+  overlay.caption.hidden = caption === null;
+  overlay.caption.replaceChildren(
+    ...(caption?.rows ?? []).map((row) => {
+      const element = document.createElement('span');
+      element.textContent = row;
+      element.style.color = CAPTION_COLORS[caption?.speaker ?? 'narration'];
+      return element;
+    }),
+  );
 }
 
 export function hideShowOverlay(overlay: ShowOverlay): void {

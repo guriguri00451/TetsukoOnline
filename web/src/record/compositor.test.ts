@@ -58,6 +58,7 @@ function createFakeCanvas(): {
   const context = {
     fillRect: () => undefined,
     fillText: (text: string) => texts.push(text),
+    strokeText: () => undefined,
     drawImage: () => {
       drawCount += 1;
     },
@@ -77,6 +78,7 @@ const baseState: ShowOverlayState = {
   topicText: null,
   topicChoices: [{ id: 'a', text: '選択肢A' }],
   choiceRemainingMs: 5000,
+  caption: null,
 };
 
 function drawWith(state: ShowOverlayState | null): { texts: string[]; drawCount: () => number } {
@@ -85,6 +87,16 @@ function drawWith(state: ShowOverlayState | null): { texts: string[]; drawCount:
   new RecordingCompositor(fake.canvas).draw(source, state);
   return fake;
 }
+
+describe('RecordingCompositor.draw の字幕', () => {
+  it('字幕の行を 1 行ずつ描く', () => {
+    const { texts } = drawWith({
+      ...baseState,
+      caption: { speaker: 'host', rows: ['一行目', '二行目'] },
+    });
+    expect(texts).toEqual(expect.arrayContaining(['一行目', '二行目']));
+  });
+});
 
 describe('RecordingCompositor.draw', () => {
   it('canvas を 1280×720 にする', () => {

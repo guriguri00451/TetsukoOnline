@@ -60,6 +60,7 @@ import {
   onTopicChoose,
   renderShowOverlay,
 } from './ui/showOverlay';
+import { createSpeechNarrator } from './show/speech';
 import { PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS, type CallState } from './app/callLogic';
 import { detectBrowserSupport } from './app/browserSupport';
 import { describeCameraError } from './app/cameraError';
@@ -628,6 +629,10 @@ function createSession(options: SessionOptions): Session {
     options.stage.setRemoteVideoActive(false);
   };
 
+  const speechNarrator = createSpeechNarrator(
+    typeof speechSynthesis === 'undefined' ? undefined : speechSynthesis,
+  );
+
   const createRunner = (role: Role, assets: ShowAssets): ShowRunner =>
     new ShowRunner({
       role,
@@ -638,6 +643,7 @@ function createSession(options: SessionOptions): Session {
       ownProfile: role === 'guest' ? guestProfile : null,
       outputs: {
         media: assets.media,
+        speech: speechNarrator,
         scene: options.studio,
         overlay: {
           render: (state) => {

@@ -67,8 +67,9 @@ export function createStudioScene(
       camera.position.set(...WIDE_SHOT.position);
       camera.lookAt(...WIDE_SHOT.target);
     } else {
-      camera.position.set(0, 0.95, 1.6);
-      camera.lookAt(0, 0.7, 0);
+      // 待機画面のプレビュー。頭から腰まで全体が入るよう、FOV 30° で高さ約 1.9m が映る距離まで引く
+      camera.position.set(0, 0.8, 3.4);
+      camera.lookAt(0, 0.55, 0);
     }
   };
   aimCamera(options.seated === true);

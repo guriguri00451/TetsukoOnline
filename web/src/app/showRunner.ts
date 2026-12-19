@@ -9,9 +9,11 @@ import {
   type ShowEvent,
   type ShowState,
 } from '../show/showController';
-import type { TimelineSegment } from '../show/timeline';
+import { buildOpeningScript, captionFor, findActiveLine, type ScriptLine } from '../show/script';
+import type { SpeechNarrator } from '../show/speech';
+import type { SegmentKind, TimelineSegment } from '../show/timeline';
 import { findTopic, TOPIC_CHOICE_MS, type Topic } from '../show/topics';
-import type { ShowOverlayState } from '../ui/showOverlay';
+import { buildCueText, type ShowOverlayState } from '../ui/showOverlay';
 
 export const MIN_SHOW_SPEED = 1;
 export const MAX_SHOW_SPEED = 60;
@@ -31,6 +33,8 @@ export function parseShowSpeed(value: string | null, isDev: boolean): number {
 export interface ShowOutputs {
   media: { play: (key: MediaKey) => void; stopAll: () => void };
   scene: { setCameraCut: (cut: CameraCut) => void };
+  /** 省略時は読み上げなし（字幕だけ） */
+  speech?: SpeechNarrator;
   overlay: { render: (state: ShowOverlayState) => void; hide: () => void };
   /** 送れなかった（チャネルが開いていない）ときは false */
   send: (message: PeerMessage) => boolean;
@@ -100,6 +104,7 @@ export class ShowRunner {
   /** スキップ・相手の退出・トップへ戻るとき。以降は次の start まで古いメッセージを無視する */
   reset(): void {
     this.dispatch({ type: 'reset' });
+    this.options.outputs.speech?.cancel();
     this.options.outputs.overlay.hide();
   }
 
@@ -176,6 +181,10 @@ export class ShowRunner {
         : null;
     const isChoosing = isTopicSegment && state.topic !== null && state.topic.chosenId === null;
     const topicChoices = isChoosing ? this.resolveChoices(state.topic?.choiceIds ?? []) : [];
+    const script = this.scriptFor(segment.kind, state.guestProfile);
+    const elapsedMs = segment.durationMs - this.segmentRemainingMs(nowMs);
+    const activeLine = findActiveLine(script, elapsedMs);
+    outputs.speech?.sync(activeLine);
     outputs.overlay.render({
       kind: segment.kind,
       label: segment.label,
@@ -186,10 +195,17 @@ export class ShowRunner {
       canSkip: (this.options.canSkip ?? false) && state.role === 'host',
       topicText,
       topicChoices,
+      caption: activeLine ? captionFor(activeLine, elapsedMs) : null,
       choiceRemainingMs: isChoosing
         ? Math.max(0, TOPIC_CHOICE_MS - (segment.durationMs - this.segmentRemainingMs(nowMs)))
         : 0,
     });
+  }
+
+  /** パートごとの台本。いまはオープニングだけ。ゲスト情報が未着の間は紹介文を含めない */
+  private scriptFor(kind: SegmentKind, profile: GuestProfile | null): ScriptLine[] {
+    if (kind !== 'opening') return [];
+    return buildOpeningScript(profile ? buildCueText(profile) : null);
   }
 
   /** 未知の ID（相手の topics.json との食い違い）は黙って落とさず警告する */
