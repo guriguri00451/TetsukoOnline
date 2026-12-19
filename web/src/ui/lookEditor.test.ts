@@ -21,22 +21,32 @@ describe('mountLookEditor', () => {
     const onChange = vi.fn();
     mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange });
 
-    findButton('ボブ').click();
+    findButton('アフロ').click();
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_GUEST_LOOK, hair: 'bob' });
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_GUEST_LOOK, hair: 'afro' });
   });
 
   it('getLook reflects the selection', () => {
     const editor = mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange: () => {} });
-    findButton('ボブ').click();
-    expect(editor.getLook().hair).toBe('bob');
+    findButton('アフロ').click();
+    expect(editor.getLook().hair).toBe('afro');
+  });
+
+  it('puts the chosen hand accessory into the look passed to onChange', () => {
+    const onChange = vi.fn();
+    mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange });
+
+    findButton('アクセサリー').click();
+    findButton('マイク').click();
+
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_GUEST_LOOK, handAcc: 'mic' });
   });
 
   it('does not call onChange when the selected option is clicked again', () => {
     const onChange = vi.fn();
     mountLookEditor(root, { initial: DEFAULT_GUEST_LOOK, onChange });
-    findButton('ショート').click();
+    findButton('ふつう').click();
     expect(onChange).not.toHaveBeenCalled();
   });
 

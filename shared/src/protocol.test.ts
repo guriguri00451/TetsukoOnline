@@ -351,7 +351,7 @@ describe('parsePeerMessage guest:look', () => {
   });
 
   it('rejects an unknown id or a color index outside the palette', () => {
-    expect(ok({ ...look, look: { ...DEFAULT_GUEST_LOOK, hair: 'mohawk' } })).toBe(false);
+    expect(ok({ ...look, look: { ...DEFAULT_GUEST_LOOK, hair: 'pompadour' } })).toBe(false);
     expect(ok({ ...look, look: { ...DEFAULT_GUEST_LOOK, skin: 99 } })).toBe(false);
   });
 

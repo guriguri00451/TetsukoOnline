@@ -11,14 +11,15 @@ function createMemoryStorage(initial: Record<string, string> = {}) {
 }
 
 const customLook: GuestLook = {
-  hair: 'curly',
+  hair: 'mohawk',
   hairColor: 3,
-  top: 'jacket',
+  top: 'tuxedo',
   topColor: 9,
   skin: 5,
-  headAcc: 'cap',
+  headAcc: 'crown',
   faceAcc: 'round_glasses',
   earAcc: 'stud',
+  handAcc: 'bear',
   build: 2,
   height: 0,
 };
@@ -48,7 +49,7 @@ describe('lookStorage', () => {
   });
 
   it('returns the default and warns for an unknown id', () => {
-    const stale = JSON.stringify({ ...customLook, hair: 'mohawk' });
+    const stale = JSON.stringify({ ...customLook, hair: 'pompadour' });
     const storage = createMemoryStorage({ [GUEST_LOOK_STORAGE_KEY]: stale });
     expect(loadGuestLook(storage)).toEqual(DEFAULT_GUEST_LOOK);
     expect(console.warn).toHaveBeenCalledTimes(1);
