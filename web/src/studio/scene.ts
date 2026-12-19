@@ -10,7 +10,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { AvatarFactory } from './avatarModel';
-import { createCameraNodes, findCameraNodes, type CameraCut } from './cameras';
+import { createCameraNodes, findCameraNodes, retargetGuestCamera, type CameraCut } from './cameras';
 import { findRequiredNodes } from './nodes';
 import { createSeats, seatAvatars, type SeatedAvatars } from './seats';
 import { WIDE_SHOT } from './wide';
@@ -44,6 +44,8 @@ export interface StudioScene {
   setSeatsVisible(isVisible: boolean): void;
   /** seated: true のときだけ使える。テレビのカットなので補間せず、ノードのワールド位置・向きへ即座に切り替える */
   setCameraCut(cut: CameraCut): void;
+  /** seated: true のときだけ使える。ゲスト席の見た目（身長）を変えた後に呼び、CamGuest を新しい顔の位置へ置き直す */
+  refreshGuestCamera(): void;
   resize(width: number, height: number): void;
   render(): void;
   dispose(): void;
@@ -96,6 +98,8 @@ export function createStudioScene(
     });
   }
   let cameraNodes: ReturnType<typeof findCameraNodes> | undefined;
+  let cameraRig: Group | undefined;
+  let currentCut: CameraCut | undefined;
   if (seatedAvatars) {
     // 顔の高さはアバターのモデルで違うので、座らせた後の実際の FaceAnchor を狙う
     scene.updateMatrixWorld(true);
@@ -104,15 +108,25 @@ export function createStudioScene(
       guest: faceAnchorPosition(seatedAvatars.guest),
     });
     scene.add(rig);
+    cameraRig = rig;
     cameraNodes = findCameraNodes(rig);
   }
   const setCameraCut = (cut: CameraCut): void => {
     if (cameraNodes === undefined)
       throw new Error('seated: true で作ったスタジオでだけカットを切り替えられます');
+    currentCut = cut;
     const node = cameraNodes[cut];
     node.updateWorldMatrix(true, false);
     node.getWorldPosition(camera.position);
     node.getWorldQuaternion(camera.quaternion);
+  };
+  const refreshGuestCamera = (): void => {
+    if (cameraRig === undefined || seatedAvatars === undefined)
+      throw new Error('seated: true で作ったスタジオでだけゲストカメラを更新できます');
+    scene.updateMatrixWorld(true);
+    retargetGuestCamera(cameraRig, faceAnchorPosition(seatedAvatars.guest));
+    // 今ゲストのカットを映している最中なら、映像にもすぐ反映する
+    if (currentCut === 'guest') setCameraCut('guest');
   };
   const setSeatsVisible = (isVisible: boolean): void => {
     if (seats === undefined)
@@ -138,6 +152,7 @@ export function createStudioScene(
     camera,
     setSeatsVisible,
     setCameraCut,
+    refreshGuestCamera,
     resize,
     render: () => renderer.render(scene, camera),
     dispose: () => renderer.dispose(),

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PeerMessage } from '@tetsuko/shared';
 import { ConsentFlow, type ConsentUi } from './consentFlow';
 
-function setup(role: 'host' | 'guest') {
+function setup(role: 'host' | 'guest', now?: () => number) {
   const order: string[] = [];
   let onAnswer: (accepted: boolean) => void = () => undefined;
   const ui: ConsentUi = {
@@ -18,11 +18,20 @@ function setup(role: 'host' | 'guest') {
     return true;
   });
   const onDecided = vi.fn((isRecording: boolean) => order.push(`decided:${isRecording}`));
-  const flow = new ConsentFlow({ role, ui, send, onDecided });
+  const flow = new ConsentFlow({ role, ui, send, onDecided, now });
   return { flow, ui, send, onDecided, order, answer: (accepted: boolean) => onAnswer(accepted) };
 }
 
 describe('ConsentFlow', () => {
+  it('回答イベントの nowMs は注入した時刻になる', () => {
+    const { flow, answer, send } = setup('guest', () => 4321);
+    flow.start(0);
+    answer(true);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'rec:consent', sentAt: 4321 }),
+    );
+  });
+
   it('start でダイアログを出し asking になる', () => {
     const { flow, ui } = setup('guest');
     flow.start(0);

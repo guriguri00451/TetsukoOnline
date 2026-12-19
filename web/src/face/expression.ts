@@ -1,4 +1,5 @@
 import type { CanonicalFace } from './canonicalFace';
+import { smoothstep } from './math';
 
 type Positions = CanonicalFace['positions'];
 
@@ -73,11 +74,6 @@ export const PUCKER_RADIUS_CM = 3.5;
  * WHY: 口の中心の頂点（口角から約 2.65cm）に効かないようにして、口の中央は動かさない
  */
 export const SMILE_RADIUS_CM = 2.5;
-
-function smoothstep(edge0: number, edge1: number, value: number): number {
-  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
 
 /** 距離 0 で 1、radius で 0 になる重み */
 function proximityWeight(distance: number, radiusCm: number): number {

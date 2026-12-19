@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { ShowOverlayState } from '../ui/showOverlay';
+import { ENDING_TEXT, type ShowOverlayState } from '../ui/showOverlay';
 import {
   coverRect,
   RECORD_HEIGHT,
   RECORD_WIDTH,
+  readTelopStyle,
   RecordingCompositor,
   wrapText,
 } from './compositor';
@@ -57,6 +58,10 @@ function createFakeCanvas(): {
   let drawCount = 0;
   const context = {
     fillRect: () => undefined,
+    beginPath: () => undefined,
+    roundRect: () => undefined,
+    fill: () => undefined,
+    stroke: () => undefined,
     fillText: (text: string) => texts.push(text),
     drawImage: () => {
       drawCount += 1;
@@ -129,6 +134,19 @@ describe('RecordingCompositor.draw', () => {
 
   it('エンディングでは謝辞を描く', () => {
     const { texts } = drawWith({ ...baseState, kind: 'ending', label: 'エンディング' });
-    expect(texts).toContain('ご出演ありがとうございました');
+    expect(texts).toContain(ENDING_TEXT);
+  });
+});
+
+describe('readTelopStyle', () => {
+  it('トークンが読めたときはその値を返す', () => {
+    const style = readTelopStyle((name) => (name === '--tetsuko-ink' ? ' #123456 ' : ''));
+    expect(style.ink).toBe('#123456');
+  });
+
+  it('トークンが空のときはフォールバック値を返す', () => {
+    const style = readTelopStyle(() => '');
+    expect(style.fontTitle).toContain('Mincho');
+    expect(style.ink).not.toBe('');
   });
 });

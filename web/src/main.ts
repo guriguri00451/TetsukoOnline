@@ -1,3 +1,4 @@
+import { FLIP_CLASS, toggleMirrorFlip } from './app/mirrorFlip';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/lobby.css';
@@ -19,6 +20,7 @@ import {
 } from './app/headTarget';
 import { LOST_EXPRESSION, stepExpression } from './app/expression';
 import type { ExpressionWeights } from './face/expression';
+import { REFERENCE_FRAME_MS } from './face/math';
 import { FaceTracker } from './face/tracker';
 import { FaceUnwrapper } from './face/unwrap';
 import {
@@ -70,18 +72,25 @@ import {
 import { PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS, type CallState } from './app/callLogic';
 import { detectBrowserSupport } from './app/browserSupport';
 import { describeCameraError } from './app/cameraError';
+import { releaseCameraStream } from './app/cameraStream';
 import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from './ui/entryScreens';
 import { createCallStage, type CallStage } from './app/callStage';
 import { parsePoseDelay } from './app/remotePose';
 import { MIC_CONSTRAINTS } from './net/peer';
-import { FpsCounter, formatDebugText } from './ui/debugOverlay';
+import { FpsCounter, formatDebugText, shouldShowDebug } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
 import { DEFAULT_GUEST_LOOK, type GuestLook, type Role } from '@tetsuko/shared';
 import type { CameraCut } from './show/cameraDirector';
 import type { GuestProfile } from './ui/lobbyForm';
-import { loadGuestLook, saveGuestLook } from './app/lookStorage';
+import { getLookStorage, loadGuestLook, saveGuestLook } from './app/lookStorage';
 import { mountLookEditor, type LookEditor } from './ui/lookEditor';
-import { getLobbyScreen, setLobbyState, syncLobbyForm, waitingMessage } from './ui/lobbyScreen';
+import {
+  getLobbyScreen,
+  nextTabIndex,
+  setLobbyState,
+  syncLobbyForm,
+  waitingMessage,
+} from './ui/lobbyScreen';
 
 const MIRROR_KEY = 'm';
 const RECORD_NOTICE_MS = 6000;
@@ -134,6 +143,8 @@ async function main(): Promise<void> {
   const video = requireElement('camera', HTMLVideoElement);
   const canvas = requireElement('stage', HTMLCanvasElement);
   const debugElement = requireElement('debug', HTMLPreElement);
+  const isDebugVisible = shouldShowDebug(import.meta.env.DEV, location.search);
+  debugElement.hidden = !isDebugVisible;
 
   const support = detectBrowserSupport({
     userAgent: navigator.userAgent,
@@ -195,7 +206,7 @@ async function main(): Promise<void> {
     faceMeshOptions,
   });
   // トップのプレビューは役割ごとに 1 体ずつ持ち、選んでいるほうだけ出す
-  const ownLook: { current: GuestLook } = { current: loadGuestLook(localStorage) };
+  const ownLook: { current: GuestLook } = { current: loadGuestLook(getLookStorage(window)) };
   const previewHost = createHostAvatar({});
   const previewGuest = createGuestAvatar();
   applyGuestLook(previewGuest, ownLook.current);
@@ -216,7 +227,7 @@ async function main(): Promise<void> {
     onChange: (look) => {
       ownLook.current = look;
       applyGuestLook(previewGuest, look);
-      saveGuestLook(localStorage, look);
+      saveGuestLook(getLookStorage(window), look);
     },
   });
   const preview = createPreview({
@@ -229,11 +240,9 @@ async function main(): Promise<void> {
   window.addEventListener('resize', resize);
 
   // 鏡像は表示（CSS）だけにかける。姿勢・展開のデータ側には触れない（TECH 3.2）
-  let isMirrored = false;
   window.addEventListener('keydown', (event) => {
     if (event.key.toLowerCase() !== MIRROR_KEY || event.repeat) return;
-    isMirrored = !isMirrored;
-    canvas.style.transform = isMirrored ? 'scaleX(-1)' : '';
+    toggleMirrorFlip(document.body);
   });
 
   let target: HeadTarget = createRestTarget();
@@ -292,7 +301,9 @@ async function main(): Promise<void> {
         return;
       }
       // MediaPipe の初期化失敗は許可の問題ではないので、今までどおり致命的エラー
-      const newTracker = new FaceTracker(video, handleTrackerResult);
+      const newTracker = new FaceTracker(video, handleTrackerResult, (error) =>
+        showFatalError(requireElement('error', HTMLElement), '顔の追跡が止まりました', error),
+      );
       try {
         await newTracker.start();
       } catch (error) {
@@ -314,6 +325,10 @@ async function main(): Promise<void> {
         remoteVideo,
       });
     } catch (error) {
+      // 致命的エラー画面のままだとカメラの LED が点灯し続けるため、取得済みの stream を手放す。
+      // null にしておかないと pagehide や再試行で停止済みの古い stream を触ることになる
+      releaseCameraStream(cameraStream, video);
+      cameraStream = null;
       showFatalError(requireElement('error', HTMLElement), '起動に失敗しました', error);
     } finally {
       isRequestingCamera = false;
@@ -323,10 +338,14 @@ async function main(): Promise<void> {
   onRetryClick(() => void requestCamera());
   showEntryScreen({ kind: 'title' });
 
+  let lastFrameMs: number | null = null;
   const renderLoop = (nowMs: number): void => {
     renderFps.tick(nowMs);
-    current = stepTowardTarget(current, target);
-    currentExpression = stepExpression(currentExpression, targetExpression);
+    // 初回フレームは前回時刻がないので 60Hz 相当として扱う（上限クランプは frameAlpha 側）
+    const frameDtMs = lastFrameMs === null ? REFERENCE_FRAME_MS : nowMs - lastFrameMs;
+    lastFrameMs = nowMs;
+    current = stepTowardTarget(current, target, frameDtMs);
+    currentExpression = stepExpression(currentExpression, targetExpression, frameDtMs);
     const activeCall = session?.getCall() ?? null;
     session?.tickShow(performance.now());
     if (activeCall) {
@@ -335,7 +354,7 @@ async function main(): Promise<void> {
         status === 'LOST' ? null : { target, expression: targetExpression },
         nowMs,
       );
-      stage.stepRemote(activeCall.takeRemotePose(nowMs));
+      stage.stepRemote(activeCall.takeRemotePose(nowMs), frameDtMs);
     } else {
       setHeadPose(previewNodes[preview.getRole()], current);
       previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.setExpression(currentExpression);
@@ -343,23 +362,25 @@ async function main(): Promise<void> {
     studio.render();
     // WebGL の描画バッファは次フレームで消えるので、render と同じフレーム内で合成 canvas へ写す
     session?.drawRecording(canvas);
-    debugElement.textContent = formatDebugText({
-      inferenceFps: inferenceFps.fps,
-      renderFps: renderFps.fps,
-      yawDeg,
-      pitchDeg,
-      jawOpen: currentExpression.jawOpen,
-      mouthPucker: currentExpression.mouthPucker,
-      mouthSmile: currentExpression.mouthSmile,
-      jawDropCm: activeCall
-        ? stage.getLocalJawDropCm()
-        : (previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.getJawDropCm() ?? 0),
-      status,
-      isMirrored,
-      call: activeCall?.getDebugInfo(),
-      show: session?.getShowDebugInfo() ?? undefined,
-      record: session?.getRecordDebugInfo() ?? undefined,
-    });
+    if (isDebugVisible) {
+      debugElement.textContent = formatDebugText({
+        inferenceFps: inferenceFps.fps,
+        renderFps: renderFps.fps,
+        yawDeg,
+        pitchDeg,
+        jawOpen: currentExpression.jawOpen,
+        mouthPucker: currentExpression.mouthPucker,
+        mouthSmile: currentExpression.mouthSmile,
+        jawDropCm: activeCall
+          ? stage.getLocalJawDropCm()
+          : (previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.getJawDropCm() ?? 0),
+        status,
+        isMirrored: document.body.classList.contains(FLIP_CLASS),
+        call: activeCall?.getDebugInfo(),
+        show: session?.getShowDebugInfo() ?? undefined,
+        record: session?.getRecordDebugInfo() ?? undefined,
+      });
+    }
     requestAnimationFrame(renderLoop);
   };
   requestAnimationFrame(renderLoop);
@@ -391,6 +412,8 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
     host: requireElement('preview-role-host', HTMLButtonElement),
     guest: requireElement('preview-role-guest', HTMLButtonElement),
   };
+  const rolePanel = requireElement('lobby-panel', HTMLElement);
+  const roleOrder: Role[] = ['host', 'guest'];
   let role: Role = 'host';
   let isVisible = false;
   const sync = (): void => {
@@ -399,7 +422,10 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
     options.lookEditor.setVisible(isVisible && role === 'guest');
     for (const key of ['host', 'guest'] as const) {
       toggleButtons[key].setAttribute('aria-selected', String(key === role));
+      // roving tabindex：Tab で入れるのは選択中のタブだけ
+      toggleButtons[key].tabIndex = key === role ? 0 : -1;
     }
+    rolePanel.setAttribute('aria-labelledby', `preview-role-${role}`);
   };
   const select = (next: Role): void => {
     role = next;
@@ -407,6 +433,15 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
   };
   toggleButtons.host.addEventListener('click', () => select('host'));
   toggleButtons.guest.addEventListener('click', () => select('guest'));
+  requireElement('preview-role', HTMLElement).addEventListener('keydown', (event) => {
+    const nextIndex = nextTabIndex(event.key, roleOrder.indexOf(role), roleOrder.length);
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const next = roleOrder[nextIndex]!;
+    // click 経由にして、入力欄の出し分け（roleTabs の click リスナー）も同じ経路で更新する
+    toggleButtons[next].click();
+    toggleButtons[next].focus();
+  });
   sync();
   return {
     getRole: () => role,
@@ -425,6 +460,7 @@ interface SessionOptions {
   studio: {
     setSeatsVisible: (isVisible: boolean) => void;
     setCameraCut: (cut: CameraCut) => void;
+    refreshGuestCamera: () => void;
   };
   preview: Preview;
   /** 自分の着せ替え。ゲストのとき通話に出す。編集中は main 側で更新される */
@@ -505,6 +541,7 @@ function createSession(options: SessionOptions): Session {
       options.guestSeatAvatar,
       role === 'guest' ? options.ownLook.current : DEFAULT_GUEST_LOOK,
     );
+    options.studio.refreshGuestCamera();
   };
 
   const applyState = (state: CallState): void => {
@@ -741,7 +778,10 @@ function createSession(options: SessionOptions): Session {
         onRecMessage: (message) => consent?.receive(message, performance.now()),
         onShowMessage: (message) => runner?.receive(message, performance.now()),
         getOwnLook: () => options.ownLook.current,
-        onGuestLook: (look) => applyGuestLook(options.guestSeatAvatar, look),
+        onGuestLook: (look) => {
+          applyGuestLook(options.guestSeatAvatar, look);
+          options.studio.refreshGuestCamera();
+        },
       });
     } catch (error) {
       endCall();

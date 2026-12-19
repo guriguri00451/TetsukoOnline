@@ -33,7 +33,7 @@ export interface CallStage {
   setRemoteVideoActive: (isActive: boolean) => void;
   applyLocal: (pose: HeadTarget, expression: ExpressionWeights) => void;
   /** sample があれば目標を更新し、毎フレーム目標へ補間して相手のアバターへ反映する */
-  stepRemote: (sample: PoseSample | null) => void;
+  stepRemote: (sample: PoseSample | null, dtMs: number) => void;
   getLocalJawDropCm: () => number;
   dispose: () => void;
 }
@@ -92,13 +92,17 @@ export function createCallStage(options: CallStageOptions): CallStage {
       setHeadPose(view.nodes, pose);
       view.faceMesh.setExpression(expression);
     },
-    stepRemote: (sample) => {
+    stepRemote: (sample, dtMs) => {
       if (sample) {
         remoteTarget = sample.target;
         remoteTargetExpression = sample.expression;
       }
-      remoteCurrent = stepTowardTarget(remoteCurrent, remoteTarget);
-      remoteCurrentExpression = stepExpression(remoteCurrentExpression, remoteTargetExpression);
+      remoteCurrent = stepTowardTarget(remoteCurrent, remoteTarget, dtMs);
+      remoteCurrentExpression = stepExpression(
+        remoteCurrentExpression,
+        remoteTargetExpression,
+        dtMs,
+      );
       applyRemote();
     },
     getLocalJawDropCm: () => views[localSeat].faceMesh.getJawDropCm(),

@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GUEST_LOOK, type GuestLook } from '@tetsuko/shared';
-import { GUEST_LOOK_STORAGE_KEY, loadGuestLook, saveGuestLook } from './lookStorage';
+import {
+  GUEST_LOOK_STORAGE_KEY,
+  getLookStorage,
+  loadGuestLook,
+  saveGuestLook,
+} from './lookStorage';
 
 function createMemoryStorage(initial: Record<string, string> = {}) {
   const map = new Map(Object.entries(initial));
@@ -72,5 +77,18 @@ describe('lookStorage', () => {
     };
     expect(() => saveGuestLook(storage, customLook)).not.toThrow();
     expect(console.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('getLookStorage returns null with a warning when the localStorage getter throws', () => {
+    const win = {
+      get localStorage(): Storage {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    };
+    const storage = getLookStorage(win);
+    expect(storage).toBeNull();
+    expect(console.warn).toHaveBeenCalledTimes(1);
+    expect(loadGuestLook(storage)).toEqual(DEFAULT_GUEST_LOOK);
+    expect(() => saveGuestLook(storage, customLook)).not.toThrow();
   });
 });

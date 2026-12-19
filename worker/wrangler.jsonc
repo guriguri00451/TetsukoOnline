@@ -7,6 +7,12 @@
     // /ws だけ Worker で処理し、それ以外は Worker を起動せず静的アセットを返す
     "run_worker_first": ["/ws"],
   },
+  "vars": {
+    // ローカル開発では Vite の dev サーバー（5173）が /ws を wrangler dev（8787）へ中継するため、
+    // Origin が 5173 になり同一オリジン判定に通らない。本番は同一オリジンで足りるので、
+    // 独自ドメインなど追加の許可が必要になったときだけカンマ区切りで足す（ワイルドカード不可）
+    "ALLOWED_ORIGINS": "http://localhost:5173",
+  },
   "durable_objects": {
     "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }],
   },

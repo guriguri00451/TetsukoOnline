@@ -127,3 +127,8 @@ export function formatDebugText(info: DebugInfo): string {
   }
   return lines.join('\n');
 }
+
+/** 開発時、または本番でも URL に `?debug=1` を付けたときだけデバッグ表示を出す */
+export function shouldShowDebug(isDev: boolean, search: string): boolean {
+  return isDev || new URLSearchParams(search).get('debug') === '1';
+}

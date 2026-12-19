@@ -1,10 +1,11 @@
 import type { GuestLook, PeerMessage, ServerMessage } from '@tetsuko/shared';
 
-type GuestLookMessage = Extract<PeerMessage, { type: 'guest:look' }>;
 import type { ExpressionWeights } from '../face/expression';
 import type { Role } from '../net/signalingState';
 import { encodePose, shouldSendPose } from './remotePose';
 import type { HeadTarget } from './headTarget';
+
+type GuestLookMessage = Extract<PeerMessage, { type: 'guest:look' }>;
 
 /** 通話中に相手が退出・切断して待機に戻ったときの通知（自分のスキップでは出さない） */
 export const PEER_LEFT_NOTICE = '相手が退出しました';

@@ -29,7 +29,14 @@ export const TOPIC_CHOICE_COUNT = 4;
 const finiteNumber = z.number().finite();
 const expressionWeight = z.number().min(0).max(1);
 const quaternion = z.tuple([finiteNumber, finiteNumber, finiteNumber, finiteNumber]);
-const vector3 = z.tuple([finiteNumber, finiteNumber, finiteNumber]);
+// 送信側は web の MAX_TRANSLATION_METERS（0.03m）でクランプする。shared は web に依存できないので、
+// プロトコルとしての上限を別に持つ。30 倍以上の余裕を取り、送信側の調整では拒否されず、
+// 異常に大きい値だけを不正メッセージとして弾く。
+export const POSE_TRANSLATION_LIMIT_METERS = 1;
+const translationComponent = finiteNumber
+  .min(-POSE_TRANSLATION_LIMIT_METERS)
+  .max(POSE_TRANSLATION_LIMIT_METERS);
+const translation = z.tuple([translationComponent, translationComponent, translationComponent]);
 
 // サロゲートペア（絵文字など）を 1 文字と数える。z.string().max() は UTF-16 単位で数えるため使わない。
 const codePointString = (min: number, max: number) =>
@@ -80,7 +87,7 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('pose'),
     neck: quaternion,
     head: quaternion,
-    translation: vector3,
+    translation,
     jawOpen: expressionWeight,
     mouthPucker: expressionWeight,
     mouthSmile: expressionWeight,

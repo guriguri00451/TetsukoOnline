@@ -1,4 +1,5 @@
 import type { CanonicalFace } from './canonicalFace';
+import { smoothstep } from './math';
 
 /** canonical face の頂点番号（MediaPipe 共通）。口の位置はここから読む */
 const INNER_UPPER_LIP_INDEX = 13;
@@ -15,11 +16,6 @@ const LATERAL_FADE_MARGIN_CM = 0.5;
 const LATERAL_ZERO_X_CM = 7.0;
 
 type Positions = CanonicalFace['positions'];
-
-function smoothstep(edge0: number, edge1: number, value: number): number {
-  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
 
 /**
  * 各頂点の「あごの重み」（0〜1）。口を開けたときにどれだけ下げるかの係数。

@@ -27,6 +27,28 @@
   /* 影・半透明（ガラス帯など）。濃茶ベースで真っ黒にしない */
   --tetsuko-shadow: rgba(59, 42, 32, 0.25);
   --tetsuko-glass: rgba(255, 241, 220, 0.72);
+  --tetsuko-mirror-inset-shadow: rgba(59, 42, 32, 0.45);
+  --tetsuko-mirror-glare: rgba(255, 255, 255, 0.14);
+  --tetsuko-mirror-glare-faint: rgba(255, 255, 255, 0.04);
+  --tetsuko-bulb-core: #fff6c8;
+  --tetsuko-bulb-glow: rgba(255, 224, 140, 0.4);
+
+  /* 素の白黒：デバッグ表示・通知・マスク用。見た目の装飾には使わない */
+  --tetsuko-black: #000;
+  --tetsuko-white: #fff;
+  --tetsuko-overlay-light: rgba(0, 0, 0, 0.5);
+  --tetsuko-overlay-strong: rgba(0, 0, 0, 0.65);
+
+  /* 右上の状態表示 #show-status の高さ（余白×2＋枠2px＋行の高さ）。録画インジケータをその下に置く基準 */
+  --tetsuko-status-line: 27px;
+  --tetsuko-status-height: calc(var(--tetsuko-space-2) * 2 + 2px + var(--tetsuko-status-line));
+  /* 録画インジケータ 1 行ぶんの高さ（文字 14px×1.4＋padding 4px＋枠 2px を切り上げ） */
+  --tetsuko-record-indicator-height: 26px;
+  /* 状態表示＋録画インジケータが右上に占める高さ。狭幅で中央の OP タイトルをこの下へ逃がす */
+  --tetsuko-show-corner-height: calc(
+    var(--tetsuko-space-2) + var(--tetsuko-status-height) + var(--tetsuko-space-1) +
+      var(--tetsuko-record-indicator-height) + var(--tetsuko-space-2)
+  );
 
   /* 壁の背景：上が明るく下が深い */
   --tetsuko-wall-gradient: linear-gradient(

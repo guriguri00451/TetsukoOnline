@@ -161,6 +161,15 @@ describe('parsePeerMessage', () => {
     expect(parsePeerMessage(raw).ok).toBe(false);
   });
 
+  it.each([
+    ['at +limit', [1, -1, 1], true],
+    ['above +limit', [1.0001, 0, 0], false],
+    ['below -limit', [0, -1.0001, 0], false],
+    ['in z above limit', [0, 0, 5], false],
+  ])('translation boundary %s -> ok=%s', (_label, translation, expected) => {
+    expect(parsePeerMessage(json({ ...validPose, translation })).ok).toBe(expected);
+  });
+
   it('rejects null in place of a number', () => {
     expect(parsePeerMessage(json({ ...validPose, head: [null, 0, 0, 1] })).ok).toBe(false);
   });
