@@ -10,6 +10,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { AvatarFactory } from './avatarModel';
+import { sampleCameraPath, validateCameraPath, type CameraKeyframe } from './cameraPath';
 import { createCameraNodes, findCameraNodes, retargetGuestCamera, type CameraCut } from './cameras';
 import { findRequiredNodes } from './nodes';
 import { createSeats, seatAvatars, type SeatedAvatars } from './seats';
@@ -46,6 +47,10 @@ export interface StudioScene {
   setSeatsVisible(isVisible: boolean): void;
   /** seated: true のときだけ使える。テレビのカットなので補間せず、ノードのワールド位置・向きへ即座に切り替える */
   setCameraCut(cut: CameraCut): void;
+  /** キーフレームのカメラパスを設定する（固定カットより優先）。undefined で解除して元のカットに戻る */
+  setCameraPath(keyframes: readonly CameraKeyframe[] | undefined): void;
+  /** パス設定中のカメラを timeMs の位置に置く。時刻は呼び出し側が渡す（毎フレーム呼ぶ想定） */
+  updateCameraPath(timeMs: number): void;
   /** seated: true のときだけ使える。ゲスト席の見た目（身長）を変えた後に呼び、CamGuest を新しい顔の位置へ置き直す */
   refreshGuestCamera(): void;
   resize(width: number, height: number): void;
@@ -116,10 +121,30 @@ export function createStudioScene(
     cameraRig = rig;
     cameraNodes = findCameraNodes(rig);
   }
+  let cameraPath: readonly CameraKeyframe[] | undefined;
+  const setCameraPath = (keyframes: readonly CameraKeyframe[] | undefined): void => {
+    if (keyframes === undefined) {
+      cameraPath = undefined;
+      if (currentCut !== undefined) setCameraCut(currentCut);
+      return;
+    }
+    validateCameraPath(keyframes);
+    cameraPath = [...keyframes];
+    // 時刻が来るまでは先頭のポーズで待機させる
+    updateCameraPath(-Infinity);
+  };
+  const updateCameraPath = (timeMs: number): void => {
+    if (cameraPath === undefined) throw new Error('カメラパスが設定されていません');
+    const pose = sampleCameraPath(cameraPath, timeMs);
+    camera.position.set(...pose.position);
+    camera.lookAt(...pose.target);
+  };
   const setCameraCut = (cut: CameraCut): void => {
     if (cameraNodes === undefined)
       throw new Error('seated: true で作ったスタジオでだけカットを切り替えられます');
     currentCut = cut;
+    // パス中はカットを覚えるだけにして、解除時に復帰できるようにする
+    if (cameraPath !== undefined) return;
     const node = cameraNodes[cut];
     node.updateWorldMatrix(true, false);
     node.getWorldPosition(camera.position);
@@ -157,6 +182,8 @@ export function createStudioScene(
     camera,
     setSeatsVisible,
     setCameraCut,
+    setCameraPath,
+    updateCameraPath,
     refreshGuestCamera,
     resize,
     render: () => renderer.render(scene, camera),
