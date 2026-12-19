@@ -139,3 +139,12 @@
 | 2026-12-19 | I7-02 | Sonnet | 1 | 差し戻し(1回目) | frameAlpha/smoothstep の共通化は合格。ただし相手側アバター（callStage.stepRemote）の補間が dt 未対応のままで、m-4 の「30/60/120Hz で一定」を満たさない。dt を渡すよう指示 |
 | 2026-12-19 | I7-02 | Sonnet | 1(2回目) | completed | 自分側・相手側(callStage.stepRemote)の両方に dt 補正（frameAlpha、100ms クランプ、60Hz 一致）。smoothstep は face/math.ts の 1 か所。callStage のテストは three.js 構築が要るため無し（dt 伝播は型で保証）。統合後 lint/typecheck/test(760)/build 0 |
 | 2026-12-19 | I7-05 | Sonnet | - | dispatched | I7-02 統合後から。translation の上限は shared 側に 1m（送信側クランプ 0.03m の余裕）で置く指示 |
+| 2026-12-19 | I7-05 | Sonnet | 1 | completed | 5 項目を 5 コミットで実装（callLogic 型移動、ConsentFlow の now 注入、getLookStorage、host 時 validate スキップ、translation 上限 1m=POSE_TRANSLATION_LIMIT_METERS）。統合後 lint/typecheck/test(767)/build 0 |
+| 2026-12-19 | (片付け) | 指示役 | - | 注意 | I7-01 は needs-human-review だったのに、完了済みとまとめて worktree を削除してしまった（ルール違反）。ブランチ guriguri00451/I7-01 とコミットは残り、成果は orch/issues-1219 にマージ済みなので内容は失われていない。スクショは /tmp/i701 に残っている |
+
+## Issue コメント案（続き）
+
+**#6**：(1) 録画テロップを tokens.css のトークン（クリーム地＋金枠＋ink＋明朝）に合わせた（`readTelopStyle`、フォールバック付き、ENDING_TEXT は showOverlay.ts に共有）。(2) `#debug` は DEV か `?debug=1` のときだけ表示（`shouldShowDebug`）。(3) 着せ替えの色選択をスウォッチ（aria-pressed）に戻した。(4) `@media (max-width: 960px)` で鏡・フォーム・着せ替えを縦に積み、重ならないようにした（375/768/1280px を静的ページで確認）。実機確認が必要：録画のテロップ、?debug=1、375px のフォームの内部スクロール、タッチ操作。
+
+**#7**（対応分：m-1〜m-8、S-2、S-3。S-1・S-4・S-5 は別 Issue）：m-1 鏡反転を body クラス（is-flipped）に統一／m-2 生の色コードをトークン化／m-4 補間を dt 補正（自分・相手の両方、100ms クランプ）／m-5 unwrap の GL リソース完全解放／m-6 タブの矢印キー・roving tabindex・aria 連携、司会時の空 tabpanel 解消／m-7 record.css の 56px をトークン計算に、狭幅で OP タイトルが収録表示と重ならないよう調整／m-8 5 項目（型移動、時刻注入、localStorage 保護、host 時の検証省略、pose.translation 上限 1m）／S-2 GLB 取得・検証の共通化と smoothstep の 1 か所化／S-3 MediaPipe 版数一致テスト。
+残った懸念：開発専用ボタン「次のパートへ」が 375px で状態表示と重なる（開発専用・範囲外）。
