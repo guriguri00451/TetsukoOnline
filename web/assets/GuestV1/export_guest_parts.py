@@ -8,7 +8,7 @@ web/public/models/guest-parts.glb へ書き出す。ノード名は shared/src/g
 開いた .blend は保存しない（親子付け・縮小をするため）。階層：
   Guest（ルート）
   ├─ Torso（X・Z だけ体型でスケールされる）… Body / Bottom / Top_<id>
-  └─ Neck > Head … Hair_<id> / HeadAcc_<id> / EarAcc_<id>
+  └─ Neck > Head … Hair_<id>（extras: hatLift）/ HeadAcc_<id> / EarAcc_<id>
                      └─ FaceAnchor … FaceAcc_<id>（canonical face の cm 座標のまま）
 """
 import re
@@ -92,6 +92,7 @@ def main():
         export_apply=True,
         export_cameras=False,
         export_lights=False,
+        export_extras=True,  # Hair_* のカスタムプロパティ hatLift が extras（three.js では userData.hatLift）になる
     )
     print(f"exported {OUTPUT_PATH}: {len(meshes)} meshes")
 
