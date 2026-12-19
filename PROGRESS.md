@@ -137,3 +137,5 @@
 | 2026-12-19 | I7-01 | Sonnet | 1,2 | needs-human-review | M キーの鏡反転を body クラス（is-flipped、純関数 toggleMirrorFlip）に統一、生の色コードを tokens.css へ、record.css の 56px をトークン計算に、狭幅(720px 以下)で OP タイトルを状態表示の下へ。指示役が本編 375px のスクショを確認：OP タイトルと収録表示は重ならない（開発専用ボタン「次のパートへ」が重なるのは範囲外）。is-mirror は鏡枠の表示も兼ねるため別クラス is-flipped を採用。統合後 test(748)/build 0 |
 | 2026-12-19 | I7-02 | Sonnet | - | dispatched | I7-01 統合後から |
 | 2026-12-19 | I7-02 | Sonnet | 1 | 差し戻し(1回目) | frameAlpha/smoothstep の共通化は合格。ただし相手側アバター（callStage.stepRemote）の補間が dt 未対応のままで、m-4 の「30/60/120Hz で一定」を満たさない。dt を渡すよう指示 |
+| 2026-12-19 | I7-02 | Sonnet | 1(2回目) | completed | 自分側・相手側(callStage.stepRemote)の両方に dt 補正（frameAlpha、100ms クランプ、60Hz 一致）。smoothstep は face/math.ts の 1 か所。callStage のテストは three.js 構築が要るため無し（dt 伝播は型で保証）。統合後 lint/typecheck/test(760)/build 0 |
+| 2026-12-19 | I7-05 | Sonnet | - | dispatched | I7-02 統合後から。translation の上限は shared 側に 1m（送信側クランプ 0.03m の余裕）で置く指示 |
