@@ -91,3 +91,4 @@
 | 2026-12-19 | T-554 | Sonnet | 1,2,3 | completed(人間確認済み) | preview_all.jpg で服7種を見分けられると判断。glb 1.13MB・19,898 三角形。ワーカーの一時テスト（全ID・hatLift・294組）成功・削除済み。統合後 lint/typecheck/test(684)/build 成功。人間確認：パーツ切替・寄りカメラ・鼻メガネと顔映像・regentの見え方。Blender はコマンドライン実行（MCP 不使用） |
 | 2026-12-19 | T-555 | Sonnet | 1 | completed | docs 7 ファイル。古い ID の grep 0 件、lint 成功。orch/m5-neta にマージ。M5.5 全タスク完了（T-554 は人間確認待ち） |
 | 2026-12-19 | M5.5 | 人間 | 3 | OK | 人間が `/` のゲストプレビューで目視確認。M5.5 完了。統合用ブランチ orch/m5-neta（main へのマージは人間） |
+| 2026-12-19 | T-602 | Sonnet | 1 | completed | flowerColors.ts を読んで確認（直前の色を除いて選ぶので乱数消費が一定）。統合後 lint/typecheck/test 成功 |
