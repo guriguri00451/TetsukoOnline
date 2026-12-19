@@ -1,0 +1,72 @@
+/* デザイントークン。生の色コードはこのファイルだけに書く（docs/ui-design.md が出典）。 */
+:root {
+  /* 壁・床 */
+  --tetsuko-wall: #f0c9a3;
+  --tetsuko-wall-deep: #e4b285;
+  --tetsuko-cream: #fff1dc;
+  --tetsuko-carpet: #d8b7b2;
+  --tetsuko-wood-floor: #c99a6b;
+
+  /* 緑：枠と線にだけ使う（面で塗らない） */
+  --tetsuko-green: #2f6b57;
+  --tetsuko-green-light: #3a7a63;
+  --tetsuko-hill: #8fc97a;
+  --tetsuko-sky: #a9d7e8;
+
+  /* 家具・木部 */
+  --tetsuko-sofa: #e8dcc0;
+  --tetsuko-wood-dark: #5a2e22;
+  --tetsuko-table-wood: #6b3a26;
+
+  /* 文字・アクセント。金は見出しなど大きい文字だけ */
+  --tetsuko-ink: #3b2a20;
+  --tetsuko-gold: #b9975b;
+  --tetsuko-gold-light: #e6cf9a;
+  --tetsuko-red: #a63a3a;
+
+  /* 影・半透明（ガラス帯など）。濃茶ベースで真っ黒にしない */
+  --tetsuko-shadow: rgba(59, 42, 32, 0.25);
+  --tetsuko-glass: rgba(255, 241, 220, 0.72);
+
+  /* 壁の背景：上が明るく下が深い */
+  --tetsuko-wall-gradient: linear-gradient(
+    180deg,
+    var(--tetsuko-wall) 0%,
+    var(--tetsuko-wall-deep) 100%
+  );
+  /* 金文字用グラデーション */
+  --tetsuko-gold-gradient: linear-gradient(
+    180deg,
+    var(--tetsuko-gold-light) 0%,
+    var(--tetsuko-gold) 55%,
+    var(--tetsuko-gold-light) 100%
+  );
+
+  /* フォント：見出しは明朝（Shippori Mincho B1）、本文は端末の丸ゴシック系 */
+  --tetsuko-font-title: 'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  --tetsuko-font-body:
+    'Hiragino Maru Gothic ProN', 'Yu Gothic UI', 'Hiragino Sans', 'Meiryo', sans-serif;
+
+  /* 角丸：アーチは上だけ半円、他は小さく */
+  --tetsuko-radius: 12px;
+  --tetsuko-radius-small: 8px;
+  --tetsuko-radius-arch: 999px 999px 12px 12px;
+
+  /* 二重枠（クリームの内側に緑の細線、外側に金の縁）。影より枠で浮かせる */
+  --tetsuko-border-outer: 3px solid var(--tetsuko-gold);
+  --tetsuko-border-inner: 1px solid var(--tetsuko-green);
+  --tetsuko-border-gap: 4px;
+
+  /* 余白 */
+  --tetsuko-space-1: 4px;
+  --tetsuko-space-2: 8px;
+  --tetsuko-space-3: 16px;
+  --tetsuko-space-4: 24px;
+  --tetsuko-space-5: 40px;
+
+  /* 動き：この部屋は急がない（300〜500ms） */
+  --tetsuko-duration-fast: 300ms;
+  --tetsuko-duration: 400ms;
+  --tetsuko-duration-slow: 500ms;
+  --tetsuko-ease: ease-in-out;
+}
