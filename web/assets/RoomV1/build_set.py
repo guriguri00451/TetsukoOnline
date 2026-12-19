@@ -8,6 +8,15 @@ from mathutils import Vector
 OUT = os.path.dirname(os.path.abspath(__file__))
 random.seed(19)
 
+# 席を近づける量(m)。写真ベースの元配置は座席間が約4mで、会話には遠い。
+# 変えたら web/src/studio/seats.ts の SEAT_LAYOUT も合わせる（glb 座標では x がそのまま、y は Blender の -z）
+GUEST_SIDE_SHIFT_X = 1.0   # ソファ・ガラステーブルを中央(+X)へ
+HOST_SIDE_SHIFT_X = -0.37  # アームチェア・サイドテーブル・スツールを中央(-X)へ
+
+# 大きな花の飾りは視界を塞ぐので既定では出さない。別モデルへの置き換えが決まるまでの暫定。
+# DECOR_FLOWERS=1 で元の球の花を戻せる
+DECOR_FLOWERS = os.environ.get("DECOR_FLOWERS", "0") == "1"
+
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.delete()
 for coll in list(bpy.data.collections):
@@ -28,7 +37,7 @@ C_STAGE = collection("Stage_cameras_lights")
 def mat(name, rgb, rough=0.75, metallic=0.0, alpha=1.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    bsdf = m.node_tree.nodes["Principled BSDF"]
+    bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     lin = tuple((c/12.92 if c <= 0.04045 else ((c+0.055)/1.055)**2.4) for c in rgb)
     bsdf.inputs["Base Color"].default_value = (*lin, 1.0)
     bsdf.inputs["Roughness"].default_value = rough
@@ -134,7 +143,9 @@ def empty(name, loc, rot=(0,0,0), coll=C_FURN):
     coll.objects.link(o)
     return o
 
-def flower_cluster(prefix, center, spread, count, rmin=0.045, rmax=0.085, flat=0.65):
+def flower_cluster(prefix, center, spread, count, rmin=0.045, rmax=0.085, flat=0.65, always=False):
+    if not (DECOR_FLOWERS or always):
+        return
     cx, cy, cz = center; sx, sy, sz = spread
     for i in range(count):
         loc = (cx + random.uniform(-sx, sx), cy + random.uniform(-sy, sy),
@@ -200,7 +211,7 @@ def big_window(cx, idx):
     box(f"bigwin{idx}_glass", (cx, y+0.05, z0+h/2), (w, 0.015, h), GLASS)
     # flower box at sill
     box(f"bigwin{idx}_flowerbox", (cx, y-0.14, z0+0.02), (w, 0.20, 0.14), GREEN_D)
-    flower_cluster(f"bigwin{idx}_sillflowers", (cx, y-0.16, z0+0.14), (w/2-0.08, 0.05, 0.05), 14, 0.035, 0.06)
+    flower_cluster(f"bigwin{idx}_sillflowers", (cx, y-0.16, z0+0.14), (w/2-0.08, 0.05, 0.05), 14, 0.035, 0.06, always=True)
 
 for i, cx in enumerate([-4.30, -2.98, -1.63]):
     big_window(cx, i)
@@ -216,7 +227,7 @@ box("painting_frame", (0.62, WALL_Y-0.12, 2.05), (0.72, 0.07, 1.02), GOLD, C_PRO
 box("painting_canvas", (0.62, WALL_Y-0.16, 2.05), (0.62, 0.03, 0.92), CANVAS, C_PROP)
 cone("painting_dress", (0.62, WALL_Y-0.20, 1.88), 0.17, 0.06, 0.58, BLUE, C_PROP)
 sphere("painting_head", (0.62, WALL_Y-0.20, 2.30), (0.075, 0.03, 0.09), mat("painting_skin", (0.96,0.80,0.68), 0.9), C_PROP)
-flower_cluster("painting_bouquet", (0.62, WALL_Y-0.24, 2.08), (0.09, 0.02, 0.09), 10, 0.03, 0.05)
+flower_cluster("painting_bouquet", (0.62, WALL_Y-0.24, 2.08), (0.09, 0.02, 0.09), 10, 0.03, 0.05, always=True)
 
 def arch_window(cx, idx):
     y = WALL_Y - 0.10; w, z0, ztop = 0.92, 0.95, 2.75
@@ -329,37 +340,38 @@ def sofa_like(name, loc, rot_z, width, seats):
         box(f"{name}_back_cushion_{i}", (x, d/2-0.26, 0.72), (cw-0.04, 0.16, 0.48), UPHOL, C_FURN, bevel=0.06, parent=root)
     return root
 
-guest_sofa = sofa_like("guest_sofa", (-2.35, 0.72, 0), math.radians(6), 1.95, 2)
+guest_sofa = sofa_like("guest_sofa", (-2.35 + GUEST_SIDE_SHIFT_X, 0.72, 0), math.radians(6), 1.95, 2)
 # heart patch = guest seat marker (right cushion)
 sphere("guest_sofa_heart_patch", (0.42, -0.05, 0.545), (0.11, 0.10, 0.018), HEART, C_FURN, parent=guest_sofa)
 
-tetsuko_chair = sofa_like("tetsuko_armchair", (2.05, 0.55, 0), math.radians(-78), 0.82, 1)
+tetsuko_chair = sofa_like("tetsuko_armchair", (2.05 + HOST_SIDE_SHIFT_X, 0.55, 0), math.radians(-78), 0.82, 1)
 
 # glass table in front of guest sofa
-gt = empty("glass_table", (-2.25, -0.28, 0), rot=(0, 0, math.radians(6)))
+gt = empty("glass_table", (-2.25 + GUEST_SIDE_SHIFT_X, -0.28, 0), rot=(0, 0, math.radians(6)))
 box("glass_table_top", (0, 0, 0.42), (1.30, 0.64, 0.035), GLASS, C_FURN, parent=gt)
 for s in (-1, 1):
     box(f"glass_table_acrylic_leg_{s}", (0.52*s, 0, 0.20), (0.035, 0.52, 0.40), ACRYL, C_FURN, parent=gt)
-flower_cluster("glass_table_flowers", (-2.25, -0.28, 0.52), (0.48, 0.16, 0.07), 42, 0.04, 0.075)
+flower_cluster("glass_table_flowers", (-2.25 + GUEST_SIDE_SHIFT_X, -0.28, 0.52), (0.48, 0.16, 0.07), 42, 0.04, 0.075)
 
 # round pedestal side table by Tetsuko
-rt = empty("round_side_table", (1.18, -0.02, 0))
+rt = empty("round_side_table", (1.18 + HOST_SIDE_SHIFT_X, -0.02, 0))
 cyl("round_table_top", (0, 0, 0.66), 0.30, 0.035, WOOD, C_FURN, parent=rt)
 cyl("round_table_column", (0, 0, 0.36), 0.045, 0.58, WOOD, C_FURN, parent=rt)
 for i in range(3):
     a = math.radians(120*i + 30)
     cyl(f"round_table_foot_{i}", (0.16*math.cos(a), 0.16*math.sin(a), 0.07), 0.028, 0.34, WOOD,
         C_FURN, rot=(math.radians(65)*math.sin(a), -math.radians(65)*math.cos(a), 0), parent=rt)
-flower_cluster("round_table_flowers", (1.02, 0.08, 0.76), (0.14, 0.11, 0.06), 20, 0.035, 0.065)
-box("tetsuko_memo_papers", (1.34, -0.14, 0.69), (0.30, 0.22, 0.012), WHITE, C_PROP, rot=(0, 0, math.radians(-18)))
+flower_cluster("round_table_flowers", (1.02 + HOST_SIDE_SHIFT_X, 0.08, 0.76), (0.14, 0.11, 0.06), 20, 0.035, 0.065)
+box("tetsuko_memo_papers", (1.34 + HOST_SIDE_SHIFT_X, -0.14, 0.69), (0.30, 0.22, 0.012), WHITE, C_PROP, rot=(0, 0, math.radians(-18)))
 
 # lace-covered pedestal + big flower arrangement, centre back
 box("flower_pedestal", (0.28, 1.02, 0.28), (0.58, 0.52, 0.56), LACE, C_FURN, bevel=0.02)
 box("flower_pedestal_lace_trim", (0.28, 0.75, 0.50), (0.60, 0.03, 0.12), WHITE, C_FURN)
-cone("big_vase", (0.28, 1.02, 0.78), 0.17, 0.11, 0.42, GREY, C_PROP)
+if DECOR_FLOWERS:
+    cone("big_vase", (0.28, 1.02, 0.78), 0.17, 0.11, 0.42, GREY, C_PROP)
 flower_cluster("big_arrangement", (0.28, 1.02, 1.32), (0.42, 0.26, 0.30), 70, 0.05, 0.10)
 # a few tall stems
-for i in range(7):
+for i in range(7 if DECOR_FLOWERS else 0):
     a = random.uniform(0, math.tau)
     cyl(f"big_arrangement_stem_{i}", (0.28+0.25*math.cos(a), 1.02+0.16*math.sin(a), 1.45),
         0.012, 0.65, FLOWER_MATS[5], C_FLOW, rot=(random.uniform(-0.35,0.35), random.uniform(-0.35,0.35), 0))
@@ -367,7 +379,7 @@ for i in range(7):
            (0.055, 0.055, 0.07), random.choice(FLOWER_MATS[:5]), C_FLOW)
 
 # small lace stool beside Tetsuko chair (seen in SP / some episodes)
-box("lace_stool", (2.78, -0.18, 0.26), (0.52, 0.48, 0.52), LACE, C_FURN, bevel=0.03)
+box("lace_stool", (2.78 + HOST_SIDE_SHIFT_X, -0.18, 0.26), (0.52, 0.48, 0.52), LACE, C_FURN, bevel=0.03)
 
 # ============================================================
 # LIGHTS / CAMERAS
@@ -397,8 +409,9 @@ scene.render.resolution_x = 1100
 scene.render.resolution_y = 688
 scene.world = bpy.data.worlds.new("world")
 scene.world.use_nodes = True
-scene.world.node_tree.nodes["Background"].inputs[0].default_value = (0.96, 0.90, 0.86, 1)
-scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0.35
+_bg = next(n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND")
+_bg.inputs[0].default_value = (0.96, 0.90, 0.86, 1)
+_bg.inputs[1].default_value = 0.35
 
 def render(name, cam_loc, target=(0, 0.7, 1.15), lens=38):
     cam_data.lens = lens
