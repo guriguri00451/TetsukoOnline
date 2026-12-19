@@ -2,7 +2,7 @@
 # Run: blender -b --python build_set.py
 # Units are metres. Camera side is -Y, back wall is +Y, guest sofa left (-X), Tetsuko chair right (+X).
 # Dimensions are estimates from photos, not official measurements.
-import bpy, math, os, random
+import bpy, bmesh, math, os, random
 from mathutils import Vector
 
 OUT = os.path.dirname(os.path.abspath(__file__))
@@ -380,6 +380,144 @@ for i in range(7 if DECOR_FLOWERS else 0):
 
 # small lace stool beside Tetsuko chair (seen in SP / some episodes)
 box("lace_stool", (2.78 + HOST_SIDE_SHIFT_X, -0.18, 0.26), (0.52, 0.48, 0.52), LACE, C_FURN, bevel=0.03)
+
+# ============================================================
+# TEXTURES (prep_textures.py で作った画像。TEXTURES=0 で単色に戻せる)
+# 既存の単色マテリアルを差し替え、メッシュには寸法に合わせた UV を振る
+# ============================================================
+TEXTURES = os.environ.get("TEXTURES", "1") == "1"
+TEX_DIR = os.path.join(OUT, "textures")
+
+def box_project_uv(obj, tile_m, aspect=1.0, grain=False):
+    """面の法線で投影方向を選ぶ箱型 UV。1 タイルの幅 = tile_m メートル（寸法が違っても柄の大きさが揃う）。
+    aspect = 画像の高さ/幅。grain=True は画像の横方向（木目）を、パーツの一番長い軸に沿わせる"""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    uv = bm.loops.layers.uv.verify()
+    extents = [max(v.co[i] for v in bm.verts) - min(v.co[i] for v in bm.verts) for i in range(3)]
+    longest = max(range(3), key=lambda i: extents[i])
+    for face in bm.faces:
+        n = face.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        i, j = [(1, 2), (0, 2), (0, 1)][ax]
+        if grain and longest == j:
+            i, j = j, i  # 長い軸を u（木目の向き）に回す
+        for loop in face.loops:
+            c = loop.vert.co
+            loop[uv].uv = (c[i] / tile_m, c[j] / (tile_m * aspect))
+    bm.to_mesh(obj.data)
+    bm.free()
+
+def textured_material(name, tex_name, rough, normal_strength, nor_name=None):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Roughness"].default_value = rough
+    def image_node(file_name, colorspace):
+        n = nodes.new("ShaderNodeTexImage")
+        n.image = bpy.data.images.load(os.path.join(TEX_DIR, file_name))
+        n.image.colorspace_settings.name = colorspace
+        return n
+    diff = image_node(f"{tex_name}_diff.jpg", "sRGB")
+    nor = image_node(f"{nor_name or tex_name}_nor.jpg", "Non-Color")
+    nmap = nodes.new("ShaderNodeNormalMap")
+    nmap.inputs["Strength"].default_value = normal_strength
+    links.new(diff.outputs["Color"], bsdf.inputs["Base Color"])
+    links.new(nor.outputs["Color"], nmap.inputs["Color"])
+    links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    return m
+
+if TEXTURES:
+    # 元の単色マテリアル -> (画像名, 1タイルの幅 m, 粗さ, 法線の強さ, 画像の高さ/幅, 法線の画像名, 木目あり)
+    TEXTURED = {
+        FLOOR: ("floor", 3.2, 0.55, 0.8, 1.0, None, False),
+        CARPET: ("carpet", 2.0, 1.0, 1.0, 1.0, None, False),
+        WALL: ("wall", 4.0, 0.9, 0.6, 1.0, None, False),
+        UPHOL: ("upholstery", 1.0, 0.95, 1.0, 1.5, None, False),
+        WOOD: ("wood_dark", 0.6, 0.5, 0.8, 1.0, "wood", True),
+        WOOD_L: ("wood_light", 0.6, 0.65, 0.8, 1.0, "wood", True),
+    }
+    replacement = {src: textured_material(src.name + "_tex", spec[0], spec[2], spec[3], spec[5]) for src, spec in TEXTURED.items()}
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or not o.data.materials:
+            continue
+        src = o.data.materials[0]
+        if src in TEXTURED:
+            box_project_uv(o, TEXTURED[src][1], TEXTURED[src][4], TEXTURED[src][6])
+            o.data.materials[0] = replacement[src]
+
+# ============================================================
+# DECOR MODELS (Office_2 の FBX。パレット1枚のテクスチャを共有)
+# 花の球の代わりに置く暫定案。高さ(m)は実寸ではなく見た目で決めた値
+# ============================================================
+DECOR_DIR = os.path.join(OUT, "decor")
+DECOR_MODELS = os.environ.get("DECOR_MODELS", "1") == "1"
+
+def _palette_material():
+    m = bpy.data.materials.new("office2_palette")
+    m.use_nodes = True
+    tex = m.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(os.path.join(DECOR_DIR, "Texture.png"))
+    tex.interpolation = 'Closest'  # パレットの色境界がにじまないように
+    bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Roughness"].default_value = 0.9
+    m.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    return m
+
+def place_decor(name, fbx, loc, height, rot_z=0.0, coll=C_FLOW):
+    """FBX を読み込み、高さ height に正規化して、底面中心を loc に置く"""
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.fbx(filepath=os.path.join(DECOR_DIR, fbx))
+    imported = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in imported if o.type == 'MESH']
+    bpy.context.view_layer.update()
+    for o in imported:
+        if o.type != 'MESH':
+            bpy.data.objects.remove(o)
+    pts = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    k = height / (hi.z - lo.z)
+    root = empty(name, (0, 0, 0), coll=coll)
+    for o in meshes:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = mw
+        o.parent = root
+        o.data.materials.clear()
+        o.data.materials.append(DECOR_MAT)
+        for c in list(o.users_collection):
+            c.objects.unlink(o)
+        coll.objects.link(o)
+    centre = (lo + hi) / 2
+    offset = Vector((-centre.x, -centre.y, -lo.z)) * k
+    offset.rotate(Euler((0, 0, rot_z)))
+    root.scale = (k, k, k)
+    root.rotation_euler = (0, 0, rot_z)
+    root.location = Vector(loc) + offset
+    return root
+
+if DECOR_MODELS:
+    from mathutils import Euler
+    DECOR_MAT = _palette_material()
+    # 花台の上: 白い杯形の鉢にピンクの木
+    place_decor("decor_pedestal_urn", "Flowerpot_008.fbx", (0.28, 1.02, 0.56), 0.35)
+    place_decor("decor_pedestal_tree", "Flower_005.fbx", (0.28, 1.02, 0.88), 0.85)
+    # ガラステーブル: 低く、ゲストの視線を塞がない
+    place_decor("decor_glass_pot", "Flowerpot_014.fbx", (-2.25 + GUEST_SIDE_SHIFT_X, -0.28, 0.44), 0.13)
+    place_decor("decor_glass_flower", "Flower_016.fbx", (-2.25 + GUEST_SIDE_SHIFT_X, -0.28, 0.55), 0.28)
+    # 徹子側の丸テーブル
+    place_decor("decor_round_pot", "Flowerpot_023.fbx", (1.02 + HOST_SIDE_SHIFT_X, 0.08, 0.68), 0.11)
+    place_decor("decor_round_flower", "Flower_013.fbx", (1.02 + HOST_SIDE_SHIFT_X, 0.08, 0.77), 0.24)
+    # コンソール
+    place_decor("decor_console_pot", "Flowerpot_042.fbx", (3.55, 1.18, 0.80), 0.12)
+    place_decor("decor_console_flower", "Flower_015.fbx", (3.55, 1.18, 0.90), 0.30)
+    # 窓柱の飾り: 垂れる蔦
+    for i, x in enumerate([-3.65, -2.30, -0.95]):
+        place_decor(f"decor_ivy_{i}", "Flower_025.fbx", (x, WALL_Y - 0.22, 1.2), 1.3)
+    # ゲスト側の床置きランプ
+    place_decor("decor_floor_lamp", "Lamp_Floor_005.fbx", (-2.85, 1.30, 0.0), 1.45)
 
 # ============================================================
 # LIGHTS / CAMERAS
