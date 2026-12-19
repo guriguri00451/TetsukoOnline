@@ -21,6 +21,8 @@ export type TrackerResult =
  */
 export type TrackerCallback = (result: TrackerResult, video: HTMLVideoElement) => void;
 
+export type TrackerErrorCallback = (error: unknown) => void;
+
 export class FaceTracker {
   private landmarker: FaceLandmarker | null = null;
   private frameCallbackHandle: number | null = null;
@@ -30,6 +32,10 @@ export class FaceTracker {
   constructor(
     private readonly video: HTMLVideoElement,
     private readonly onResult: TrackerCallback,
+    // 省略可：debug 用の呼び出し側（debugUnwrap.ts）が 2 引数のままでも壊さないため。
+    // 省略時も無音停止は避けたいので console.error に出す
+    private readonly onError: TrackerErrorCallback = (error) =>
+      console.error('FaceTracker が停止しました', error),
   ) {}
 
   /** モデル読み込みに失敗した場合は reject する（呼び出し側で画面に出す） */
@@ -69,7 +75,14 @@ export class FaceTracker {
   private scheduleNextFrame(): void {
     this.frameCallbackHandle = this.video.requestVideoFrameCallback((now) => {
       this.frameCallbackHandle = null;
-      this.processFrame(now);
+      // 例外を握りつぶすと次フレームが予約されず、追跡が無音で止まるため、停止して通知する
+      try {
+        this.processFrame(now);
+      } catch (error) {
+        this.stop();
+        this.onError(error);
+        return;
+      }
       if (this.isRunning) this.scheduleNextFrame();
     });
   }
