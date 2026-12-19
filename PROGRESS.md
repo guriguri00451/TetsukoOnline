@@ -178,3 +178,15 @@
 | 2026-12-20 | I14-A1 | Sonnet | 1 | 完了 | 手ボーン無し・レストは座り姿勢・HandAcc は Forearm_R の子・体型は Armature スケール。ボーン名は Thigh_L 形式。統合ブランチで全チェック 0。guest-parts.glb 本体は未更新（A2）。B1 とずれた点を B2 で直す |
 | 2026-12-20 | I14-B2 | Sonnet | 1 | 完了 | ボーン名を _L/_R に修正、Armature スケール＋Neck 逆スケールを実装。統合ブランチで全チェック 0 |
 | 2026-12-20 | I14-A2 | Sonnet | 1 | 完了 | glb 再生成（Walk 2.0s・SitDown 3.0s・Seated 4.0s、0.54MB）。法線なしだが元もフラットシェーディングで見た目は同じ想定（E2 で確認）。verify_rig.mjs・全チェック 0 |
+| 2026-12-20 | I14-E1 | Sonnet | 1 | 完了（needs-human-review） | 統合ブランチで lint・typecheck・test（927）・build すべて 0。録画は studio.render() 直後に同じ canvas を drawRecording する経路で、入場・カメラワークがそのまま映る（コード確認）。CameraDirector 停止は ShowRunner.levels() で OP 中の dispatch を止める形（ShowEvent に isSuspended を通す口が無いため）。軽微なずれ：OP 後は内部 cut が wide のまま画面は guest（18s で setCameraCut('guest') してからパス解除）。両者無音のままだと guest の寄りが続く |
+| 2026-12-20 | I14-E2 | 人間 | 3 | 確認待ち | 下記の手順で確認 |
+
+### I14-E2 人間の確認手順（見た目・録画・両端末）
+1. `npm ci && npm run dev`（Worker は別ターミナルで `npm run dev:worker`）。司会とゲストの 2 タブ（または 2 端末）で番組を開始する
+2. OP の 0s（ゲストが画面外、wide でセットとタイトル）→ 3s 以降（画面左から歩いて入場しカメラがパン）→ 15s（ソファの前で向きを変えて座る）→ 18s 以降（ゲスト寄りに着いて、その後は音量による自動切り替え）を見る
+3. 歩く足が滑らない・テーブルにめり込まない・座る位置がソファの座面と合っているか。体型・身長・服を変えても崩れないか（`Armature` スケール）
+4. 司会側とゲスト側で、同じ瞬間に同じ見た目か（両方の画面を並べて確認）
+5. 録画（番組終了後の保存）に入場とカメラの動きが入っているか
+6. glb なし（`guest-parts.glb` を一時的にリネーム）でも入場が破綻しない（上下に揺れながら移動）か
+7. 法線なしの glb（A2）で、ゲストの見た目が従来と変わっていないか（フラットシェーディングのはず）
+8. 気になる点：OP 後に両者が無音だと guest 寄りのまま。直すなら、18s で director の内部 cut も guest にそろえる
