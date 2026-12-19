@@ -106,24 +106,24 @@
       <span id="record-indicator-opening" hidden>この番組は収録されています</span>
     </div>
     <div id="consent" hidden>
-      <div id="consent-panel" role="dialog" aria-labelledby="consent-title">
-        <h2 id="consent-title">この番組を収録して動画に残しますか？</h2>
+      <div id="consent-panel" class="tk-panel" role="dialog" aria-labelledby="consent-title">
+        <h2 id="consent-title" class="tk-title">この番組を収録して動画に残しますか？</h2>
         <ul id="consent-notes">
           <li>相手の顔と声も録画されます</li>
           <li>保存した動画はこちらから消せません</li>
         </ul>
         <p id="consent-status"></p>
         <div id="consent-buttons">
-          <button type="button" id="consent-ok">OK</button>
-          <button type="button" id="consent-ng">NG</button>
+          <button type="button" id="consent-ok" class="tk-button">OK</button>
+          <button type="button" id="consent-ng" class="tk-button tk-button--secondary">NG</button>
         </div>
       </div>
     </div>
     <div id="consent-result" hidden></div>
     <div id="save-screen" hidden>
-      <div id="save-panel" role="dialog" aria-labelledby="save-title">
-        <h2 id="save-title"></h2>
-        <a id="save-download">動画を保存</a>
+      <div id="save-panel" class="tk-panel" role="dialog" aria-labelledby="save-title">
+        <h2 id="save-title" class="tk-title"></h2>
+        <a id="save-download" class="tk-button">動画を保存</a>
         <p id="save-guide">
           YouTube に上げるときは、YouTube Studio
           の「作成」→「動画をアップロード」から保存した動画を選んでください。
@@ -137,8 +137,12 @@
         </p>
         <p id="save-warning">閉じると動画は消えます</p>
         <div id="save-buttons">
-          <button type="button" id="save-requeue">待機に戻る</button>
-          <button type="button" id="save-top">トップへ</button>
+          <button type="button" id="save-requeue" class="tk-button tk-button--secondary">
+            待機に戻る
+          </button>
+          <button type="button" id="save-top" class="tk-button tk-button--secondary">
+            トップへ
+          </button>
         </div>
       </div>
     </div>
