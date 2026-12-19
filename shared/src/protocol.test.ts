@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_GUEST_LOOK,
   GUEST_INTRO_MAX_LENGTH,
   GUEST_NAME_MAX_LENGTH,
   GUEST_TITLE_MAX_LENGTH,
@@ -338,5 +339,29 @@ describe('rec messages in parsePeerMessage', () => {
   it('rejects extra keys', () => {
     expect(ok({ ...consent, extra: 1 })).toBe(false);
     expect(ok({ ...decision, extra: 1 })).toBe(false);
+  });
+});
+
+describe('parsePeerMessage guest:look', () => {
+  const look = { type: 'guest:look', look: DEFAULT_GUEST_LOOK, sentAt: 1 };
+  const ok = (value: unknown): boolean => parsePeerMessage(json(value)).ok;
+
+  it('accepts a valid look', () => {
+    expect(ok(look)).toBe(true);
+  });
+
+  it('rejects an unknown id or a color index outside the palette', () => {
+    expect(ok({ ...look, look: { ...DEFAULT_GUEST_LOOK, hair: 'mohawk' } })).toBe(false);
+    expect(ok({ ...look, look: { ...DEFAULT_GUEST_LOOK, skin: 99 } })).toBe(false);
+  });
+
+  it('rejects extra keys in look and in the message', () => {
+    expect(ok({ ...look, look: { ...DEFAULT_GUEST_LOOK, extra: 1 } })).toBe(false);
+    expect(ok({ ...look, extra: 1 })).toBe(false);
+  });
+
+  it('rejects missing look or sentAt', () => {
+    expect(ok({ type: 'guest:look', sentAt: 1 })).toBe(false);
+    expect(ok({ type: 'guest:look', look: DEFAULT_GUEST_LOOK })).toBe(false);
   });
 });

@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { guestLookSchema } from './guestLook';
+
+// web からは '@tetsuko/shared'（= protocol.ts）だけを import するので、カタログもここから出す。
+export * from './guestLook';
 
 // SDP は音声 1・映像 1・DataChannel 1 でも数 KB。余裕を見つつ巨大ペイロードは弾く。
 export const SDP_MAX_LENGTH = 16_384;
@@ -112,6 +116,8 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
     title: codePointString(0, GUEST_TITLE_MAX_LENGTH),
     intro: codePointString(0, GUEST_INTRO_MAX_LENGTH),
   }),
+  // 描画用の見た目（ゲスト→司会）。DataChannel が開いた直後に 1 回送る。向きは受信側で検査する。
+  z.strictObject({ type: z.literal('guest:look'), look: guestLookSchema, sentAt: finiteNumber }),
   // 録画の同意（M3.5）。rec:consent はゲスト→司会、rec:decision は司会→ゲスト。向きは受信側で検査する。
   z.strictObject({ type: z.literal('rec:consent'), accepted: z.boolean(), sentAt: finiteNumber }),
   z.strictObject({
