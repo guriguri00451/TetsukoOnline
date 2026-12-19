@@ -19,6 +19,7 @@ function createOutputs() {
   const outputs = {
     media: { play: vi.fn(), stopAll: vi.fn() },
     scene: { setCameraCut: vi.fn() },
+    recognizer: { setEnabled: vi.fn<(isEnabled: boolean) => void>() },
     overlay: { render: vi.fn(), hide: vi.fn() },
     send: vi.fn<(message: PeerMessage) => boolean>(() => true),
     onFinished: vi.fn(),
@@ -237,5 +238,52 @@ describe('parseShowSpeed', () => {
 
   it('本番ビルドでは有効な値でも 1 になる', () => {
     expect(parseShowSpeed('10', false)).toBe(1);
+  });
+});
+
+describe('ShowRunner 音声認識の字幕', () => {
+  const lastCaption = (outputs: ReturnType<typeof createOutputs>) =>
+    outputs.overlay.render.mock.lastCall?.[0].caption;
+
+  it('お題トークの間は音声認識を有効にする', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.tick(1500);
+    expect(outputs.recognizer.setEnabled).toHaveBeenLastCalledWith(true);
+  });
+  it('オープニングの間は音声認識を無効にする', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.tick(100);
+    expect(outputs.recognizer.setEnabled).toHaveBeenLastCalledWith(false);
+  });
+  it('自分の認識結果を自分の役割の字幕にして相手へ送る', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.tick(1500);
+    runner.setLocalSpeech('こんにちは', false, 1500);
+    runner.tick(1600);
+    expect(lastCaption(outputs)).toEqual({ speaker: 'host', rows: ['こんにちは'] });
+    expect(outputs.send).toHaveBeenCalledWith({
+      type: 'caption:live',
+      text: 'こんにちは',
+      isFinal: false,
+      sentAt: 1500,
+    });
+  });
+  it('相手の認識結果を相手の役割の字幕に出す', () => {
+    const { runner, outputs } = createGuest();
+    runner.start(0);
+    runner.receive({ type: 'show:segment', index: 1, remainingMs: 20_000, sentAt: 0 }, 1000);
+    runner.receive({ type: 'caption:live', text: 'ようこそ', isFinal: true, sentAt: 1 }, 1100);
+    runner.tick(1200);
+    expect(lastCaption(outputs)).toEqual({ speaker: 'host', rows: ['ようこそ'] });
+  });
+  it('オープニング中は認識結果が届いても台本を優先して出さない', () => {
+    const { runner, outputs } = createHost();
+    runner.start(0);
+    runner.receive({ type: 'caption:live', text: 'ようこそ', isFinal: true, sentAt: 1 }, 10);
+    runner.tick(20);
+    expect(lastCaption(outputs)).toBeNull();
   });
 });

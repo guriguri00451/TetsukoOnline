@@ -1,3 +1,6 @@
+// 字幕用に同梱（SIL OFL）。日本語は unicode-range で分割されていて、使う文字のぶんだけ読み込まれる
+import '@fontsource/m-plus-rounded-1c/japanese-500.css';
+import '@fontsource/m-plus-rounded-1c/latin-500.css';
 import { CanvasTexture, type Group } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
@@ -60,7 +63,7 @@ import {
   onTopicChoose,
   renderShowOverlay,
 } from './ui/showOverlay';
-import { createSpeechNarrator } from './show/speech';
+import { createSpeechRecognizer, findRecognitionConstructor } from './show/recognizer';
 import { PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS, type CallState } from './app/callLogic';
 import { detectBrowserSupport } from './app/browserSupport';
 import { describeCameraError } from './app/cameraError';
@@ -629,8 +632,9 @@ function createSession(options: SessionOptions): Session {
     options.stage.setRemoteVideoActive(false);
   };
 
-  const speechNarrator = createSpeechNarrator(
-    typeof speechSynthesis === 'undefined' ? undefined : speechSynthesis,
+  // 自分の声の音声認識。結果は runner が字幕にして相手へも送る（未対応ブラウザでは何もしない）
+  const recognizer = createSpeechRecognizer(findRecognitionConstructor(), (text, isFinal) =>
+    runner?.setLocalSpeech(text, isFinal, performance.now()),
   );
 
   const createRunner = (role: Role, assets: ShowAssets): ShowRunner =>
@@ -643,7 +647,7 @@ function createSession(options: SessionOptions): Session {
       ownProfile: role === 'guest' ? guestProfile : null,
       outputs: {
         media: assets.media,
-        speech: speechNarrator,
+        recognizer,
         scene: options.studio,
         overlay: {
           render: (state) => {

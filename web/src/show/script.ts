@@ -6,8 +6,6 @@ export interface ScriptLine {
   /** パート先頭からの経過 ms */
   startMs: number;
   endMs: number;
-  /** true なら字幕に加えて TTS で読み上げる */
-  speak: boolean;
 }
 
 export interface Caption {
@@ -24,7 +22,7 @@ export const CAPTION_MAX_ROWS = 2;
 const NO_LINE_START = new Set(['、', '。', '，', '．', '」', '』', '）', '！', '？', 'ー']);
 
 /**
- * オープニングの台本（仮）。前半は字幕のみ、ゲスト紹介から TTS で読み上げる。
+ * オープニングの台本（仮）。司会はこの字幕をカンペとして読む（読み上げはしない）。
  * introText が null（ゲスト情報を未受信）のときは紹介の行ごと出さない。
  */
 export function buildOpeningScript(introText: string | null): ScriptLine[] {
@@ -34,14 +32,12 @@ export function buildOpeningScript(introText: string | null): ScriptLine[] {
       text: '本日も、素敵なゲストをお迎えします。',
       startMs: 1_500,
       endMs: 5_000,
-      speak: false,
     },
     {
       speaker: 'host',
       text: 'みなさん、こんにちは。徹子です。',
       startMs: 5_500,
       endMs: 10_000,
-      speak: false,
     },
   ];
   if (introText !== null && introText.trim() !== '') {
@@ -50,7 +46,6 @@ export function buildOpeningScript(introText: string | null): ScriptLine[] {
       text: introText.trim(),
       startMs: 10_500,
       endMs: 31_500,
-      speak: true,
     });
   }
   return lines;

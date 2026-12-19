@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   buildOpeningScript,
   captionFor,
@@ -6,14 +6,12 @@ import {
   paginateCaption,
   type ScriptLine,
 } from './script';
-import { createSpeechNarrator, MAX_SPEECH_RATE, MIN_SPEECH_RATE, speechRateFor } from './speech';
 
 const line = (overrides: Partial<ScriptLine> = {}): ScriptLine => ({
   speaker: 'host',
   text: 'テスト',
   startMs: 1000,
   endMs: 5000,
-  speak: false,
   ...overrides,
 });
 
@@ -55,47 +53,10 @@ describe('captionFor', () => {
 });
 
 describe('buildOpeningScript', () => {
-  it('紹介文が null なら読み上げる行を含めない', () => {
-    expect(buildOpeningScript(null).some((entry) => entry.speak)).toBe(false);
+  it('紹介文が null なら紹介の行を含めない', () => {
+    expect(buildOpeningScript(null).some((entry) => entry.text === '紹介')).toBe(false);
   });
-  it('紹介文があれば最後の行を読み上げ対象にする', () => {
-    expect(buildOpeningScript('紹介').at(-1)).toMatchObject({ text: '紹介', speak: true });
-  });
-});
-
-describe('speechRateFor', () => {
-  it('短い文は下限に丸める', () => {
-    expect(speechRateFor(line({ text: 'あ' }))).toBe(MIN_SPEECH_RATE);
-  });
-  it('長すぎる文は上限に丸める', () => {
-    expect(speechRateFor(line({ text: 'あ'.repeat(500) }))).toBe(MAX_SPEECH_RATE);
-  });
-});
-
-describe('createSpeechNarrator', () => {
-  const setup = () => {
-    const synth = { speak: vi.fn(), cancel: vi.fn(), getVoices: () => [] };
-    const narrator = createSpeechNarrator(synth, (text) => ({ text }) as SpeechSynthesisUtterance);
-    return { synth, narrator };
-  };
-  it('同じ行を毎フレーム渡しても 1 回しか読まない', () => {
-    const { synth, narrator } = setup();
-    narrator.sync(line({ speak: true }));
-    narrator.sync(line({ speak: true }));
-    expect(synth.speak).toHaveBeenCalledTimes(1);
-  });
-  it('読み上げ中に行が無くなったら止める', () => {
-    const { synth, narrator } = setup();
-    narrator.sync(line({ speak: true }));
-    narrator.sync(null);
-    expect(synth.cancel).toHaveBeenCalledTimes(1);
-  });
-  it('字幕のみの行では読まない', () => {
-    const { synth, narrator } = setup();
-    narrator.sync(line({ speak: false }));
-    expect(synth.speak).not.toHaveBeenCalled();
-  });
-  it('未対応環境では何も起きない', () => {
-    expect(() => createSpeechNarrator(undefined).sync(line({ speak: true }))).not.toThrow();
+  it('紹介文があれば最後の行に入れる', () => {
+    expect(buildOpeningScript('紹介').at(-1)).toMatchObject({ text: '紹介' });
   });
 });
