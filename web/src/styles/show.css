@@ -15,7 +15,6 @@
 /* 共通のガラス帯：半透明のクリーム＋細い金の縁 */
 #show-status,
 #show-name,
-#show-cue,
 #show-topic,
 #show-ending {
   box-sizing: border-box;
@@ -76,7 +75,16 @@
   filter: drop-shadow(0 2px 4px var(--tetsuko-wood-dark));
 }
 
-/* 下部の字幕エリア。中の帯は縦に積む */
+/* 字幕放送風。960×540 のプレーンに描いて画面へ拡大する（比率は保つ） */
+#show-caption-plane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+/* 下部のテロップエリア。中の帯は縦に積む */
 #show-caption {
   position: absolute;
   bottom: var(--tetsuko-space-3);
@@ -97,9 +105,6 @@
   font-size: clamp(16px, 3.4vw, 22px);
   font-weight: 800;
   letter-spacing: 0.06em;
-}
-#show-cue {
-  text-align: left;
 }
 #show-topic {
   display: flex;

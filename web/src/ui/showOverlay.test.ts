@@ -66,6 +66,7 @@ describe('名前テロップ', () => {
     topicText: null,
     topicChoices: [],
     choiceRemainingMs: 0,
+    caption: null,
   };
 
   function mountOverlay(): ShowOverlay {
@@ -74,7 +75,8 @@ describe('名前テロップ', () => {
         <span id="show-segment"></span><span id="show-clock"></span>
         <button id="show-skip"></button>
         <div id="show-opening"><div id="show-opening-title"></div><div id="show-opening-flowers"></div></div>
-        <div id="show-name" hidden></div><div id="show-cue" hidden></div>
+        <canvas id="show-caption-plane" hidden></canvas>
+        <div id="show-name" hidden></div>
         <div id="show-topic-choices" hidden><div id="show-choice-prompt"></div><div id="show-choice-list"></div></div>
         <div id="show-topic" hidden><span id="show-topic-text"></span></div>
         <div id="show-ending" hidden><div id="show-ending-flowers"></div></div>

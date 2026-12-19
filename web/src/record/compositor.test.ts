@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { CaptionPlane } from '../ui/captionPlane';
 import type { ShowOverlayState } from '../ui/showOverlay';
 import {
   coverRect,
@@ -58,6 +59,7 @@ function createFakeCanvas(): {
   const context = {
     fillRect: () => undefined,
     fillText: (text: string) => texts.push(text),
+    strokeText: () => undefined,
     drawImage: () => {
       drawCount += 1;
     },
@@ -65,6 +67,10 @@ function createFakeCanvas(): {
   };
   const canvas = { getContext: () => context } as unknown as HTMLCanvasElement;
   return { canvas, texts, drawCount: () => drawCount };
+}
+
+function createFakePlane(): CaptionPlane {
+  return { canvas: {} as HTMLCanvasElement, render: vi.fn() };
 }
 
 const baseState: ShowOverlayState = {
@@ -77,6 +83,7 @@ const baseState: ShowOverlayState = {
   topicText: null,
   topicChoices: [{ id: 'a', text: '選択肢A' }],
   choiceRemainingMs: 5000,
+  caption: null,
 };
 
 function drawWith(
@@ -86,14 +93,32 @@ function drawWith(
 ): { texts: string[]; drawCount: () => number } {
   const fake = createFakeCanvas();
   const source = { width: 1920, height: 1080 } as HTMLCanvasElement;
-  new RecordingCompositor(fake.canvas, logo).draw(source, state);
+  new RecordingCompositor(fake.canvas, logo, createFakePlane()).draw(source, state);
   return fake;
 }
+
+describe('RecordingCompositor.draw の字幕', () => {
+  it('字幕プレーンに字幕を渡し、拡大して重ねる', () => {
+    const plane = createFakePlane();
+    const fake = createFakeCanvas();
+    const caption = { speaker: 'host' as const, rows: ['一行目', '二行目'] };
+    new RecordingCompositor(fake.canvas, null, plane).draw(
+      { width: 1920, height: 1080 } as HTMLCanvasElement,
+      {
+        ...baseState,
+        caption,
+      },
+    );
+    expect(plane.render).toHaveBeenCalledWith(caption);
+    // 映像 1 回 + 字幕プレーン 1 回
+    expect(fake.drawCount()).toBe(2);
+  });
+});
 
 describe('RecordingCompositor.draw', () => {
   it('canvas を 1280×720 にする', () => {
     const fake = createFakeCanvas();
-    new RecordingCompositor(fake.canvas);
+    new RecordingCompositor(fake.canvas, null, createFakePlane());
     expect([fake.canvas.width, fake.canvas.height]).toEqual([RECORD_WIDTH, RECORD_HEIGHT]);
   });
 
@@ -123,7 +148,8 @@ describe('RecordingCompositor.draw', () => {
       { ...baseState, kind: 'opening', label: 'オープニング' },
       logo,
     );
-    expect(drawCount()).toBe(2);
+    // 映像 + ロゴ + 字幕プレーン（字幕が無くても毎回重ねる）
+    expect(drawCount()).toBe(3);
     expect(texts).toEqual(['オープニング']);
   });
 

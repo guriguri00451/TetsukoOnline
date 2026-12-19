@@ -10,6 +10,7 @@
     "convert:face": "tsx scripts/convert-face-model.ts"
   },
   "dependencies": {
+    "@fontsource/m-plus-rounded-1c": "^5.3.1",
     "@mediapipe/tasks-vision": "1.2.3",
     "@tetsuko/shared": "*",
     "three": "^0.187.0",

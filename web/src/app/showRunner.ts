@@ -1,4 +1,4 @@
-import type { PeerMessage, Role } from '@tetsuko/shared';
+import { LIVE_CAPTION_MAX_LENGTH, type PeerMessage, type Role } from '@tetsuko/shared';
 import type { CameraCut } from '../show/cameraDirector';
 import type { MediaKey } from '../show/media';
 import {
@@ -9,9 +9,15 @@ import {
   type ShowEvent,
   type ShowState,
 } from '../show/showController';
-import type { TimelineSegment } from '../show/timeline';
+import { buildOpeningScript, captionFor, findActiveLine, type ScriptLine } from '../show/script';
+import { LiveCaptions } from '../show/liveCaption';
+import type { SpeechRecognizer } from '../show/recognizer';
+import type { SegmentKind, TimelineSegment } from '../show/timeline';
 import { findTopic, TOPIC_CHOICE_MS, type Topic } from '../show/topics';
-import type { ShowOverlayState } from '../ui/showOverlay';
+import { buildCueText, type ShowOverlayState } from '../ui/showOverlay';
+
+/** 音声認識を字幕にするパート。オープニングは台本、エンディングは固定の文言なので使わない */
+const LIVE_CAPTION_KINDS: ReadonlySet<SegmentKind> = new Set(['greeting', 'topic', 'closing']);
 
 export const MIN_SHOW_SPEED = 1;
 export const MAX_SHOW_SPEED = 60;
@@ -31,6 +37,8 @@ export function parseShowSpeed(value: string | null, isDev: boolean): number {
 export interface ShowOutputs {
   media: { play: (key: MediaKey) => void; stopAll: () => void };
   scene: { setCameraCut: (cut: CameraCut) => void };
+  /** 省略時は音声認識なし（台本の字幕だけ） */
+  recognizer?: SpeechRecognizer;
   overlay: { render: (state: ShowOverlayState) => void; hide: () => void };
   /** 送れなかった（チャネルが開いていない）ときは false */
   send: (message: PeerMessage) => boolean;
@@ -58,6 +66,7 @@ export interface ShowDebugInfo {
 /** showController の状態機械を持ち、効果を出力先へ振り分ける。状態機械の外の副作用はここだけ */
 export class ShowRunner {
   private state: ShowState;
+  private readonly live = new LiveCaptions();
 
   constructor(private readonly options: ShowRunnerOptions) {
     this.state = createShowState({
@@ -81,7 +90,22 @@ export class ShowRunner {
   }
 
   receive(message: PeerMessage, nowMs: number): void {
+    // 相手の音声認識。番組の状態機械には関係しないのでここで受ける（相手の役割の色で出す）
+    if (message.type === 'caption:live') {
+      this.live.set(this.options.role === 'host' ? 'guest' : 'host', message.text, nowMs);
+      return;
+    }
     this.dispatch({ type: 'peer-message', message, nowMs });
+  }
+
+  /** 自分の声の認識結果。自分の画面に出し、相手の画面（と相手側の録画）にも送る */
+  setLocalSpeech(text: string, isFinal: boolean, nowMs: number): void {
+    const { role, outputs } = this.options;
+    const sent = Array.from(text.trim()).slice(-LIVE_CAPTION_MAX_LENGTH).join('');
+    if (sent === '') return;
+    this.live.set(role, sent, nowMs);
+    // 認識途中は頻繁に届くが、取りこぼしても次の結果で追いつくので送れなくても警告しない
+    outputs.send({ type: 'caption:live', text: sent, isFinal, sentAt: nowMs });
   }
 
   selectTopic(topicId: string, nowMs: number): void {
@@ -100,6 +124,8 @@ export class ShowRunner {
   /** スキップ・相手の退出・トップへ戻るとき。以降は次の start まで古いメッセージを無視する */
   reset(): void {
     this.dispatch({ type: 'reset' });
+    this.options.outputs.recognizer?.setEnabled(false);
+    this.live.clear();
     this.options.outputs.overlay.hide();
   }
 
@@ -176,6 +202,10 @@ export class ShowRunner {
         : null;
     const isChoosing = isTopicSegment && state.topic !== null && state.topic.chosenId === null;
     const topicChoices = isChoosing ? this.resolveChoices(state.topic?.choiceIds ?? []) : [];
+    const script = this.scriptFor(segment.kind, state.guestProfile);
+    const elapsedMs = segment.durationMs - this.segmentRemainingMs(nowMs);
+    const activeLine = findActiveLine(script, elapsedMs);
+    outputs.recognizer?.setEnabled(LIVE_CAPTION_KINDS.has(segment.kind));
     outputs.overlay.render({
       kind: segment.kind,
       label: segment.label,
@@ -186,10 +216,21 @@ export class ShowRunner {
       canSkip: (this.options.canSkip ?? false) && state.role === 'host',
       topicText,
       topicChoices,
+      caption: activeLine
+        ? captionFor(activeLine, elapsedMs)
+        : LIVE_CAPTION_KINDS.has(segment.kind)
+          ? this.live.current(nowMs)
+          : null,
       choiceRemainingMs: isChoosing
         ? Math.max(0, TOPIC_CHOICE_MS - (segment.durationMs - this.segmentRemainingMs(nowMs)))
         : 0,
     });
+  }
+
+  /** パートごとの台本。いまはオープニングだけ。ゲスト情報が未着の間は紹介文を含めない */
+  private scriptFor(kind: SegmentKind, profile: GuestProfile | null): ScriptLine[] {
+    if (kind !== 'opening') return [];
+    return buildOpeningScript(profile ? buildCueText(profile) : null);
   }
 
   /** 未知の ID（相手の topics.json との食い違い）は黙って落とさず警告する */

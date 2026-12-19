@@ -1,4 +1,6 @@
 import type { PeerMessage, Role } from '@tetsuko/shared';
+import { createCaptionPlane, type CaptionPlane } from './captionPlane';
+import type { Caption } from '../show/script';
 import type { SegmentKind } from '../show/timeline';
 import { pickFlowerColors } from './flowerColors';
 
@@ -34,6 +36,8 @@ export interface ShowOverlayState {
   /** 選択中の 4 択。選択中でなければ空 */
   topicChoices: readonly { id: string; text: string }[];
   choiceRemainingMs: number;
+  /** いま出す字幕。台本のない区間は null */
+  caption: Caption | null;
 }
 
 export interface ShowOverlay {
@@ -42,7 +46,6 @@ export interface ShowOverlay {
   segment: HTMLElement;
   opening: HTMLElement;
   openingTitle: HTMLElement;
-  cue: HTMLElement;
   nameTelop: HTMLElement;
   openingFlowers: HTMLElement;
   endingFlowers: HTMLElement;
@@ -53,6 +56,8 @@ export interface ShowOverlay {
   choicePrompt: HTMLElement;
   choiceList: HTMLElement;
   ending: HTMLElement;
+  caption: HTMLCanvasElement;
+  captionPlane: CaptionPlane;
 }
 
 /**
@@ -113,13 +118,13 @@ function requireElement<T extends HTMLElement>(id: string): T {
 }
 
 export function getShowOverlay(): ShowOverlay {
+  const caption = requireElement<HTMLCanvasElement>('show-caption-plane');
   return {
     root: requireElement('show'),
     clock: requireElement('show-clock'),
     segment: requireElement('show-segment'),
     opening: requireElement('show-opening'),
     openingTitle: requireElement('show-opening-title'),
-    cue: requireElement('show-cue'),
     nameTelop: requireElement('show-name'),
     openingFlowers: requireElement('show-opening-flowers'),
     endingFlowers: requireElement('show-ending-flowers'),
@@ -130,6 +135,8 @@ export function getShowOverlay(): ShowOverlay {
     choicePrompt: requireElement('show-choice-prompt'),
     choiceList: requireElement('show-choice-list'),
     ending: requireElement('show-ending'),
+    caption,
+    captionPlane: createCaptionPlane(caption),
   };
 }
 
@@ -190,7 +197,6 @@ function renderChoices(overlay: ShowOverlay, state: ShowOverlayState): void {
 
 /** 状態を受けて表示を出し分ける。文字は textContent だけで入れる（相手のプロフィールを含むため） */
 export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState): void {
-  const isHost = state.role === 'host';
   overlay.root.hidden = false;
   overlay.clock.textContent = formatRemaining(state.remainingMs);
   overlay.segment.textContent = state.label;
@@ -201,9 +207,6 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
   if (!overlay.openingTitle.querySelector('img')) {
     overlay.openingTitle.replaceChildren(createShowLogoElement('show-opening-logo'));
   }
-  // カンペはゲストに見せない
-  overlay.cue.hidden = state.kind !== 'opening' || !isHost;
-  overlay.cue.textContent = overlay.cue.hidden ? '' : buildCueText(state.guestProfile);
 
   const nameText = state.kind === 'opening' ? buildNameTelopText(state.guestProfile) : '';
   overlay.nameTelop.hidden = nameText === '';
@@ -216,6 +219,9 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
 
   overlay.ending.hidden = state.kind !== 'ending';
   showFlowers(overlay.endingFlowers, state.kind === 'ending');
+
+  overlay.caption.hidden = state.caption === null;
+  overlay.captionPlane.render(state.caption);
 }
 
 export function hideShowOverlay(overlay: ShowOverlay): void {

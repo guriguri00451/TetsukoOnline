@@ -62,7 +62,7 @@ export interface CallOptions extends QueueRequest {
 
 export type ShowPeerMessage = Extract<
   PeerMessage,
-  { type: 'show:segment' | 'show:topic' | 'camera' | 'guest:profile' }
+  { type: 'show:segment' | 'show:topic' | 'camera' | 'guest:profile' | 'caption:live' }
 >;
 
 export type RecPeerMessage = Extract<PeerMessage, { type: 'rec:consent' | 'rec:decision' }>;
@@ -76,6 +76,7 @@ const SHOW_MESSAGE_TYPES: readonly PeerMessage['type'][] = [
   'show:topic',
   'camera',
   'guest:profile',
+  'caption:live',
 ];
 
 function isShowMessage(message: PeerMessage): message is ShowPeerMessage {

@@ -1,3 +1,4 @@
+import { createCaptionPlane, type CaptionPlane } from '../ui/captionPlane';
 import { SHOW_LOGO_URL, SHOW_TITLE, type ShowOverlayState } from '../ui/showOverlay';
 
 export const RECORD_WIDTH = 1280;
@@ -94,6 +95,9 @@ export class RecordingCompositor {
   constructor(
     canvas: HTMLCanvasElement = document.createElement('canvas'),
     logo: (CanvasImageSource & LogoImage) | null = loadDefaultLogo(),
+    private readonly captionPlane: CaptionPlane = createCaptionPlane(
+      document.createElement('canvas'),
+    ),
   ) {
     canvas.width = RECORD_WIDTH;
     canvas.height = RECORD_HEIGHT;
@@ -142,6 +146,9 @@ export class RecordingCompositor {
     if (telop.kind === 'opening') this.drawOpeningTitle();
     if (telop.topicText !== null) this.drawTopicCard(telop.topicText);
     if (telop.kind === 'ending') this.drawEnding();
+    // 画面と同じ 960×540 のプレーンを拡大して重ねる（録画でも同じ柔らかい輪郭になる）
+    this.captionPlane.render(telop.caption);
+    this.context.drawImage(this.captionPlane.canvas, 0, 0, RECORD_WIDTH, RECORD_HEIGHT);
   }
 
   private setFont(px: number, isBold = false): void {
