@@ -92,3 +92,5 @@
 | 2026-12-19 | T-555 | Sonnet | 1 | completed | docs 7 ファイル。古い ID の grep 0 件、lint 成功。orch/m5-neta にマージ。M5.5 全タスク完了（T-554 は人間確認待ち） |
 | 2026-12-19 | M5.5 | 人間 | 3 | OK | 人間が `/` のゲストプレビューで目視確認。M5.5 完了。統合用ブランチ orch/m5-neta（main へのマージは人間） |
 | 2026-12-19 | T-602 | Sonnet | 1 | completed | flowerColors.ts を読んで確認（直前の色を除いて選ぶので乱数消費が一定）。統合後 lint/typecheck/test 成功 |
+| 2026-12-19 | T-602 | Sonnet | 1 | 差し戻し(1回目) | 統合後に web の typecheck が flowerColors で TS2345（noUncheckedIndexedAccess）。指示役が typecheck の出力を worker 分しか見ずに completed と記録したのは誤り（上の行は取り消し）。修正が入るまで新規ワーカーは起動しない |
+| 2026-12-19 | T-601 | Sonnet | 1 | completed | 土台 d6a3562 を確認。CSS 64 ルール同一、#error と [hidden] だけ順序が前へ（[hidden] は !important なので影響なし）。統合後 lint/test(689) 成功。typecheck/build は T-602 の赤のため未確定→T-602 修正後に再確認。1280px/375px の並置比較は未実施（headless は WebGL 非対応で entry-unsupported のみ）→T-603 以降の画面確認で見る |
