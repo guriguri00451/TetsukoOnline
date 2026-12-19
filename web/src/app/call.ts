@@ -31,6 +31,11 @@ export interface CallOptions extends QueueRequest {
   remoteAudio: HTMLAudioElement;
   /** 待機中 / 通話中、役割が変わるたびに呼ばれる */
   onStateChange: (state: CallState) => void;
+  /**
+   * 通話中に相手の退出・切断（サーバの peer-left）で待機に戻ったときだけ呼ばれる。
+   * 自分のスキップ・stop・接続失敗では呼ばれない。司会が抜けて guest→host に変わる場合も呼ばれる
+   */
+  onPeerLeft?: () => void;
   /** 相手の映像が有効かどうか。false のとき相手のアバターから顔を外す */
   onRemoteVideoActive: (isActive: boolean) => void;
   onError: (context: string, detail: string) => void;
@@ -173,6 +178,9 @@ export function startCall(options: CallOptions): Call {
         return;
       case 'release-peer':
         releasePeer();
+        return;
+      case 'notify-peer-left':
+        options.onPeerLeft?.();
         return;
     }
   };
