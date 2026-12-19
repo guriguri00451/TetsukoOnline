@@ -25,10 +25,10 @@ export interface SeatPlacement {
  * 家具どおり（アームチェアは -78°）に横を向くと顔が潰れて見える
  */
 export const SEAT_LAYOUT = {
-  /** 徹子用アームチェア（右）。向かいのソファ側へ振る */
-  host: { position: [2.0, 0.53, -0.54], yawRad: -0.9 },
+  /** 徹子用アームチェア（右）。向かいのソファ側へ振る。ゲストとの間隔は 2.6m（build_set.py の *_SIDE_SHIFT_X） */
+  host: { position: [1.63, 0.53, -0.54], yawRad: -0.9 },
   /** ゲスト用ソファ（左）の右クッション。司会側へ少しだけ振る */
-  guest: { position: [-1.97, 0.53, -0.71], yawRad: 0.5 },
+  guest: { position: [-0.97, 0.53, -0.71], yawRad: 0.5 },
 } as const satisfies Record<'host' | 'guest', SeatPlacement>;
 
 function createSeat(name: (typeof SEAT_NODE_NAMES)[number], placement: SeatPlacement): Group {

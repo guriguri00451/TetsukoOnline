@@ -6,7 +6,9 @@
 
 - `tetsuko_no_heya_set_blockout.blend` — Blender 4.2で作成。そのまま編集できる
 - `tetsuko_no_heya_set_blockout.glb` — Unity / Godot等へ持ち込む用（カメラ・ライト除く）
-- `build_set.py` — 生成スクリプト。数値を変えて `blender -b --python build_set.py` で作り直せる
+- `build_set.py` — 生成スクリプト。数値を変えて `blender -b --python build_set.py` で作り直せる（Blender 5.1 で動作確認）
+  - 席の間隔は `GUEST_SIDE_SHIFT_X` / `HOST_SIDE_SHIFT_X`（約 2.6m）。変えたら `web/src/studio/seats.ts` も合わせる
+  - 大きな花の飾りは既定で出さない。`DECOR_FLOWERS=1` で元の球の花を戻せる
   - プレビューを絞る場合: `PREVIEW_ONLY=front,broadcast blender -b --python build_set.py`
 - `preview_front.png` / `preview_broadcast.png` / `preview_three_quarter.png` / `preview_top.png`
 - `preview_all.jpg` — 4方向の比較表
