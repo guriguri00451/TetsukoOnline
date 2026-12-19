@@ -121,5 +121,57 @@ M6 の計画は git 履歴（`018c7bb` 時点の PLAN.md）を参照。T-603〜T
 - 依存：I6-03（look-editor.css が重なるため）
 - 状態：pending（承認待ち）
 
-## #7 Minor / Refactor まとめ（質問中）
-範囲が広く（m-1〜m-8、S-1〜S-5）、S-1 の main.ts 分割は他タスクと全面的に衝突する。どこまでやるか決まってからタスク化する
+## #7 Minor / Refactor まとめ（承認済み：m-1〜m-8、S-2、S-3。S-1・S-4・S-5 は別 Issue に分ける＝今回やらない）
+詳細は `docs/reviews/code-review-2026-12-19.html` の各項目（m-1〜m-8、S-2、S-3）。`web/src/main.ts` を触るのは I7-01・I7-02・I7-05 なので、この 3 つは同時に振らない。
+
+### I7-01 CSS・鏡反転まわり（m-1, m-2, m-7）
+- 種類：ui
+- やること：m-1 鏡像反転を `body.is-mirror #stage` のクラス管理に統一（M キーのインライン transform を廃止。`main.ts:233-237`）。m-2 `tokens.css` 外の生の色コードをトークン化（`lobby.css:144-171`、`base.css:14,40,56,64`）。m-7 `record.css:8` の `top: 56px` ハードコードと、`show.css:54-60` の `#show-opening-title` と収録中表示の幅衝突を解消
+- 触ってよいファイル：`web/src/styles/*.css`、`web/src/main.ts`（鏡反転の箇所のみ）
+- 完成の条件：共通＋鏡反転のクラス切り替えが純関数/DOM テストで確認できる（既存テストがあれば維持）。`tokens.css` 以外に新しい生の色コードが無いこと（grep）
+- 見た目の条件：待機・本編を 375px と 1280px で（確認方法は I6-04 と同じ静的ページでよい）
+- 依存：なし
+- 状態：ready
+
+### I7-02 補間係数の dt 補正と smoothstep 共通化（m-4, S-2 の一部）
+- 種類：logic
+- やること：m-4 姿勢・表情の補間を `dt` 補正して 30/60/120Hz で追従速度を一定化（`app/headTarget.ts:66-74`、`app/expression.ts:10-20`、呼び出し側 `main.ts` に dt を渡す）。S-2 `smoothstep` の 3 重定義（`face/expression.ts`・`face/jaw.ts`・`face/mouth.ts`）を 1 か所に共通化
+- 触ってよいファイル：`web/src/app/headTarget.ts`・`expression.ts`（と各 test）、`web/src/face/expression.ts`・`jaw.ts`・`mouth.ts`、共通化先の新規 1 ファイル（例 `web/src/face/math.ts`）、`web/src/main.ts`（dt を渡す箇所のみ）
+- 完成の条件：共通＋「同じ経過時間なら 30/60/120Hz で収束量がほぼ等しい」テスト、smoothstep の定義が 1 か所
+- 依存：I7-01（main.ts が重なるため）
+- 状態：pending
+
+### I7-03 unwrap.ts の完全解放と MediaPipe 版数テスト（m-5, S-3）
+- 種類：logic
+- やること：m-5 `FaceUnwrapper.dispose()` で `aUv`・`indexBuffer` を保持して解放、`linkProgram` 後に shader を `deleteShader`。S-3 `web/src/face/mediapipeConfig.ts` の `MEDIAPIPE_VERSION` と `web/package.json` の `@mediapipe/tasks-vision` 版が一致するテストを追加
+- 触ってよいファイル：`web/src/face/unwrap.ts`（＋test）、`web/src/face/mediapipeConfig.ts`（＋新規 test）
+- 完成の条件：共通＋dispose で各リソースの delete が呼ばれるテスト（WebGL はモック）、版数一致テスト
+- 依存：なし
+- 状態：ready
+
+### I7-04 tablist のキーボード操作・ARIA（m-6）
+- 種類：ui
+- やること：`web/index.html:26-47` と `ui/lookEditor.ts:221-235` の `role="tablist"` に矢印キー（←→・Home・End）移動、roving `tabindex`、`aria-selected`、`aria-controls`/`aria-labelledby` 連携。host 時の空 `tabpanel` が残らないようにする
+- 触ってよいファイル：`web/src/ui/lookEditor.ts`（＋test）、`web/index.html`（該当ブロックのみ）、`web/src/styles/look-editor.css`（フォーカス表示のみ）
+- 完成の条件：共通＋矢印キーで選択が移動し tabindex が更新されるテスト、aria 属性のテスト
+- 依存：なし（I6-03 は統合済み）
+- 状態：ready
+
+### I7-05 コード衛生・入力検証（m-8）
+- 種類：logic
+- やること：`app/callLogic.ts:3` の import ブロック途中の `type GuestLookMessage` を外へ。`app/consentFlow.ts:44` の `onAnswer` 内 `performance.now()` 直読みを時刻注入に統一。`main.ts:198` の `localStorage` ゲッターが `SecurityError` を投げても落ちないよう保護。`ui/lobbyScreen.ts:87` の `role === 'host'` 時の不要なバリデーションと DOM 更新を省く。`shared/src/protocol.ts:76-85` の `pose.translation` に値域チェックを追加（上限は既存の座標系から妥当な値を選び、根拠をコメントに書く）
+- 触ってよいファイル：上記 5 ファイルと各 test、`web/src/main.ts`（localStorage の箇所のみ）
+- 完成の条件：共通＋各項目の境界テスト（値域の上限ちょうど／超過、SecurityError、host 時にバリデーションしない）
+- 依存：I7-02（main.ts が重なるため）
+- 状態：pending
+
+### I7-06 GLB ローダーの共通化（S-2）
+- 種類：logic
+- やること：GLB 読み込みが 3 箇所（`studio/avatarModel.ts`・`studio/guestAvatar.ts`・`studio/roomModel.ts`）で重複しているのを、共通のローダー関数 1 つにまとめる。挙動（キャッシュ・エラー文言・DRACO 等）は変えない
+- 触ってよいファイル：上記 3 ファイルと各 test、共通化先の新規 1 ファイル
+- 完成の条件：共通＋既存テストが全て通る（置き換えるテストは理由を報告）
+- 依存：なし
+- 状態：ready
+
+### 今回やらない（別 Issue に分ける）
+S-1（main.ts の責務分割）、S-4（Worker のタイマー稼働最適化・TURN 資格情報の共有）、S-5（I/O 境界モジュールの異常系テスト拡充）
