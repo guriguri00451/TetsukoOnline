@@ -1,5 +1,14 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { buildCueText, CUE_WAITING_TEXT, formatRemaining } from './showOverlay';
+import {
+  buildCueText,
+  CUE_WAITING_TEXT,
+  formatRemaining,
+  getShowOverlay,
+  renderShowOverlay,
+  type ShowOverlay,
+  type ShowOverlayState,
+} from './showOverlay';
 
 describe('formatRemaining', () => {
   it.each([
@@ -41,5 +50,47 @@ describe('buildCueText', () => {
 
   it('未受信なら受信中の文言', () => {
     expect(buildCueText(null)).toBe(CUE_WAITING_TEXT);
+  });
+});
+
+describe('名前テロップ', () => {
+  const baseState: ShowOverlayState = {
+    kind: 'opening',
+    label: 'オープニング',
+    remainingMs: 1000,
+    role: 'host',
+    canSkip: false,
+    guestProfile: { name: 'たろう', title: '', intro: '' },
+    topicText: null,
+    topicChoices: [],
+    choiceRemainingMs: 0,
+  };
+
+  function mountOverlay(): ShowOverlay {
+    document.body.innerHTML = `
+      <div id="show" hidden>
+        <span id="show-segment"></span><span id="show-clock"></span>
+        <button id="show-skip"></button>
+        <div id="show-opening"><div id="show-opening-title"></div><div id="show-opening-flowers"></div></div>
+        <div id="show-name" hidden></div><div id="show-cue" hidden></div>
+        <div id="show-topic-choices" hidden><div id="show-choice-prompt"></div><div id="show-choice-list"></div></div>
+        <div id="show-topic" hidden><span id="show-topic-text"></span></div>
+        <div id="show-ending" hidden><div id="show-ending-flowers"></div></div>
+      </div>`;
+    return getShowOverlay();
+  }
+
+  it('「今日のお客様は ○○さん」の形式になる', () => {
+    const overlay = mountOverlay();
+    renderShowOverlay(overlay, baseState);
+    expect(overlay.nameTelop.textContent).toBe('今日のお客様は たろうさん');
+  });
+
+  it('呼び名に <script> が入っても要素にならず、そのまま文字として出る', () => {
+    const overlay = mountOverlay();
+    const name = '<script>alert(1)</script>';
+    renderShowOverlay(overlay, { ...baseState, guestProfile: { name, title: '', intro: '' } });
+    expect(overlay.nameTelop.textContent).toBe(`今日のお客様は ${name}さん`);
+    expect(overlay.nameTelop.querySelector('script')).toBeNull();
   });
 });
