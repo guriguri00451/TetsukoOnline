@@ -16,7 +16,8 @@ okf_version: "0.2"
 
 体験の流れ順。
 
-1. [ユーザーフロー](/spec/user-flow.md) — トップ → 役割選択 → 待機 → 本編 → 保存
+1. [ユーザーフロー](/spec/user-flow.md) — タイトル → トップ（役割選択）→ 待機 → 本編 → 保存
+   - [画面と遷移](/spec/screens.md) — 完成形の画面一覧と遷移図（PC 基準）
 2. [マッチング](/spec/matching.md) — 誰と誰が組まれるか
 3. [番組構成](/spec/show-structure.md) — 約 3 分・3 コーナーとお題
 4. [ゲスト紹介のカンペ](/spec/cue-card-intro.md) — 初見読み上げと OP BGM

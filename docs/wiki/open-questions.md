@@ -19,8 +19,12 @@ generated: { by: claude-code/claude-sonnet-5-5, at: 2026-12-14T00:00:00Z }
 - OP BGM の本番曲（それまでは仮の曲。[カンペ](/spec/cue-card-intro.md)）
 - お題リストの中身（[番組構成](/spec/show-structure.md)）
 - 各コーナーの秒数（テストプレイで調整）
-- 収録同意の取り消しの扱い（利用規約で定める。[収録](/spec/recording.md)）
+- 番組中に「トップへ戻る」ボタンを置くか（[画面と遷移](/spec/screens.md)）
 - YouTube へ直接アップロードするか（Google の審査コスト次第）
+
+# 本公開するときに決める
+
+- 収録同意の取り消しの扱いと利用規約（ハッカソン版は作らない。[収録](/spec/recording.md)）
 
 # 技術（いずれも実測で決める）
 
