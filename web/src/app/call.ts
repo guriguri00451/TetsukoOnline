@@ -222,6 +222,8 @@ export function startCall(options: CallOptions): Call {
   };
 
   const peer: Peer = createPeer({
+    // URL に ?relay=1 を付けたときだけ TURN 固定。LAN 内で P2P が通らない環境の確認用
+    forceRelay: new URLSearchParams(globalThis.location?.search).get('relay') === '1',
     videoTrack,
     audioTrack: options.microphoneTrack,
     sendSignal: (payload) => signaling.sendSignal(payload),
