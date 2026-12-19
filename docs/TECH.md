@@ -16,7 +16,7 @@ web/        フロント（Vite + TypeScript + Three.js）
     record/     録画・音声ミックス
     ui/         画面（トップ / 待機 / 本編 / 保存）
   public/
-    models/     glTF（スタジオ・アバター）
+    models/     glTF（スタジオ・アバター・ゲストの着せ替えパーツ）
     audio/      BGM・ジングル
     media.json  BGM などのファイル指定（6.2 章「コードに直接書かない」の実体）
     topics.json お題リスト
@@ -111,12 +111,14 @@ DataChannel は 1 本、reliable・ordered で開く。姿勢は小さいので 
 | `show:topic` | 司会→ゲスト | 司会が選んだ（または時間切れで決まった）お題 ID |
 | `camera` | 司会→ゲスト | `wide` / `host` / `guest` |
 | `guest:profile` | ゲスト→司会 | 呼び名・肩書き・紹介してほしいこと。チャネルが開いた直後に 1 回。司会のカンペ用 |
+| `guest:look` | ゲスト→司会 | 着せ替えの見た目（`GuestLook`：カタログの ID と色の番号だけ）。チャネルが開いた直後に 1 回。描画用（`guest:profile` はカンペ用なので別にしている）。司会は届くまで・不正なときは既定の見た目で描く |
 | `rec:consent` | ゲスト→司会 | 収録の同意（`accepted`）。自分の回答後に 1 回 |
 | `rec:decision` | 司会→ゲスト | 録画するか（`isRecording`）。番組開始の直前に 1 回 |
 
 `rec:state`（開始・停止の通知）は使わない。開始は `rec:decision` で揃い、停止は両端がエンディング・途切れで各自止めるので通知が要らない。
 
 - 相手から受け取った文字列を表示するときは `textContent` を使う（`innerHTML` 禁止）
+- `guest:look` の向き（ゲスト→司会）は他の `guest:*` と同じく受信側で検査する（`acceptGuestLook`。ゲストが受けたものは捨てる）。中身は `guestLookSchema` で検証済みの ID・番号だけなので、自由な文字列・数値は来ない
 
 ## 6. 番組進行とカメラ
 
@@ -198,6 +200,39 @@ Blender で作る人とコードの間の取り決め。**この名前さえ守�
 - canonical face model のジオメトリに、相手の `<video>` から作った `VideoTexture` を貼る。`colorSpace = SRGBColorSpace`
 - マテリアルは `MeshBasicMaterial`（ライティングなし）。映像にはすでに本人側の照明が乗っているので、スタジオのライトを重ねると不自然に暗くなる
 - 自分のアバターには、送信用の 512×512 canvas を `CanvasTexture` で直接貼る（自分の顔は遅延なし。SPEC 6.3「どちらが録るか」）
+
+### 8.3 ゲストの着せ替えパーツ（SPEC 6.4 章の実装）
+
+**見た目のデータ**：`GuestLook` は「カタログの ID と色の番号」だけ（`shared/src/guestLook.ts`）。カタログ（髪型 6・服 4・帽子類 3・メガネ 2・イヤリング 2、パレットは髪 8・服 10・肌 6、体型・背は各 3 段階）、`guestLookSchema`（zod・strictObject・色番号はパレット範囲内）、`DEFAULT_GUEST_LOOK`、`randomGuestLook` はここ 1 か所に置き、web・glb の検証・UI が全部これを見る。ID を足すときは `guest-parts.glb` のノード名も揃える。
+
+**パーツは 1 つの `web/public/models/guest-parts.glb`**（元は `web/assets/GuestV1/`。書き出しは `export_guest_parts.py`）に全種類を入れ、表示の切り替えと色の差し替えで組む。パーツごとに glb を分けないのは、読み込みが 1 回で済み、ノード名だけで約束できるため。座標は `avatar.glb` と同じ（原点は座面・m・Y-up）。
+
+| ノード | 親 | 中身 |
+|---|---|---|
+| `Torso` | ルート | 胴体。体型は **X・Z スケール**（`BUILD_SCALES`）で表し、Y は変えない（首の位置が動かないように） |
+| `Body` | `Torso` | 首・手など肌の出る部分 |
+| `Top_<id>` | `Torso` | 服。体型スケールに一緒に乗る |
+| `Neck` > `Head` > `FaceAnchor` | ルート | 8.1 と同じ。`Neck` は `Torso` の子にしない（X・Z だけのスケールの下で回すと歪むため） |
+| `Hair_<id>` / `HeadAcc_<id>` / `EarAcc_<id>` | `Head` | 髪・帽子類・イヤリング。髪の前面は徹子 V3 と同じく顔の窓を開ける |
+| `FaceAcc_<id>` | `FaceAnchor` | メガネ。canonical face の cm 座標で置くので、顔メッシュの大きさに追従する |
+
+- 色を差し替えるマテリアルは名前で決める：`Hair`・`TopMain`・`Skin`。ほかは固定色
+- 帽子は全髪型の上に乗る大きさで 1 種類だけ作る（髪型ごとの専用版は作らない。多少のめり込みは許容）
+- 背の高さはルートの一様スケール（`HEIGHT_SCALES`）。原点が座面なので座る位置はずれず、寄りのカメラは `FaceAnchor` を狙うので追従する
+- 約束の外の追加ノード：`Bottom`（ズボン・靴。`Torso` の子、固定色）。検証の対象外で、あっても無くても動く
+- 詳細（ノード名の一覧・検証の挙動）は wiki の [guest-parts-contract](./wiki/tech/guest-parts-contract.md)
+
+**読み込みと組み立て**（`web/src/studio/guestAvatar.ts`）
+
+- 読み込みの方針は `avatar.glb` と同じ：404・`glTF` で始まらない → 仮パーツ（箱・球・円柱で組んだもの、同じノード名・マテリアル名）で動く。あるのに壊れている・カタログの ID に対応するノードやマテリアルが 1 つでも無い → 不足名入りのエラーで起動を止める（`loadGuestPartsTemplate`・`validateGuestParts`）
+- `applyGuestLook(avatar, look)` は毎回「全部隠してから選んだものだけ出す」ので、何回呼んでも結果は `look` だけで決まる
+- **複製したらマテリアルも複製する**。`SkeletonUtils.clone` はマテリアルを共有するので、そのまま色を変えるとプレビューとゲスト席が同時に変わる（プレビュー・ゲスト席は席ごとの factory で別々に作る）
+
+**保存と送信**
+
+- 保存：localStorage の `tetsuko-online.guestLook.v1`（`web/src/app/lookStorage.ts`）。読むときも `guestLookSchema` で検証し、壊れている・カタログの ID を消したあとの古い値なら既定値に戻す。保存の失敗（容量超過・プライベートモード）は警告だけで着せ替えは止めない
+- 送信：ゲストは DataChannel が開いた直後に `guest:look` を 1 回送る（5.4）。司会は受けたらゲスト席のアバターに `applyGuestLook` する。司会は自分が着せ替えないので、司会側の自分の見た目は送らない
+- 画面：`web/src/ui/lookEditor.ts`（カテゴリのタブ＋選択肢（文字）＋色見本＋「おまかせ」）。トップに「徹子 / ゲスト」のプレビュー切替ボタンがあり、パネルはゲストを選んでいる間だけ出る
 
 ## 9. インフラ・デプロイ
 
