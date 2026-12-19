@@ -74,12 +74,12 @@ describe('名前テロップ', () => {
       <div id="show" hidden>
         <span id="show-segment"></span><span id="show-clock"></span>
         <button id="show-skip"></button>
-        <div id="show-opening"><div id="show-opening-title"></div><div id="show-opening-flowers"></div></div>
+        <div id="show-opening"><div id="show-opening-title"></div></div>
         <canvas id="show-caption-plane" hidden></canvas>
         <div id="show-name" hidden></div>
         <div id="show-topic-choices" hidden><div id="show-choice-prompt"></div><div id="show-choice-list"></div></div>
         <div id="show-topic" hidden><span id="show-topic-text"></span></div>
-        <div id="show-ending" hidden><div id="show-ending-flowers"></div></div>
+        <div id="show-ending" hidden></div>
       </div>`;
     return getShowOverlay();
   }

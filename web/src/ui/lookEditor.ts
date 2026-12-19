@@ -163,18 +163,12 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
   root.replaceChildren(tabBar, body, randomButton);
 
   const tabButtons = new Map<string, HTMLButtonElement>();
-  const groupSelects: { select: HTMLSelectElement; key: keyof GuestLook }[] = [];
   const panels = new Map<string, HTMLElement>();
-  const groupChoices = new Map<HTMLSelectElement, Choice[]>();
+  // グループごとの「現在値を画面に反映する」関数。select とスウォッチの差をここで吸収する
+  const selectionRefreshers: (() => void)[] = [];
 
   function refreshSelection(): void {
-    for (const { select, key } of groupSelects) {
-      // option の value は文字列なので、選択肢の添字で現在値と突き合わせる
-      select.selectedIndex = Math.max(
-        0,
-        groupChoices.get(select)!.findIndex((choice) => choice.value === look[key]),
-      );
-    }
+    for (const refresh of selectionRefreshers) refresh();
   }
 
   function showCategory(categoryId: string): void {
@@ -182,6 +176,8 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
     for (const [id, button] of tabButtons) {
       const isActive = id === categoryId;
       button.setAttribute('aria-selected', String(isActive));
+      // roving tabindex：Tab で入れるのは選択中のタブだけ。他は矢印キーで移る
+      button.tabIndex = isActive ? 0 : -1;
       button.classList.toggle('is-active', isActive);
     }
     for (const [id, panel] of panels) panel.hidden = id !== categoryId;
@@ -194,27 +190,59 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
     options.onChange({ ...look });
   }
 
-  function buildGroup(group: Group): HTMLElement {
-    const section = createElement('div', 'look-group');
-    const title = createElement('div', 'look-group-title');
-    title.textContent = group.title;
-    // 選択肢が多いので、並べずプルダウンにする。色は ● を色付きで添える（描画できないブラウザでも名前で選べる）
+  // 色は macOS/iOS の <select> だと option の文字色が効かず現在色も見えないため、丸ボタンで並べる
+  function buildSwatches(group: Group): HTMLElement {
+    const list = createElement('div', 'look-swatches');
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', group.title);
+    const buttons = group.choices.map((choice) => {
+      const button = createElement('button', 'look-swatch');
+      button.type = 'button';
+      button.style.backgroundColor = choice.hex ?? '';
+      button.setAttribute('aria-label', choice.label);
+      button.title = choice.label;
+      button.addEventListener('click', () => choose(group.key, choice.value));
+      return button;
+    });
+    list.append(...buttons);
+    selectionRefreshers.push(() => {
+      group.choices.forEach((choice, index) => {
+        const isSelected = choice.value === look[group.key];
+        buttons[index]!.setAttribute('aria-pressed', String(isSelected));
+        buttons[index]!.classList.toggle('is-selected', isSelected);
+      });
+    });
+    return list;
+  }
+
+  function buildSelect(group: Group): HTMLSelectElement {
     const select = createElement('select', 'look-select');
     select.setAttribute('aria-label', group.title);
     for (const choice of group.choices) {
       const option = createElement('option');
-      option.textContent = choice.hex ? `● ${choice.label}` : choice.label;
-      if (choice.hex) option.style.color = choice.hex;
+      option.textContent = choice.label;
       select.append(option);
     }
     select.addEventListener('change', () => {
       const choice = group.choices[select.selectedIndex];
       if (choice) choose(group.key, choice.value);
     });
-    groupChoices.set(select, group.choices);
-    groupSelects.push({ select, key: group.key });
-    const list = select;
-    section.append(title, list);
+    selectionRefreshers.push(() => {
+      // option の value は文字列なので、選択肢の添字で現在値と突き合わせる
+      select.selectedIndex = Math.max(
+        0,
+        group.choices.findIndex((choice) => choice.value === look[group.key]),
+      );
+    });
+    return select;
+  }
+
+  function buildGroup(group: Group): HTMLElement {
+    const section = createElement('div', 'look-group');
+    const title = createElement('div', 'look-group-title');
+    title.textContent = group.title;
+    const isColorGroup = group.choices.some((choice) => choice.hex);
+    section.append(title, isColorGroup ? buildSwatches(group) : buildSelect(group));
     return section;
   }
 
@@ -222,6 +250,8 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
     const tab = createElement('button', 'look-tab');
     tab.type = 'button';
     tab.setAttribute('role', 'tab');
+    tab.id = `look-tab-${category.id}`;
+    tab.setAttribute('aria-controls', `look-panel-${category.id}`);
     const icon = createElement('span', 'look-tab-icon');
     icon.textContent = category.icon;
     icon.setAttribute('aria-hidden', 'true');
@@ -234,10 +264,28 @@ export function mountLookEditor(root: HTMLElement, options: LookEditorOptions): 
 
     const panel = createElement('div', 'look-panel');
     panel.setAttribute('role', 'tabpanel');
+    panel.id = `look-panel-${category.id}`;
+    panel.setAttribute('aria-labelledby', `look-tab-${category.id}`);
     panel.append(...category.groups.map(buildGroup));
     panels.set(category.id, panel);
     body.append(panel);
   }
+
+  // WAI-ARIA Tabs Pattern の自動選択方式：矢印で移動先にフォーカスして同時に選択する
+  tabBar.addEventListener('keydown', (event) => {
+    const ids = CATEGORIES.map((category) => category.id);
+    const current = ids.indexOf(activeCategoryId);
+    let next: number;
+    if (event.key === 'ArrowRight') next = (current + 1) % ids.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + ids.length) % ids.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = ids.length - 1;
+    else return;
+    event.preventDefault();
+    const nextId = ids[next]!;
+    showCategory(nextId);
+    tabButtons.get(nextId)?.focus();
+  });
 
   randomButton.addEventListener('click', () => {
     look = randomGuestLook(random);

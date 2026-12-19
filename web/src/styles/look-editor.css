@@ -84,10 +84,56 @@
   outline: 2px solid var(--tetsuko-gold);
   outline-offset: 1px;
 }
+#look-editor .look-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tetsuko-space-2);
+}
+#look-editor .look-swatch {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0;
+  border: 2px solid var(--tetsuko-green);
+  border-radius: 50%;
+  cursor: pointer;
+}
+#look-editor .look-swatch.is-selected {
+  border-color: var(--tetsuko-gold);
+  box-shadow:
+    0 0 0 2px var(--tetsuko-cream),
+    0 0 0 4px var(--tetsuko-gold);
+}
+#look-editor .look-swatch:focus-visible {
+  outline: 2px solid var(--tetsuko-gold);
+  outline-offset: 3px;
+}
 #look-editor .look-random {
   display: block;
   width: 100%;
   margin-top: var(--tetsuko-space-3);
   min-height: 40px;
   border-color: var(--tetsuko-gold);
+}
+
+/* 狭い画面では画面下部に幅いっぱいのシートとして出す。
+   中身は縦スクロール。上は鏡とフォーム（lobby.css）に譲る */
+@media (max-width: 960px) {
+  #look-editor {
+    top: auto;
+    right: var(--tetsuko-space-2);
+    bottom: var(--tetsuko-space-2);
+    left: var(--tetsuko-space-2);
+    width: auto;
+    max-width: none;
+    max-height: 38vh;
+    padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+    overscroll-behavior: contain;
+  }
+  /* スキップボタン（右下固定）がシートに隠れないよう、出ている間だけ持ち上げる */
+  body:has(#lobby-skip:not([hidden])) #look-editor {
+    bottom: calc(var(--tetsuko-space-2) + 56px);
+    max-height: calc(38vh - 56px);
+  }
 }

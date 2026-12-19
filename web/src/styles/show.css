@@ -35,6 +35,7 @@
   gap: var(--tetsuko-space-2);
   padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
   font-size: 18px;
+  line-height: var(--tetsuko-status-line);
   font-weight: 700;
 }
 #show-status > span:not([hidden]) + span {
@@ -59,6 +60,14 @@
   align-items: center;
   gap: var(--tetsuko-space-3);
   max-width: calc(100% - 180px);
+}
+/* 狭幅では右上の状態表示・録画インジケータ・左上の開発用ボタンと中央のタイトルが横に重なるので、
+   タイトルをそれらの下へ下げる（幅は 1 列ぶんまるごと使える） */
+@media (max-width: 720px) {
+  #show-opening {
+    top: var(--tetsuko-show-corner-height);
+    max-width: calc(100% - var(--tetsuko-space-3));
+  }
 }
 #show-opening-title {
   display: flex;
@@ -163,33 +172,6 @@
   font-size: clamp(16px, 3.6vw, 22px);
   font-weight: 800;
   letter-spacing: 0.08em;
-}
-
-/* OP・エンディングの花の飾り。色は showOverlay.ts が pickFlowerColors で --show-flower-color に入れる */
-.show-flowers {
-  display: flex;
-  justify-content: center;
-  gap: var(--tetsuko-space-3);
-}
-.show-flower {
-  position: relative;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--show-flower-color);
-  border: 1px solid var(--tetsuko-green);
-  box-shadow:
-    0 -9px 0 -3px var(--show-flower-color),
-    0 9px 0 -3px var(--show-flower-color),
-    -9px 0 0 -3px var(--show-flower-color),
-    9px 0 0 -3px var(--show-flower-color);
-}
-.show-flower::after {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  border-radius: 50%;
-  background: var(--tetsuko-gold-light);
 }
 
 @media (max-width: 480px) {

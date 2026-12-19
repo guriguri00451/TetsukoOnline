@@ -105,3 +105,60 @@
 | 2026-12-19 | T-607 | Sonnet | 1,2 | needs-human-review | 差分は record.css と index.html の自ブロックのみ・新しい生の色コード無し。統合後 lint/typecheck/test(693)/build 終了コード 0。ワーカーが hidden を解除した静的ページで 1280px/375px を確認。実機の収録フロー通しは人間 |
 | 2026-12-19 | T-608 | Sonnet | - | dispatched | T-604〜607 統合済みの orch/m6-2 から |
 | 2026-12-19 | T-608 | Sonnet | 1 | completed | SPEC 8・9 章/TECH 1 章/wiki 2 ファイルのみ。styles のファイル名が ls と一致、記述は実装どおり。統合後 lint/typecheck/test(693)/build 終了コード 0。M6 全タスク統合済み（T-603〜T-607 は人間の見た目確認待ち） |
+| 2026-12-19 | I5-01 | Sonnet | 1 | completed | recorder.ts の差分を確認（finish で 1 回だけ resolve、タイマーとハンドラを解除）。統合後 lint/typecheck/test(692)/build 終了コード 0 |
+| 2026-12-19 | I2-01 | Sonnet | 1 | completed | onError は省略可（debugUnwrap.ts が 2 引数で生成しているため。省略時 console.error）。統合後 test(694)/build 0 |
+| 2026-12-19 | I4-01 | Sonnet | 1 | completed | Torso に Y スケール、Neck/Head は baseY×身長。HandAcc_* に逆スケール（指示外だが Torso 子で回転なしのため許容）。統合後 test(702)/build 0 |
+| 2026-12-19 | I5-02 | Sonnet | - | dispatched | |
+| 2026-12-19 | I5-03 | Sonnet | - | dispatched | main.ts が I4-02 と重なるため I4-02 は I5-03 の統合後に起動 |
+| 2026-12-19 | I5-02 | Sonnet | 1 | 差し戻し(1回目) | close() で永久に isClosed を立てると、call.ts が同じ peer で次のマッチをする（release-peer→requeue）際に接続が作れなくなる。世代カウンタ方式へ変更を指示 |
+| 2026-12-19 | I5-02 | Sonnet | 1(2回目) | completed | close 前に積まれたタスクだけ捨てる世代方式を確認。統合後 lint/typecheck/test(709)/build 0 |
+| 2026-12-19 | I5-03 | Sonnet | 1 | completed | catch で releaseCameraStream し cameraStream=null。統合後 test(704)/build 0 |
+| 2026-12-19 | I4-02 | Sonnet | - | dispatched | I5-03 統合後の orch/issues-1219 から |
+| 2026-12-19 | I4-02 | Sonnet | 1 | completed | retargetGuestCamera/refreshGuestCamera を追加し、ゲスト席の applyGuestLook 2 箇所から呼ぶ。previewGuest は別アバターで CamGuest と無関係のため呼ばない。統合後 lint/typecheck/test(711)/build 0。#2/#4/#5 の全タスク完了。完了した 6 つの worker worktree は片付け済み（ブランチは残す） |
+
+## Issue コメント案（人間が投稿・クローズ。統合用ブランチ `orch/issues-1219`）
+
+**#2**：FaceTracker の `processFrame` 例外を try/catch し、`stop()` ＋ `onError` 通知に変更（`main.ts` で致命的エラー表示に接続）。onError は省略可（debugUnwrap.ts 互換、省略時 console.error）。`tracker.test.ts` 追加。lint/typecheck/test/build 通過。
+
+**#4**：身長は Torso の Y スケール＋ Neck/Head の位置（baseY×身長）で表現し、ルート・Neck は scale(1,1,1)。HandAcc_* は逆スケール。ゲスト見た目適用後に CamGuest を顔位置へ置き直す処理を追加。シアー無し・非累積のテスト追加。
+
+**#5**：(1) ShowRecorder.stop は onerror・stop() の throw・5 秒タイムアウトでも 1 回だけ resolve。(2) peer.ts は close() 前に積まれたタスクだけ捨てる世代方式（同じ peer で次のマッチをするため永久フラグにしない）、bitrate 失敗は warn で続行、send 例外は warn で false を返す。(3) 初期化失敗時に releaseCameraStream でカメラトラックを停止。各テスト追加。
+残った懸念：peer の close() 時点で実行中のタスクは、その後 SDP を送る可能性がある（実害は小さいので未対応）。
+| 2026-12-19 | I6-02 | Sonnet | 1 | needs-human-review | shouldShowDebug を追加。DEV か ?debug=1 以外は #debug を hidden にし毎フレーム更新も止める。統合後 test(717)/build 0。実機確認：dev では表示、ビルド成果物では ?debug=1 のときだけ表示 |
+| 2026-12-19 | I6-01 | Sonnet | 1 | needs-human-review | compositor を clamp でなく tokens から読んだクリーム地(glass)＋金枠＋ink＋明朝に変更、ENDING_TEXT は showOverlay.ts に共有（index.html の #show-ending-text は直書きのまま同一文言）。canvas のフォールバック色は compositor.ts にのみ。実機の録画で見た目確認が必要 |
+| 2026-12-19 | I6-03 | Sonnet | 1 | needs-human-review | 色グループをスウォッチ（aria-pressed）に。select 前提の既存テスト 1 件をスウォッチのクリック版に置換（理由：仕様変更）。統合後 lint/typecheck/test(722)/build 0。375px/1280px の見た目は未確認（人間） |
+| 2026-12-19 | I6-04 | Sonnet | - | dispatched | I6-03 統合後から。#3 は Q1（Vercel の意味）待ち、#7 は I6 完了後にタスク化 |
+| 2026-12-19 | I6-04 | Sonnet | 1,2 | needs-human-review | lobby.css/look-editor.css に @media(max-width:960px) を追加。ワーカーの 375/768/1280px 静的ページのスクショを指示役が 375・768 で確認：3 パネルの重なり無し（375px はフォームが狭く内部スクロール）。統合後 test(722)/build 0。実機（WebGL・タッチ）は人間 |
+| 2026-12-19 | I7-03 | Sonnet | 1 | completed | unwrap.ts: uv/index バッファを保持して dispose で解放、link 後に deleteShader（失敗時 deleteProgram）。版数一致テストは ?raw で package.json を読む。統合後 test(726)/build 0 |
+| 2026-12-19 | I7-04 | Sonnet | - | 質問→回答 | #preview-role の矢印キー対応には main.ts createPreview と lobbyScreen.ts の変更が要る。Issue m-6 の対象（index.html:26-47）に含まれるため許可（根拠：Issue 本文）。main.ts の鏡反転箇所（I7-01 が触る）は触らせない |
+| 2026-12-19 | I7-06 | Sonnet | - | dispatched | |
+| 2026-12-19 | I7-04 | Sonnet | 1 | needs-human-review | 着せ替えタブと役割タブに矢印/Home/End・roving tabindex・aria 連携。host 時は #lobby-panel ごと hidden（開始ボタンはパネル外なので影響なし）。触ったファイル：lookEditor.ts(+test)、index.html、main.ts(createPreview のみ)、lobbyScreen.ts(+test)。CSS は未変更で focus-visible の見た目は未確認（人間）。統合後 test(739)/build 0 |
+| 2026-12-19 | I7-06 | Sonnet | 1 | completed | 取得→404/glb 判定→parse→エラー整形を glbLoader.ts の loadOptionalGlb/validateLoadedGlb に集約。公開 API（isGlb 等）と文言は維持、既存テスト無変更。GLTFLoader の生成は main.ts にあるため対象外（Issue の「3 箇所のローダー」は取得・検証の重複と解釈）。統合後 test(複数)/build 0 |
+| 2026-12-19 | I7-01 | Sonnet | 1,2 | needs-human-review | M キーの鏡反転を body クラス（is-flipped、純関数 toggleMirrorFlip）に統一、生の色コードを tokens.css へ、record.css の 56px をトークン計算に、狭幅(720px 以下)で OP タイトルを状態表示の下へ。指示役が本編 375px のスクショを確認：OP タイトルと収録表示は重ならない（開発専用ボタン「次のパートへ」が重なるのは範囲外）。is-mirror は鏡枠の表示も兼ねるため別クラス is-flipped を採用。統合後 test(748)/build 0 |
+| 2026-12-19 | I7-02 | Sonnet | - | dispatched | I7-01 統合後から |
+| 2026-12-19 | I7-02 | Sonnet | 1 | 差し戻し(1回目) | frameAlpha/smoothstep の共通化は合格。ただし相手側アバター（callStage.stepRemote）の補間が dt 未対応のままで、m-4 の「30/60/120Hz で一定」を満たさない。dt を渡すよう指示 |
+| 2026-12-19 | I7-02 | Sonnet | 1(2回目) | completed | 自分側・相手側(callStage.stepRemote)の両方に dt 補正（frameAlpha、100ms クランプ、60Hz 一致）。smoothstep は face/math.ts の 1 か所。callStage のテストは three.js 構築が要るため無し（dt 伝播は型で保証）。統合後 lint/typecheck/test(760)/build 0 |
+| 2026-12-19 | I7-05 | Sonnet | - | dispatched | I7-02 統合後から。translation の上限は shared 側に 1m（送信側クランプ 0.03m の余裕）で置く指示 |
+| 2026-12-19 | I7-05 | Sonnet | 1 | completed | 5 項目を 5 コミットで実装（callLogic 型移動、ConsentFlow の now 注入、getLookStorage、host 時 validate スキップ、translation 上限 1m=POSE_TRANSLATION_LIMIT_METERS）。統合後 lint/typecheck/test(767)/build 0 |
+| 2026-12-19 | (片付け) | 指示役 | - | 注意 | I7-01 は needs-human-review だったのに、完了済みとまとめて worktree を削除してしまった（ルール違反）。ブランチ guriguri00451/I7-01 とコミットは残り、成果は orch/issues-1219 にマージ済みなので内容は失われていない。スクショは /tmp/i701 に残っている |
+
+## Issue コメント案（続き）
+
+**#6**：(1) 録画テロップを tokens.css のトークン（クリーム地＋金枠＋ink＋明朝）に合わせた（`readTelopStyle`、フォールバック付き、ENDING_TEXT は showOverlay.ts に共有）。(2) `#debug` は DEV か `?debug=1` のときだけ表示（`shouldShowDebug`）。(3) 着せ替えの色選択をスウォッチ（aria-pressed）に戻した。(4) `@media (max-width: 960px)` で鏡・フォーム・着せ替えを縦に積み、重ならないようにした（375/768/1280px を静的ページで確認）。実機確認が必要：録画のテロップ、?debug=1、375px のフォームの内部スクロール、タッチ操作。
+
+**#7**（対応分：m-1〜m-8、S-2、S-3。S-1・S-4・S-5 は別 Issue）：m-1 鏡反転を body クラス（is-flipped）に統一／m-2 生の色コードをトークン化／m-4 補間を dt 補正（自分・相手の両方、100ms クランプ）／m-5 unwrap の GL リソース完全解放／m-6 タブの矢印キー・roving tabindex・aria 連携、司会時の空 tabpanel 解消／m-7 record.css の 56px をトークン計算に、狭幅で OP タイトルが収録表示と重ならないよう調整／m-8 5 項目（型移動、時刻注入、localStorage 保護、host 時の検証省略、pose.translation 上限 1m）／S-2 GLB 取得・検証の共通化と smoothstep の 1 か所化／S-3 MediaPipe 版数一致テスト。
+残った懸念：開発専用ボタン「次のパートへ」が 375px で状態表示と重なる（開発専用・範囲外）。
+| 2026-12-19 | I6-01, I6-02, I6-03, I6-04, I7-01, I7-04 | 人間 | 3 | OK → completed | 人間が実機で確認（録画テロップ、?debug=1、色スウォッチ、狭幅配置、鏡反転、タブ操作）。指示役は人間の「確認済みました」を受けて completed に更新 |
+| 2026-12-19 | I3-01 | Sonnet | 1 | 実装済み・マージ保留 | Origin 検証（isAllowedOrigin、完全一致のみ・ワイルドカード不可、null/無しは拒否）。ログに Origin/IP を出さない。Opus 最終レビューの結果を待ってからマージ |
+| 2026-12-19 | I3-02 | Sonnet | 1 | 実装済み・マージ保留 | 接続数 200 で 503、不正メッセージ 5 回・1 秒 30 件超で close(1008)。limits は handleClose で必ず削除。Opus 最終レビューの結果を待ってからマージ |
+| 2026-12-19 | I3-review | Opus | - | dispatched | #3 は認証・権限に近い変更のため、マージ前に Opus ワーカーが読み取り専用でレビュー（実装はさせない）。本番は Cloudflare 1 か所、*.workers.dev（人間の決定：Vercel は使わない） |
+| 2026-12-19 | I3-review | Opus | - | 修正が必要(中1) | レート上限 30/秒だと ICE 候補（bundlePolicy 既定で 3 トランスポート分、18〜30 件超がマッチ直後に集中）で正規ユーザーが切断されうる→100/秒へ。他は問題なし（Origin の各種バイパス・状態のリーク・32KB 上限・ログ方針・既存挙動との相互作用）。低(推奨)：(a) localhost:5173 が本番 vars にも載る（実害ほぼ無し）、(b) 偽装した非ブラウザが 1IP から 200 枠を埋められる（アイドルタイムアウト・IP 単位制限なし）、(c) 切断後すぐ再接続できる（バックオフなし）。(a)〜(c) は受け入れる既知の制限として記録（TECH.md には人間の未コミット変更があるため触らない） |
+| 2026-12-19 | I3-02 | Sonnet | 1 | 差し戻し(1回目) | 上記の中指摘。RATE_LIMIT_MESSAGES を 100 に |
+| 2026-12-19 | I3-02 | Sonnet | 1(2回目) | completed | RATE_LIMIT_MESSAGES=100、コメントとテストを定数参照に。lobby.ts は未変更。 |
+| 2026-12-19 | I3-01, I3-02 | 指示役 | 1 + Opus レビュー | completed | Opus の指摘（中）を反映後、統合ブランチへマージ。統合後 lint/typecheck/test(788)/build 0（人間の未コミット変更 5 ファイルが作業ツリーにある状態での実行）。注意：本番反映には、wrangler.jsonc の ALLOWED_ORIGINS（localhost:5173）が本番にも載る点と、独自ドメインを使うなら ALLOWED_ORIGINS に追加が必要な点を人間が把握しておくこと。実機確認が必要：本番/preview の workers.dev で WebSocket が繋がること（同一オリジンなので許可されるはず）、dev（Vite 5173 → wrangler 8787）で繋がること |
+
+## Issue コメント案（続き）
+
+**#3**：(1) `/ws` の Origin を検証（自分のオリジンか `ALLOWED_ORIGINS` の完全一致のみ。ヘッダー無し・"null"・ワイルドカードは拒否、403）。(2) 同時接続 200 を超えたら 503。(3) 不正メッセージ 5 回、または 1 秒 100 件超で close(1008)。判定は純関数（`origin.ts`・`limits.ts`）で境界値テスト済み。マージ前に Opus がレビューし、指摘（レート上限 30/秒だと ICE 候補で正規ユーザーを切断しうる）は 100/秒に直した。
+受け入れた制限：(a) ローカル用の `ALLOWED_ORIGINS=http://localhost:5173` が本番 vars にも載る（実害ほぼ無し）、(b) 偽装した非ブラウザが 1 IP から 200 枠を埋められる（アイドルタイムアウト・IP 単位制限なし）、(c) 切断後すぐ再接続できる（バックオフなし）。
+| 2026-12-19 | (公開) | 指示役（人間の指示） | - | 完了 | 人間の明示的な依頼で `orch/issues-1219` を origin に push し、PR #9（→main、Closes #2〜#7）を作成、#2〜#7 に結果コメントを投稿。main へのマージ・Issue のクローズは人間が PR 画面で行う（PR の Closes で自動）。リモート main とローカル main（live-caption 未 push 18 コミット入り）は触っていない |

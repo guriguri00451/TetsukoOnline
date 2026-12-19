@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { pickFlowerColors } from './flowerColors';
-import { setLobbyState, waitingMessage, type LobbyScreen } from './lobbyScreen';
+import {
+  nextTabIndex,
+  setLobbyState,
+  syncLobbyForm,
+  waitingMessage,
+  type LobbyScreen,
+} from './lobbyScreen';
+import * as lobbyForm from './lobbyForm';
 
 describe('waitingMessage', () => {
   it('host waits for a guest', () => {
@@ -47,5 +54,60 @@ describe('setLobbyState の花の飾り', () => {
     const screen = buildScreen();
     setLobbyState(screen, 'form');
     expect(screen.flowers.hidden).toBe(true);
+  });
+});
+
+describe('syncLobbyForm の役割パネル', () => {
+  function buildScreen(): LobbyScreen {
+    document.body.innerHTML = `
+      <div id="lobby-panel"><fieldset id="g"></fieldset></div>
+      <input id="n" /><input id="t" /><input id="i" /><div id="e"></div><button id="s"></button>`;
+    const byId = (id: string) => document.getElementById(id) as HTMLElement;
+    return {
+      rolePanel: byId('lobby-panel'),
+      guestFields: byId('g'),
+      nameInput: byId('n') as HTMLInputElement,
+      titleInput: byId('t') as HTMLInputElement,
+      introInput: byId('i') as HTMLInputElement,
+      errors: byId('e'),
+      startButton: byId('s') as HTMLButtonElement,
+    } as LobbyScreen;
+  }
+
+  it('司会のときはパネルごと隠す', () => {
+    const screen = buildScreen();
+    syncLobbyForm(screen, false, 'host');
+    expect(screen.rolePanel.hidden).toBe(true);
+  });
+
+  it('司会のときは validateGuestProfile を呼ばない', () => {
+    const spy = vi.spyOn(lobbyForm, 'validateGuestProfile');
+    syncLobbyForm(buildScreen(), false, 'host');
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('ゲストのときはパネルを出す', () => {
+    const screen = buildScreen();
+    syncLobbyForm(screen, false, 'host');
+    syncLobbyForm(screen, false, 'guest');
+    expect(screen.rolePanel.hidden).toBe(false);
+  });
+});
+
+describe('nextTabIndex', () => {
+  it.each([
+    ['ArrowRight', 0, 2, 1],
+    ['ArrowRight', 1, 2, 0],
+    ['ArrowLeft', 1, 2, 0],
+    ['ArrowLeft', 0, 2, 1],
+    ['Home', 1, 2, 0],
+    ['End', 0, 2, 1],
+  ])('%s（現在 %i / %i 個）は %i に移る', (key, current, count, expected) => {
+    expect(nextTabIndex(key, current, count)).toBe(expected);
+  });
+
+  it('対象外のキーは null', () => {
+    expect(nextTabIndex('a', 0, 2)).toBeNull();
   });
 });

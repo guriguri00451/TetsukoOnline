@@ -2,9 +2,10 @@ import type { PeerMessage, Role } from '@tetsuko/shared';
 import { createCaptionPlane, type CaptionPlane } from './captionPlane';
 import type { Caption } from '../show/script';
 import type { SegmentKind } from '../show/timeline';
-import { pickFlowerColors } from './flowerColors';
 
 export const SHOW_TITLE = '徹子の部屋オンライン';
+/** エンディングの謝辞。画面側（index.html の #show-ending-text）と録画テロップで同じ文言 */
+export const ENDING_TEXT = 'ご出演ありがとうございました';
 export const SHOW_LOGO_URL = '/images/logo.png';
 
 /** 番組ロゴの img 要素。差し替えは public/images/logo.png と SHOW_LOGO_URL */
@@ -47,8 +48,6 @@ export interface ShowOverlay {
   opening: HTMLElement;
   openingTitle: HTMLElement;
   nameTelop: HTMLElement;
-  openingFlowers: HTMLElement;
-  endingFlowers: HTMLElement;
   topic: HTMLElement;
   topicText: HTMLElement;
   skipButton: HTMLButtonElement;
@@ -91,26 +90,6 @@ export function buildNameTelopText(profile: GuestProfile | null): string {
   return name ? `今日のお客様は ${name}さん` : '';
 }
 
-const FLOWER_COUNT = 5;
-
-/** 飾りの花を隠れている状態から出すたびに色を引き直す（出すたびに雰囲気が変わる） */
-function showFlowers(container: HTMLElement, shouldShow: boolean): void {
-  if (!shouldShow) {
-    container.replaceChildren();
-    return;
-  }
-  // 毎フレーム呼ばれるので、すでに出ているなら作り直さない
-  if (container.childElementCount > 0) return;
-  container.replaceChildren(
-    ...pickFlowerColors(Math.random, FLOWER_COUNT).map((color) => {
-      const flower = document.createElement('span');
-      flower.className = 'show-flower';
-      flower.style.setProperty('--show-flower-color', color);
-      return flower;
-    }),
-  );
-}
-
 function requireElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
   if (!element) throw new Error(`#${id} が index.html に見つかりません`);
@@ -126,8 +105,6 @@ export function getShowOverlay(): ShowOverlay {
     opening: requireElement('show-opening'),
     openingTitle: requireElement('show-opening-title'),
     nameTelop: requireElement('show-name'),
-    openingFlowers: requireElement('show-opening-flowers'),
-    endingFlowers: requireElement('show-ending-flowers'),
     topic: requireElement('show-topic'),
     topicText: requireElement('show-topic-text'),
     skipButton: requireElement<HTMLButtonElement>('show-skip'),
@@ -211,14 +188,12 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
   const nameText = state.kind === 'opening' ? buildNameTelopText(state.guestProfile) : '';
   overlay.nameTelop.hidden = nameText === '';
   overlay.nameTelop.textContent = nameText;
-  showFlowers(overlay.openingFlowers, state.kind === 'opening');
 
   overlay.topic.hidden = state.topicText === null;
   overlay.topicText.textContent = state.topicText ?? '';
   renderChoices(overlay, state);
 
   overlay.ending.hidden = state.kind !== 'ending';
-  showFlowers(overlay.endingFlowers, state.kind === 'ending');
 
   overlay.caption.hidden = state.caption === null;
   overlay.captionPlane.render(state.caption);

@@ -1,5 +1,7 @@
 export const VIDEO_BITS_PER_SECOND = 2_500_000;
 const TIMESLICE_MS = 1000;
+// onstop が来ない異常時でも呼び出し側（終了処理）が固まらないための上限
+const STOP_TIMEOUT_MS = 5_000;
 
 const MIME_TYPE_CANDIDATES = [
   'video/webm;codecs=vp9,opus',
@@ -53,8 +55,32 @@ export class ShowRecorder {
     // 途切れ処理などで既に止まっていても reject せず、貯めた分で保存できるようにする
     if (this.recorder.state === 'inactive') return Promise.resolve(this.toBlob());
     return new Promise((resolve) => {
-      this.recorder.onstop = () => resolve(this.toBlob());
-      this.recorder.stop();
+      let isSettled = false;
+      const finish = (): void => {
+        if (isSettled) return;
+        isSettled = true;
+        clearTimeout(timeoutId);
+        this.recorder.onstop = null;
+        this.recorder.onerror = null;
+        resolve(this.toBlob());
+      };
+      const timeoutId = setTimeout(() => {
+        console.warn(
+          `ShowRecorder: onstop が ${STOP_TIMEOUT_MS}ms 以内に来なかったため蓄積分で終了します`,
+        );
+        finish();
+      }, STOP_TIMEOUT_MS);
+      this.recorder.onstop = finish;
+      this.recorder.onerror = (event) => {
+        console.warn('ShowRecorder: MediaRecorder がエラーを通知したため蓄積分で終了します', event);
+        finish();
+      };
+      try {
+        this.recorder.stop();
+      } catch (error) {
+        console.warn('ShowRecorder: recorder.stop() が失敗したため蓄積分で終了します', error);
+        finish();
+      }
     });
   }
 
