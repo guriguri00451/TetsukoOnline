@@ -6,6 +6,16 @@ export {
   type PlaceholderAvatarOptions,
 } from './avatar';
 export {
+  AVATAR_MODEL_URL,
+  createAvatarFactory,
+  isGlb,
+  loadAvatarTemplate,
+  type AvatarFactory,
+  type AvatarFetch,
+  type AvatarParser,
+  type ParsedAvatarModel,
+} from './avatarModel';
+export {
   createSeats,
   findSeatNodes,
   SEAT_NODE_NAMES,
