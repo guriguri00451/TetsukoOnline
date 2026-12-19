@@ -51,7 +51,6 @@ export interface ShowOverlay {
   cueHand: HTMLElement;
   opening: HTMLElement;
   openingTitle: HTMLElement;
-  nameTelop: HTMLElement;
   topic: HTMLElement;
   topicText: HTMLElement;
   skipButton: HTMLButtonElement;
@@ -89,12 +88,6 @@ export function buildCueText(profile: GuestProfile | null): string {
   return intro ? `${guest}です。${intro}だそうです。` : `${guest}です。`;
 }
 
-/** 名前テロップの文言。文言の組み立てはここ 1 か所（呼び名は textContent で入れること） */
-export function buildNameTelopText(profile: GuestProfile | null): string {
-  const name = profile?.name.trim() ?? '';
-  return name ? `今日のお客様は ${name}さん` : '';
-}
-
 function requireElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
   if (!element) throw new Error(`#${id} が index.html に見つかりません`);
@@ -110,7 +103,6 @@ export function getShowOverlay(): ShowOverlay {
     cueHand: requireElement('show-cue-hand'),
     opening: requireElement('show-opening'),
     openingTitle: requireElement('show-opening-title'),
-    nameTelop: requireElement('show-name'),
     topic: requireElement('show-topic'),
     topicText: requireElement('show-topic-text'),
     skipButton: requireElement<HTMLButtonElement>('show-skip'),
@@ -197,10 +189,6 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
   if (!overlay.openingTitle.querySelector('img')) {
     overlay.openingTitle.replaceChildren(createShowLogoElement('show-opening-logo'));
   }
-
-  const nameText = state.kind === 'opening' ? buildNameTelopText(state.guestProfile) : '';
-  overlay.nameTelop.hidden = nameText === '';
-  overlay.nameTelop.textContent = nameText;
 
   overlay.topic.hidden = state.topicText === null;
   overlay.topicText.textContent = state.topicText ?? '';

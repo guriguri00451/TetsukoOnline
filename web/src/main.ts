@@ -352,8 +352,11 @@ async function main(): Promise<void> {
     }
   };
   onStartClick(() => {
+    // 目的は横持ちスマホで高さを稼ぐこと。PC では不要なので、scene.ts と同じ (pointer: coarse) でタッチ端末だけに絞る。
     // ユーザー操作の中でしか呼べない。拒否・未対応（iOS 等）でも遊べるので握りつぶす
-    void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    if (window.matchMedia?.('(pointer: coarse)').matches) {
+      void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    }
     void requestCamera();
   });
   onRetryClick(() => void requestCamera());

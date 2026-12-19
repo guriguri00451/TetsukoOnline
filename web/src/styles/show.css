@@ -1,6 +1,6 @@
 /*
  * 番組表示（テロップ）。カメラ映像を隠しすぎないよう、上は小さな帯、下は半透明のガラス帯だけにする。
- * 字幕・名前テロップは画面下部（docs/ui-design.md のガラステーブル風）。
+ * 字幕は画面下部（docs/ui-design.md のガラステーブル風）。
  */
 #show {
   position: fixed;
@@ -14,7 +14,6 @@
 
 /* 共通のガラス帯：半透明のクリーム＋細い金の縁 */
 #show-status,
-#show-name,
 #show-topic,
 #show-ending {
   box-sizing: border-box;
@@ -119,12 +118,6 @@
 #show-caption > * {
   width: 100%;
   text-align: center;
-}
-#show-name {
-  font-family: var(--tetsuko-font-title);
-  font-size: clamp(16px, 3.4vw, 22px);
-  font-weight: 800;
-  letter-spacing: 0.06em;
 }
 #show-topic {
   display: flex;
