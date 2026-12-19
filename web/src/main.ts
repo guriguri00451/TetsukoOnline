@@ -75,7 +75,7 @@ import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from '.
 import { createCallStage, type CallStage } from './app/callStage';
 import { parsePoseDelay } from './app/remotePose';
 import { MIC_CONSTRAINTS } from './net/peer';
-import { FpsCounter, formatDebugText } from './ui/debugOverlay';
+import { FpsCounter, formatDebugText, shouldShowDebug } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
 import { DEFAULT_GUEST_LOOK, type GuestLook, type Role } from '@tetsuko/shared';
 import type { CameraCut } from './show/cameraDirector';
@@ -135,6 +135,8 @@ async function main(): Promise<void> {
   const video = requireElement('camera', HTMLVideoElement);
   const canvas = requireElement('stage', HTMLCanvasElement);
   const debugElement = requireElement('debug', HTMLPreElement);
+  const isDebugVisible = shouldShowDebug(import.meta.env.DEV, location.search);
+  debugElement.hidden = !isDebugVisible;
 
   const support = detectBrowserSupport({
     userAgent: navigator.userAgent,
@@ -350,23 +352,25 @@ async function main(): Promise<void> {
     studio.render();
     // WebGL の描画バッファは次フレームで消えるので、render と同じフレーム内で合成 canvas へ写す
     session?.drawRecording(canvas);
-    debugElement.textContent = formatDebugText({
-      inferenceFps: inferenceFps.fps,
-      renderFps: renderFps.fps,
-      yawDeg,
-      pitchDeg,
-      jawOpen: currentExpression.jawOpen,
-      mouthPucker: currentExpression.mouthPucker,
-      mouthSmile: currentExpression.mouthSmile,
-      jawDropCm: activeCall
-        ? stage.getLocalJawDropCm()
-        : (previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.getJawDropCm() ?? 0),
-      status,
-      isMirrored,
-      call: activeCall?.getDebugInfo(),
-      show: session?.getShowDebugInfo() ?? undefined,
-      record: session?.getRecordDebugInfo() ?? undefined,
-    });
+    if (isDebugVisible) {
+      debugElement.textContent = formatDebugText({
+        inferenceFps: inferenceFps.fps,
+        renderFps: renderFps.fps,
+        yawDeg,
+        pitchDeg,
+        jawOpen: currentExpression.jawOpen,
+        mouthPucker: currentExpression.mouthPucker,
+        mouthSmile: currentExpression.mouthSmile,
+        jawDropCm: activeCall
+          ? stage.getLocalJawDropCm()
+          : (previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.getJawDropCm() ?? 0),
+        status,
+        isMirrored,
+        call: activeCall?.getDebugInfo(),
+        show: session?.getShowDebugInfo() ?? undefined,
+        record: session?.getRecordDebugInfo() ?? undefined,
+      });
+    }
     requestAnimationFrame(renderLoop);
   };
   requestAnimationFrame(renderLoop);

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { extractCallStats, formatCallDebugText, FpsCounter, formatDebugText } from './debugOverlay';
+import {
+  extractCallStats,
+  formatCallDebugText,
+  FpsCounter,
+  formatDebugText,
+  shouldShowDebug,
+} from './debugOverlay';
 
 describe('formatDebugText', () => {
   it('formats a tracking state with angles and mirror off', () => {
@@ -120,5 +126,26 @@ describe('formatCallDebugText', () => {
       jitterBufferDelayMs: null,
     });
     expect(text).toBe('state: 通話中\nrole: host  conn: connected\nrtt: 25ms  jitterBuffer: -');
+  });
+});
+
+describe('shouldShowDebug', () => {
+  it('shows in DEV without a query', () => {
+    expect(shouldShowDebug(true, '')).toBe(true);
+  });
+  it('shows in DEV with ?debug=1', () => {
+    expect(shouldShowDebug(true, '?debug=1')).toBe(true);
+  });
+  it('hides in production without a query', () => {
+    expect(shouldShowDebug(false, '')).toBe(false);
+  });
+  it('shows in production with ?debug=1', () => {
+    expect(shouldShowDebug(false, '?debug=1')).toBe(true);
+  });
+  it('hides in production with ?debug=10', () => {
+    expect(shouldShowDebug(false, '?debug=10')).toBe(false);
+  });
+  it('hides in production with an unrelated query', () => {
+    expect(shouldShowDebug(false, '?foo=1')).toBe(false);
   });
 });
