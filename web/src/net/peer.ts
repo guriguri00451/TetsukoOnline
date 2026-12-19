@@ -56,8 +56,9 @@ export function createPeer(options: PeerOptions): Peer {
   let channel: RTCDataChannel | null = null;
   // description 適用は非同期なので、後続の candidate が追い越さないよう直列化する。
   let queue: Promise<void> = Promise.resolve();
-  // close() 後も queue に積み済みのタスクが走るので、新規接続の生成をここで止める。
-  let isClosed = false;
+  // close() 後も queue に積み済みのタスクが走り、新規接続を作ってしまう。永久フラグだと
+  // 同じ peer で次のマッチをする（call.ts）ときに通話が成立しないので、世代で古いタスクだけ捨てる。
+  let generation = 0;
 
   const reportError = (reason: string, error?: unknown): void => {
     const detail = error instanceof Error ? `: ${error.message}` : '';
@@ -93,8 +94,7 @@ export function createPeer(options: PeerOptions): Peer {
     await sender.setParameters(parameters);
   };
 
-  const ensureConnection = (): RTCPeerConnection | null => {
-    if (isClosed) return null;
+  const ensureConnection = (): RTCPeerConnection => {
     if (connection) return connection;
     const created = new RTCPeerConnection({ iceServers });
     options.videoTrack.contentHint = VIDEO_CONTENT_HINT;
@@ -145,7 +145,6 @@ export function createPeer(options: PeerOptions): Peer {
         return;
       case 'create-offer': {
         const target = ensureConnection();
-        if (!target) return;
         // reliable・ordered は既定値。明示しておくと意図が読める。
         bindChannel(target.createDataChannel(DATA_CHANNEL_LABEL, { ordered: true }));
         await target.setLocalDescription(await target.createOffer());
@@ -155,7 +154,6 @@ export function createPeer(options: PeerOptions): Peer {
       }
       case 'apply-offer': {
         const target = ensureConnection();
-        if (!target) return;
         await target.setRemoteDescription({ type: 'offer', sdp: action.sdp });
         await target.setLocalDescription(await target.createAnswer());
         await limitVideoBitrateSafely(target);
@@ -163,10 +161,10 @@ export function createPeer(options: PeerOptions): Peer {
         return;
       }
       case 'apply-answer':
-        await ensureConnection()?.setRemoteDescription({ type: 'answer', sdp: action.sdp });
+        await ensureConnection().setRemoteDescription({ type: 'answer', sdp: action.sdp });
         return;
       case 'add-candidate':
-        await ensureConnection()?.addIceCandidate({
+        await ensureConnection().addIceCandidate({
           candidate: action.candidate,
           sdpMLineIndex: CANDIDATE_MLINE_INDEX,
         });
@@ -182,10 +180,14 @@ export function createPeer(options: PeerOptions): Peer {
       const transition = transitionSignaling(signalingState, message);
       signalingState = transition.state;
       for (const action of transition.actions) {
+        const taskGeneration = generation;
         queue = queue
-          .then(() => execute(action))
+          .then(() => {
+            if (taskGeneration !== generation) return;
+            return execute(action);
+          })
           .catch((error: unknown) => {
-            if (!isClosed) reportError(`${action.type} failed`, error);
+            if (taskGeneration === generation) reportError(`${action.type} failed`, error);
           });
       }
     },
@@ -203,7 +205,7 @@ export function createPeer(options: PeerOptions): Peer {
     },
     getStats: async () => (connection ? connection.getStats() : null),
     close: () => {
-      isClosed = true;
+      generation += 1;
       resetConnection();
     },
   };

@@ -123,6 +123,21 @@ describe('createPeer', () => {
     expect(constructedCount).toBe(0);
   });
 
+  it('close() の後に積んだ create-offer は新しい接続を作り SDP を送る（再マッチ）', async () => {
+    const options = makeOptions();
+    const peer = createPeer(options);
+    peer.handleServerMessage(matchedAsHost);
+    await flushQueue();
+    peer.close();
+    const constructedBeforeRematch = constructedCount;
+
+    peer.handleServerMessage(matchedAsHost);
+    await flushQueue();
+
+    expect(constructedCount).toBe(constructedBeforeRematch + 1);
+    expect(options.sendSignal).toHaveBeenLastCalledWith({ sdp: 'offer-sdp' });
+  });
+
   it('limitVideoBitrate が throw しても warn を出して localDescription を送る', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     connectionConfig = {
