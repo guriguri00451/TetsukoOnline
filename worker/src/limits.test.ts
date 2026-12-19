@@ -41,12 +41,12 @@ describe('recordMessage', () => {
     return { state, shouldClose };
   };
 
-  it('1 秒に 30 件までは続行する', () => {
+  it('1 秒に RATE_LIMIT_MESSAGES 件までは続行する', () => {
     const result = feed(RATE_LIMIT_MESSAGES, 100, createConnectionLimitState(0));
     expect(result.shouldClose).toBe(false);
   });
 
-  it('31 件目で切断する', () => {
+  it('RATE_LIMIT_MESSAGES + 1 件目で切断する', () => {
     const result = feed(RATE_LIMIT_MESSAGES + 1, 100, createConnectionLimitState(0));
     expect(result.shouldClose).toBe(true);
   });
