@@ -100,3 +100,5 @@
 | 2026-12-19 | T-604/T-605/T-606 | Sonnet | - | dispatched | 土台は orch/m6-2（T-603 統合済み）。T-607 は 3 体上限のため後から |
 | 2026-12-19 | T-604 | Sonnet | 1,2 | needs-human-review | 差分は entry.css/base.css(#error)/index.html(#entry-*,#error)のみ・新しい生の色コード無し。統合後 lint/typecheck/test(689)/build 終了コード 0。ワーカーが 1280px/375px で 5 画面を確認（静的ページにビルド済み CSS を当てた確認で、実機 dev での通しは人間）。375px のはみ出しは解消。「入室」の文言はテストが「はじめる」前提のため変更なし（PLAN の記述は「はじめる」が正） |
 | 2026-12-19 | T-607 | Sonnet | - | dispatched | T-604 の統合で枠が空いたので起動 |
+| 2026-12-19 | T-606 | Sonnet | 1,2 | needs-human-review | showOverlay.ts を読んで確認（textContent のみ・名前テロップは OP 中だけ・花は出すたび pickFlowerColors）。統合後 lint/typecheck/test(691)/build 終了コード 0。ワーカーが本物の index.html の show ブロックを静的化して OP・4択・お題・ED を 1280px/375px で確認（375px は Chrome の最小幅で右が切れる）。実機は ?showSpeed=20 で通しを人間が確認 |
+| 2026-12-19 | T-605 | Sonnet | 1,2 | needs-human-review | lobbyScreen.ts の差分を確認（pickFlowerColors の呼び出しは waiting 分岐の 1 か所）。innerHTML はテストの DOM 組み立てのみ。統合後 lint/typecheck/test(693)/build 終了コード 0。index.html は T-604/606 と衝突なく自動マージ。気になる点：375px で着せ替えパネルがフォーム下部に重なる（元の配置のまま max-height 45% で緩和）→人間確認で重なりを見て、直すなら修正タスク。実機の待機画面は未確認 |
