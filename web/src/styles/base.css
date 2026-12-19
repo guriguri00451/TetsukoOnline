@@ -1,3 +1,12 @@
+/*
+ * 使い方（T-604〜T-607 の画面はここのトークンとクラスだけを使う。色は tokens.css の var(--tetsuko-*)）
+ *   .tk-panel                  クリーム地＋金と緑の二重枠＋上部アーチ。中の余白は --tetsuko-space-*
+ *   .tk-panel--flat            アーチなし（角丸 --tetsuko-radius）。幅が狭い入れ物用
+ *   .tk-title                  金グラデーションの明朝見出し（大きい文字だけ。小さい金文字は壁に置かない）
+ *   .tk-button                 主ボタン：深緑地＋クリーム文字
+ *   .tk-button--secondary      副ボタン：クリーム地＋金枠（.tk-button と併用）
+ *   transition は --tetsuko-duration(-fast/-slow) と --tetsuko-ease を使う
+ */
 html,
 body {
   margin: 0;
@@ -74,4 +83,76 @@ body {
   background: rgba(160, 20, 20, 0.9);
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* 壁の背景。#stage（3D）は全面を覆うので映像は隠さない。読み込み前・透過部分の下地 */
+body {
+  background: var(--tetsuko-wall-gradient);
+  color: var(--tetsuko-ink);
+  font-family: var(--tetsuko-font-body);
+}
+
+.tk-panel {
+  box-sizing: border-box;
+  padding: var(--tetsuko-space-4) var(--tetsuko-space-4) var(--tetsuko-space-3);
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border: var(--tetsuko-border-outer);
+  border-radius: var(--tetsuko-radius-arch);
+  /* 内側の緑の細線でモールディングの二重枠にする */
+  outline: var(--tetsuko-border-inner);
+  outline-offset: calc(-1 * var(--tetsuko-border-gap) - 3px);
+  box-shadow: 0 6px 18px var(--tetsuko-shadow);
+}
+.tk-panel--flat {
+  border-radius: var(--tetsuko-radius);
+}
+
+.tk-title {
+  margin: 0;
+  font-family: var(--tetsuko-font-title);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--tetsuko-gold);
+  background: var(--tetsuko-gold-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.tk-button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--tetsuko-space-2) var(--tetsuko-space-4);
+  font: inherit;
+  font-weight: 700;
+  color: var(--tetsuko-cream);
+  background: var(--tetsuko-green);
+  border: 2px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+  cursor: pointer;
+  transition:
+    background var(--tetsuko-duration-fast) var(--tetsuko-ease),
+    border-color var(--tetsuko-duration-fast) var(--tetsuko-ease);
+}
+.tk-button:hover {
+  background: var(--tetsuko-green-light);
+  border-color: var(--tetsuko-green-light);
+}
+.tk-button:focus-visible {
+  outline: 2px solid var(--tetsuko-gold);
+  outline-offset: 2px;
+}
+.tk-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tk-button--secondary {
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border-color: var(--tetsuko-gold);
+}
+.tk-button--secondary:hover {
+  background: var(--tetsuko-sofa);
+  border-color: var(--tetsuko-gold);
 }

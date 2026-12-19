@@ -1,3 +1,4 @@
+import './styles/tokens.css';
 import './styles/base.css';
 import './styles/lobby.css';
 import './styles/look-editor.css';
