@@ -21,6 +21,8 @@ export const ICE_SERVER_CREDENTIAL_MAX_LENGTH = 512;
 export const GUEST_NAME_MAX_LENGTH = 20;
 export const GUEST_TITLE_MAX_LENGTH = 20;
 export const GUEST_INTRO_MAX_LENGTH = 60;
+/** 音声認識の字幕 1 通の上限。画面に出るのは末尾 2 行ぶんなので長く送る意味はない */
+export const LIVE_CAPTION_MAX_LENGTH = 80;
 // お題本文は送らず ID だけ送る（両者が同じ topics.json を持つ）。
 export const TOPIC_ID_MAX_LENGTH = 64;
 // 司会が選ぶお題の候補数（4 択）。
@@ -115,6 +117,13 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
     name: codePointString(1, GUEST_NAME_MAX_LENGTH),
     title: codePointString(0, GUEST_TITLE_MAX_LENGTH),
     intro: codePointString(0, GUEST_INTRO_MAX_LENGTH),
+  }),
+  // 話した内容の音声認識結果（双方向）。相手の画面と録画の字幕に出す。isFinal=false は認識途中
+  z.strictObject({
+    type: z.literal('caption:live'),
+    text: codePointString(0, LIVE_CAPTION_MAX_LENGTH),
+    isFinal: z.boolean(),
+    sentAt: finiteNumber,
   }),
   // 描画用の見た目（ゲスト→司会）。DataChannel が開いた直後に 1 回送る。向きは受信側で検査する。
   z.strictObject({ type: z.literal('guest:look'), look: guestLookSchema, sentAt: finiteNumber }),

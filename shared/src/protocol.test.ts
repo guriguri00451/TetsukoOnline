@@ -10,6 +10,7 @@ import {
   SDP_MAX_LENGTH,
   peerMessageSchema,
   parseClientMessage,
+  LIVE_CAPTION_MAX_LENGTH,
   parsePeerMessage,
   parseServerMessage,
 } from './protocol';
@@ -363,5 +364,23 @@ describe('parsePeerMessage guest:look', () => {
   it('rejects missing look or sentAt', () => {
     expect(ok({ type: 'guest:look', sentAt: 1 })).toBe(false);
     expect(ok({ type: 'guest:look', look: DEFAULT_GUEST_LOOK })).toBe(false);
+  });
+});
+
+describe('caption:live in parsePeerMessage', () => {
+  const live = { type: 'caption:live', text: 'こんにちは', isFinal: false, sentAt: 1 };
+  const ok = (value: unknown): boolean => parsePeerMessage(json(value)).ok;
+
+  it('accepts a recognized text', () => {
+    expect(ok(live)).toBe(true);
+  });
+  it('accepts an empty text', () => {
+    expect(ok({ ...live, text: '' })).toBe(true);
+  });
+  it('rejects a text over the limit', () => {
+    expect(ok({ ...live, text: 'あ'.repeat(LIVE_CAPTION_MAX_LENGTH + 1) })).toBe(false);
+  });
+  it('rejects a missing isFinal', () => {
+    expect(ok({ type: 'caption:live', text: 'a', sentAt: 1 })).toBe(false);
   });
 });
