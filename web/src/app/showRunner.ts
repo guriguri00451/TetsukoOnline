@@ -1,5 +1,6 @@
 import { LIVE_CAPTION_MAX_LENGTH, type PeerMessage, type Role } from '@tetsuko/shared';
 import type { CameraCut } from '../show/cameraDirector';
+import { isOpeningCameraActive } from '../show/openingCamera';
 import type { MediaKey } from '../show/media';
 import {
   createShowState,
@@ -37,6 +38,11 @@ export function parseShowSpeed(value: string | null, isDev: boolean): number {
 export interface ShowOutputs {
   media: { play: (key: MediaKey) => void; stopAll: () => void };
   scene: { setCameraCut: (cut: CameraCut) => void };
+  /**
+   * ゲストの入場演出。毎 tick、OP の経過時間（OP の外は null）を渡す。省略時は何もしない。
+   * 経過時間は司会・ゲストとも自分の時計から出すので、通信メッセージは増えない
+   */
+  entrance?: { update: (openingElapsedMs: number | null) => void };
   /** 省略時は音声認識なし（台本の字幕だけ） */
   recognizer?: SpeechRecognizer;
   overlay: { render: (state: ShowOverlayState) => void; hide: () => void };
@@ -86,6 +92,7 @@ export class ShowRunner {
   /** 毎フレーム呼ぶ。状態を進めたあと、表示も更新する */
   tick(nowMs: number): void {
     this.dispatch({ type: 'tick', nowMs });
+    this.options.outputs.entrance?.update(this.openingElapsedMs(nowMs));
     this.render(nowMs);
   }
 
@@ -118,6 +125,10 @@ export class ShowRunner {
   }
 
   levels(hostLevel: number, guestLevel: number, nowMs: number): void {
+    // OP のカメラパスが優先される間は director の状態も進めない（CameraDirector の isSuspended と同じ効果）。
+    // ShowEvent の levels には isSuspended を通す口が無いので、ここで止める
+    const elapsedMs = this.openingElapsedMs(nowMs);
+    if (elapsedMs !== null && isOpeningCameraActive(elapsedMs)) return;
     this.dispatch({ type: 'levels', hostLevel, guestLevel, nowMs });
   }
 
@@ -127,6 +138,7 @@ export class ShowRunner {
     this.options.outputs.recognizer?.setEnabled(false);
     this.live.clear();
     this.options.outputs.overlay.hide();
+    this.options.outputs.entrance?.update(null);
   }
 
   /**
@@ -242,6 +254,15 @@ export class ShowRunner {
       else console.warn(`[show] 未知のお題 ID を無視しました: ${id}`);
     }
     return choices;
+  }
+
+  /** 今が OP なら、その経過時間（render の台本と同じ値）。OP の外・番組外は null */
+  private openingElapsedMs(nowMs: number): number | null {
+    const { state } = this;
+    if (state.phase !== 'running' || state.segmentIndex === null) return null;
+    const segment = state.config.timeline[state.segmentIndex];
+    if (segment?.kind !== 'opening') return null;
+    return segment.durationMs - this.segmentRemainingMs(nowMs);
   }
 
   private segmentRemainingMs(nowMs: number): number {
