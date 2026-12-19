@@ -366,7 +366,7 @@ def build_top_jacket(m, coll):
 # hatLift: 帽子類を short の位置からどれだけ上げれば、その髪の上に乗るか（m・Head ローカルで上方向）。
 # 値は各髪の頂上（short の頂上は z≒2.0）から決めた。short と bald は 0（bald は頭の高さを short に合わせてある）
 HAT_LIFTS = {
-    "short": 0.0, "afro": 0.5, "regent": 0.3, "chonmage": 0.4, "mohawk": 0.55, "moriage": 1.05, "bald": 0.0,
+    "short": 0.0, "afro": 0.5, "regent": 0.4, "chonmage": 0.4, "mohawk": 0.55, "moriage": 1.05, "bald": 0.0,
 }
 
 # 頭皮（bald・ちょんまげ・モヒカンの土台）。高さを short と揃えて、帽子が浮かないようにする
@@ -391,12 +391,11 @@ def build_hair_afro(m, coll):
 
 def build_hair_regent(m, coll):
     b = Builder("Hair_regent")
-    windowed_shell(b, coll, m["Hair"], Vector((0, -0.05, 1.55)), (0.52, 0.52, 0.46), 1.30)
-    # リーゼント：額の上に、頭の幅いっぱいの高い波を前へ盛る（正面では頭より一回り広い平たい山）
-    b.ellipsoid((0, -0.22, 2.0), (0.52, 0.46, 0.30), m["Hair"], BIG, (-18, 0, 0))
-    b.ellipsoid((0, -0.58, 1.93), (0.42, 0.20, 0.20), m["Hair"], BIG)
-    for side in (-1, 1):  # もみあげ
-        b.ellipsoid((0.44 * side, -0.08, 1.22), (0.07, 0.13, 0.28), m["Hair"], MID)
+    # サイドは short と同じ寸法で頭に沿わせる（横に膨らませない）
+    windowed_shell(b, coll, m["Hair"], Vector((0, -0.05, 1.55)), (0.50, 0.50, 0.45), 1.30)
+    # リーゼント（ポンパドール）：頭頂から額の前へ、頭より幅広の高い丸い山を庇のように張り出す
+    b.ellipsoid((0, -0.36, 2.04), (0.56, 0.46, 0.36), m["Hair"], BIG, (-12, 0, 0))
+    b.ellipsoid((0, -0.66, 1.80), (0.50, 0.22, 0.20), m["Hair"], BIG)  # 額の上に巻いた先端
     return b.to_object(coll, hatLift=HAT_LIFTS["regent"])
 
 
