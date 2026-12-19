@@ -264,19 +264,60 @@ describe('applyGuestLook', () => {
   });
 });
 
+describe('applyGuestLook with a rigged avatar', () => {
+  const createRiggedAvatar = (): Group => {
+    const avatar = createGuestAvatarFactory(null)();
+    const armature = new Group();
+    armature.name = 'Armature';
+    avatar.add(armature);
+    return avatar;
+  };
+
+  it('scales Armature by build/height and Neck by their inverse', () => {
+    const avatar = createRiggedAvatar();
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, build: 2, height: 0 });
+    const armature = avatar.getObjectByName('Armature') as Object3D;
+    expect(armature.scale.toArray()).toEqual([1.12, 0.8, 1.12]);
+    const neckScale = findRequiredNodes(avatar).neck.scale;
+    expect(neckScale.toArray()).toEqual([1 / 1.12, 1 / 0.8, 1 / 1.12]);
+  });
+
+  it('leaves Torso, HandAcc and Neck position uncorrected', () => {
+    const avatar = createRiggedAvatar();
+    const neck = findRequiredNodes(avatar).neck;
+    const neckY = neck.position.y;
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height: 2, handAcc: 'mic' });
+    expect((avatar.getObjectByName('HandAcc_mic') as Object3D).scale.toArray()).toEqual([1, 1, 1]);
+    expect((avatar.getObjectByName('Torso') as Object3D).scale.toArray()).toEqual([1, 1, 1]);
+    expect(neck.position.y).toBe(neckY);
+  });
+
+  it('does not accumulate scale or Head position across repeated applications', () => {
+    const avatar = createRiggedAvatar();
+    const head = findRequiredNodes(avatar).head;
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height: 1 });
+    const headY = head.position.y;
+    for (const height of [2, 2, 0, 2] as const) {
+      applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height, build: 2 });
+    }
+    expect((avatar.getObjectByName('Armature') as Object3D).scale.y).toBe(1.25);
+    expect(head.position.y).toBeCloseTo(headY * 1.25);
+  });
+});
+
 const RIG_BONES = [
   'Hips',
   'Spine',
-  'Thigh.L',
-  'Thigh.R',
-  'Shin.L',
-  'Shin.R',
-  'Foot.L',
-  'Foot.R',
-  'UpperArm.L',
-  'UpperArm.R',
-  'Forearm.L',
-  'Forearm.R',
+  'Thigh_L',
+  'Thigh_R',
+  'Shin_L',
+  'Shin_R',
+  'Foot_L',
+  'Foot_R',
+  'UpperArm_L',
+  'UpperArm_R',
+  'Forearm_L',
+  'Forearm_R',
 ];
 
 // Hips の Y を 0→1（Walk 1 秒）、0→-1（SitDown 2 秒）、一定（Seated 1 秒）で動かすダミー
@@ -317,7 +358,7 @@ describe('validateGuestParts rig', () => {
   it('reports several missing bones and clips in a single error', () => {
     const scene = createRiggedParts();
     scene.getObjectByName('Hips')?.removeFromParent();
-    scene.getObjectByName('Foot.L')?.removeFromParent();
+    scene.getObjectByName('Foot_L')?.removeFromParent();
     scene.animations = scene.animations.filter((clip) => clip.name === 'Walk');
     let message = '';
     try {
@@ -325,7 +366,7 @@ describe('validateGuestParts rig', () => {
     } catch (cause) {
       message = (cause as Error).message;
     }
-    expect(message).toMatch(/ボーン Hips.*ボーン Foot\.L.*クリップ SitDown.*クリップ Seated/s);
+    expect(message).toMatch(/ボーン Hips.*ボーン Foot_L.*クリップ SitDown.*クリップ Seated/s);
   });
 
   it('rejects clips without any bones', () => {
