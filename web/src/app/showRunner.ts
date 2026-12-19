@@ -1,5 +1,11 @@
 import { LIVE_CAPTION_MAX_LENGTH, type PeerMessage, type Role } from '@tetsuko/shared';
 import type { CameraCut } from '../show/cameraDirector';
+import {
+  dueCountdownVoices,
+  handFrameAt,
+  passedCountdownVoices,
+  type CountdownVoiceKey,
+} from '../show/countdown';
 import type { MediaKey } from '../show/media';
 import {
   createShowState,
@@ -43,6 +49,8 @@ export interface ShowOutputs {
   /** 送れなかった（チャネルが開いていない）ときは false */
   send: (message: PeerMessage) => boolean;
   onFinished: () => void;
+  /** パートが変わった（最初のパートに入ったときも）。録画の開始など、パート単位の副作用用 */
+  onSegmentChange?: (kind: SegmentKind) => void;
 }
 
 export interface ShowRunnerOptions {
@@ -67,6 +75,8 @@ export interface ShowDebugInfo {
 export class ShowRunner {
   private state: ShowState;
   private readonly live = new LiveCaptions();
+  /** このパートで鳴らし済みの秒読みの声。パートを出たら空にする */
+  private readonly playedCountdownVoices = new Set<CountdownVoiceKey>();
 
   constructor(private readonly options: ShowRunnerOptions) {
     this.state = createShowState({
@@ -124,6 +134,7 @@ export class ShowRunner {
   /** スキップ・相手の退出・トップへ戻るとき。以降は次の start まで古いメッセージを無視する */
   reset(): void {
     this.dispatch({ type: 'reset' });
+    this.playedCountdownVoices.clear();
     this.options.outputs.recognizer?.setEnabled(false);
     this.live.clear();
     this.options.outputs.overlay.hide();
@@ -145,10 +156,16 @@ export class ShowRunner {
   }
 
   private dispatch(event: ShowEvent): void {
+    const previousIndex = this.state.segmentIndex;
     const transition = transitionShow(this.state, event);
     // 効果の中（finished → 呼び出し側が reset）で状態が差し替わっても上書きされないよう、先に代入する
     this.state = transition.state;
     for (const effect of transition.effects) this.runEffect(effect);
+    const { segmentIndex, config } = transition.state;
+    if (segmentIndex !== null && segmentIndex !== previousIndex) {
+      const kind = config.timeline[segmentIndex]?.kind;
+      if (kind) this.options.outputs.onSegmentChange?.(kind);
+    }
   }
 
   private runEffect(effect: ShowEffect): void {
@@ -206,6 +223,9 @@ export class ShowRunner {
     const elapsedMs = segment.durationMs - this.segmentRemainingMs(nowMs);
     const activeLine = findActiveLine(script, elapsedMs);
     outputs.recognizer?.setEnabled(LIVE_CAPTION_KINDS.has(segment.kind));
+    const isCountdown = segment.kind === 'countdown';
+    if (isCountdown) this.playCountdownVoices(elapsedMs);
+    else this.playedCountdownVoices.clear();
     outputs.overlay.render({
       kind: segment.kind,
       label: segment.label,
@@ -221,10 +241,21 @@ export class ShowRunner {
         : LIVE_CAPTION_KINDS.has(segment.kind)
           ? this.live.current(nowMs)
           : null,
+      cueHandFrame: isCountdown ? handFrameAt(elapsedMs) : null,
       choiceRemainingMs: isChoosing
         ? Math.max(0, TOPIC_CHOICE_MS - (segment.durationMs - this.segmentRemainingMs(nowMs)))
         : 0,
     });
+  }
+
+  /**
+   * 経過時間で声を鳴らす（司会・ゲストとも各自の時計から。通信は増やさない）。
+   * 遅れすぎた声は鳴らさず既読にして、スキップ後に過ぎた秒読みが鳴り出さないようにする
+   */
+  private playCountdownVoices(elapsedMs: number): void {
+    const { media } = this.options.outputs;
+    for (const key of dueCountdownVoices(elapsedMs, this.playedCountdownVoices)) media.play(key);
+    for (const key of passedCountdownVoices(elapsedMs)) this.playedCountdownVoices.add(key);
   }
 
   /** パートごとの台本。いまはオープニングだけ。ゲスト情報が未着の間は紹介文を含めない */

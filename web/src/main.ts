@@ -536,6 +536,8 @@ function createSession(options: SessionOptions): Session {
   let recording: ShowRecording | null = null;
   let consent: ConsentFlow | null = null;
   let recordingSetupError: string | null = null;
+  // 同意は番組の開始時に決まるが、録画は OP の頭から始める（秒読みは録らない）。その間の保留
+  let isRecordingAgreed = false;
   // 保存画面までの後始末の最中。二重に走らせない
   let isEnding = false;
   let lastIndicatorKey = '';
@@ -677,6 +679,7 @@ function createSession(options: SessionOptions): Session {
     recording?.discard();
     syncRecordingIndicator();
     recording = null;
+    isRecordingAgreed = false;
     recordingMix?.dispose();
     recordingMix = null;
     levelMonitor?.dispose();
@@ -720,6 +723,9 @@ function createSession(options: SessionOptions): Session {
         },
         send: (message) => call?.sendPeerMessage(message) ?? false,
         onFinished: finishShow,
+        onSegmentChange: (kind) => {
+          if (kind === 'opening' && isRecordingAgreed && !recording?.isActive) startRecording();
+        },
       },
     });
 
@@ -780,7 +786,7 @@ function createSession(options: SessionOptions): Session {
         send: (message) => call?.sendPeerMessage(message) ?? false,
         // 司会は rec:decision を送った直後、ゲストは受けた直後に番組を始める（guest:profile はここで飛ぶ）
         onDecided: (isRecording) => {
-          if (isRecording) startRecording();
+          isRecordingAgreed = isRecording;
           runner?.start(performance.now());
         },
       });

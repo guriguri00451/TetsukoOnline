@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PeerMessage } from '@tetsuko/shared';
-import type { TimelineSegment } from '../show/timeline';
+import type { SegmentKind, TimelineSegment } from '../show/timeline';
 import { parseShowSpeed, ShowRunner, type ShowOutputs } from './showRunner';
 
 const TOPICS = [
@@ -23,6 +23,7 @@ function createOutputs() {
     overlay: { render: vi.fn(), hide: vi.fn() },
     send: vi.fn<(message: PeerMessage) => boolean>(() => true),
     onFinished: vi.fn(),
+    onSegmentChange: vi.fn<(kind: SegmentKind) => void>(),
   } satisfies ShowOutputs;
   return outputs;
 }
@@ -285,5 +286,60 @@ describe('ShowRunner 音声認識の字幕', () => {
     runner.receive({ type: 'caption:live', text: 'ようこそ', isFinal: true, sentAt: 1 }, 10);
     runner.tick(20);
     expect(lastCaption(outputs)).toBeNull();
+  });
+});
+
+describe('ShowRunner カウントダウン', () => {
+  const COUNTDOWN_TIMELINE: TimelineSegment[] = [
+    { kind: 'countdown', durationMs: 7000, label: 'カウントダウン' },
+    { kind: 'opening', durationMs: 1000, label: 'OP' },
+  ];
+
+  function createCountdownHost() {
+    const outputs = createOutputs();
+    const runner = new ShowRunner({
+      role: 'host',
+      topics: TOPICS,
+      random: () => 0,
+      speed: 1,
+      ownProfile: null,
+      outputs,
+      timeline: COUNTDOWN_TIMELINE,
+    });
+    return { runner, outputs };
+  }
+
+  it('経過時間に合わせて声を 1 回ずつ鳴らす', () => {
+    const { runner, outputs } = createCountdownHost();
+    runner.start(0);
+    runner.tick(0);
+    runner.tick(16);
+    runner.tick(1000);
+    expect(outputs.media.play.mock.calls).toEqual([['countdown5sec'], ['countdown4']]);
+  });
+
+  it('遅れて追いついた（スキップ・取りこぼし）過去の声は鳴らさない', () => {
+    const { runner, outputs } = createCountdownHost();
+    runner.start(0);
+    runner.tick(3900);
+    expect(outputs.media.play).not.toHaveBeenCalled();
+  });
+
+  it('手は 5 秒から出て、OP に入ると消える', () => {
+    const { runner, outputs } = createCountdownHost();
+    runner.start(0);
+    runner.tick(4900);
+    runner.tick(5000);
+    runner.tick(7000);
+    const frames = outputs.overlay.render.mock.calls.map(([state]) => state.cueHandFrame);
+    expect(frames).toEqual([null, 0, null]);
+  });
+
+  it('パートが変わるたびに onSegmentChange を呼ぶ（OP の頭で録画を始めるため）', () => {
+    const { runner, outputs } = createCountdownHost();
+    runner.start(0);
+    runner.tick(1000);
+    runner.tick(7000);
+    expect(outputs.onSegmentChange.mock.calls).toEqual([['countdown'], ['opening']]);
   });
 });

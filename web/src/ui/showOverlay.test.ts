@@ -72,6 +72,7 @@ describe('名前テロップ', () => {
       <div id="show" hidden>
         <span id="show-segment"></span><span id="show-clock"></span>
         <button id="show-skip"></button>
+        <div id="show-cue-hand" hidden></div>
         <div id="show-opening"><div id="show-opening-title"></div></div>
         <canvas id="show-caption-plane" hidden></canvas>
         <div id="show-name" hidden></div>
@@ -105,5 +106,14 @@ describe('名前テロップ', () => {
     expect(first?.getAttribute('alt')).toBe(SHOW_TITLE);
     renderShowOverlay(overlay, baseState);
     expect(overlay.openingTitle.querySelector('img')).toBe(first);
+  });
+
+  it('手のコマ番号があれば表示してコマ番号を CSS 変数へ渡し、無ければ隠す', () => {
+    const overlay = mountOverlay();
+    renderShowOverlay(overlay, { ...baseState, kind: 'countdown', cueHandFrame: 4 });
+    expect(overlay.cueHand.hidden).toBe(false);
+    expect(overlay.cueHand.style.getPropertyValue('--cue-hand-frame')).toBe('4');
+    renderShowOverlay(overlay, { ...baseState, kind: 'countdown', cueHandFrame: null });
+    expect(overlay.cueHand.hidden).toBe(true);
   });
 });
