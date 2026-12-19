@@ -388,22 +388,27 @@ box("lace_stool", (2.78 + HOST_SIDE_SHIFT_X, -0.18, 0.26), (0.52, 0.48, 0.52), L
 TEXTURES = os.environ.get("TEXTURES", "1") == "1"
 TEX_DIR = os.path.join(OUT, "textures")
 
-def box_project_uv(obj, tile_m, aspect=1.0):
-    """面の法線で投影方向を選ぶ箱型 UV。1 タイルの幅 = tile_m メートル（寸法が違っても柄の大きさが揃う）。aspect = 画像の高さ/幅"""
+def box_project_uv(obj, tile_m, aspect=1.0, grain=False):
+    """面の法線で投影方向を選ぶ箱型 UV。1 タイルの幅 = tile_m メートル（寸法が違っても柄の大きさが揃う）。
+    aspect = 画像の高さ/幅。grain=True は画像の横方向（木目）を、パーツの一番長い軸に沿わせる"""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     uv = bm.loops.layers.uv.verify()
+    extents = [max(v.co[i] for v in bm.verts) - min(v.co[i] for v in bm.verts) for i in range(3)]
+    longest = max(range(3), key=lambda i: extents[i])
     for face in bm.faces:
         n = face.normal
         ax = max(range(3), key=lambda i: abs(n[i]))
+        i, j = [(1, 2), (0, 2), (0, 1)][ax]
+        if grain and longest == j:
+            i, j = j, i  # 長い軸を u（木目の向き）に回す
         for loop in face.loops:
             c = loop.vert.co
-            u, v = [(c.y, c.z), (c.x, c.z), (c.x, c.y)][ax]
-            loop[uv].uv = (u / tile_m, v / (tile_m * aspect))
+            loop[uv].uv = (c[i] / tile_m, c[j] / (tile_m * aspect))
     bm.to_mesh(obj.data)
     bm.free()
 
-def textured_material(name, tex_name, rough, normal_strength):
+def textured_material(name, tex_name, rough, normal_strength, nor_name=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nodes, links = m.node_tree.nodes, m.node_tree.links
@@ -415,7 +420,7 @@ def textured_material(name, tex_name, rough, normal_strength):
         n.image.colorspace_settings.name = colorspace
         return n
     diff = image_node(f"{tex_name}_diff.jpg", "sRGB")
-    nor = image_node(f"{tex_name}_nor.jpg", "Non-Color")
+    nor = image_node(f"{nor_name or tex_name}_nor.jpg", "Non-Color")
     nmap = nodes.new("ShaderNodeNormalMap")
     nmap.inputs["Strength"].default_value = normal_strength
     links.new(diff.outputs["Color"], bsdf.inputs["Base Color"])
@@ -424,20 +429,22 @@ def textured_material(name, tex_name, rough, normal_strength):
     return m
 
 if TEXTURES:
-    # 元の単色マテリアル -> (画像名, 1タイルの幅 m, 粗さ, 法線の強さ, 画像の高さ/幅)
+    # 元の単色マテリアル -> (画像名, 1タイルの幅 m, 粗さ, 法線の強さ, 画像の高さ/幅, 法線の画像名, 木目あり)
     TEXTURED = {
-        FLOOR: ("floor", 3.2, 0.55, 0.8, 1.0),
-        CARPET: ("carpet", 2.0, 1.0, 1.0, 1.0),
-        WALL: ("wall", 4.0, 0.9, 0.6, 1.0),
-        UPHOL: ("upholstery", 1.0, 0.95, 1.0, 1.5),
+        FLOOR: ("floor", 3.2, 0.55, 0.8, 1.0, None, False),
+        CARPET: ("carpet", 2.0, 1.0, 1.0, 1.0, None, False),
+        WALL: ("wall", 4.0, 0.9, 0.6, 1.0, None, False),
+        UPHOL: ("upholstery", 1.0, 0.95, 1.0, 1.5, None, False),
+        WOOD: ("wood_dark", 0.6, 0.5, 0.8, 1.0, "wood", True),
+        WOOD_L: ("wood_light", 0.6, 0.65, 0.8, 1.0, "wood", True),
     }
-    replacement = {src: textured_material(src.name + "_tex", spec[0], spec[2], spec[3]) for src, spec in TEXTURED.items()}
+    replacement = {src: textured_material(src.name + "_tex", spec[0], spec[2], spec[3], spec[5]) for src, spec in TEXTURED.items()}
     for o in bpy.data.objects:
         if o.type != 'MESH' or not o.data.materials:
             continue
         src = o.data.materials[0]
         if src in TEXTURED:
-            box_project_uv(o, TEXTURED[src][1], TEXTURED[src][4])
+            box_project_uv(o, TEXTURED[src][1], TEXTURED[src][4], TEXTURED[src][6])
             o.data.materials[0] = replacement[src]
 
 # ============================================================
