@@ -70,6 +70,7 @@ import {
 import { PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS, type CallState } from './app/callLogic';
 import { detectBrowserSupport } from './app/browserSupport';
 import { describeCameraError } from './app/cameraError';
+import { releaseCameraStream } from './app/cameraStream';
 import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from './ui/entryScreens';
 import { createCallStage, type CallStage } from './app/callStage';
 import { parsePoseDelay } from './app/remotePose';
@@ -316,6 +317,10 @@ async function main(): Promise<void> {
         remoteVideo,
       });
     } catch (error) {
+      // 致命的エラー画面のままだとカメラの LED が点灯し続けるため、取得済みの stream を手放す。
+      // null にしておかないと pagehide や再試行で停止済みの古い stream を触ることになる
+      releaseCameraStream(cameraStream, video);
+      cameraStream = null;
       showFatalError(requireElement('error', HTMLElement), '起動に失敗しました', error);
     } finally {
       isRequestingCamera = false;
