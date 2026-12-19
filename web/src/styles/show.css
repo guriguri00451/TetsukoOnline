@@ -1,58 +1,194 @@
-/* 番組表示。カメラ映像を隠しすぎないよう、縁と下部に小さく出す */
+/*
+ * 番組表示（テロップ）。カメラ映像を隠しすぎないよう、上は小さな帯、下は半透明のガラス帯だけにする。
+ * 字幕・名前テロップは画面下部（docs/ui-design.md のガラステーブル風）。
+ */
 #show {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  font: 14px/1.5 sans-serif;
-  color: #fff;
+  font-family: var(--tetsuko-font-body);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tetsuko-ink);
 }
+
+/* 共通のガラス帯：半透明のクリーム＋細い金の縁 */
+#show-status,
+#show-name,
+#show-cue,
+#show-topic,
+#show-ending {
+  box-sizing: border-box;
+  padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+  background: var(--tetsuko-glass);
+  border: 1px solid var(--tetsuko-gold);
+  border-radius: var(--tetsuko-radius-small);
+  box-shadow: 0 2px 8px var(--tetsuko-shadow);
+  backdrop-filter: blur(4px);
+}
+
 #show-status {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 4px 10px;
-  background: rgba(0, 0, 0, 0.55);
-  border-radius: 6px;
+  top: var(--tetsuko-space-2);
+  right: var(--tetsuko-space-2);
+  padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
+  font-size: 13px;
 }
 #show-skip {
   position: absolute;
-  top: 44px;
-  right: 8px;
+  top: 48px;
+  right: var(--tetsuko-space-2);
   pointer-events: auto;
 }
+
 #show-opening-title {
   position: absolute;
-  top: 8px;
+  top: var(--tetsuko-space-3);
   left: 50%;
   transform: translateX(-50%);
-  font-size: 20px;
-  font-weight: bold;
-  text-shadow: 0 1px 4px #000;
+  max-width: calc(100% - 160px);
+  font-family: var(--tetsuko-font-title);
+  font-size: clamp(18px, 4vw, 32px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--tetsuko-gold);
+  background: var(--tetsuko-gold-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  /* 金文字は壁・映像の上で沈みやすいので、濃茶の縁で読みやすくする */
+  filter: drop-shadow(0 1px 1px var(--tetsuko-wood-dark));
 }
-#show-cue,
-#show-topic,
-#show-topic-choices,
-#show-ending {
+
+/* 下部の字幕エリア。中の帯は縦に積む */
+#show-caption {
   position: absolute;
-  bottom: 16px;
+  bottom: var(--tetsuko-space-3);
   left: 50%;
   transform: translateX(-50%);
-  max-width: min(640px, calc(100% - 32px));
-  padding: 8px 16px;
-  background: rgba(0, 0, 0, 0.65);
-  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tetsuko-space-2);
+  width: min(640px, calc(100% - 2 * var(--tetsuko-space-3)));
+}
+#show-caption > * {
+  width: 100%;
+  text-align: center;
+}
+#show-name {
+  font-family: var(--tetsuko-font-title);
+  font-size: clamp(16px, 3.4vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+#show-cue {
+  text-align: left;
 }
 #show-topic {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  font-weight: 700;
 }
+
+/* お題 4 択：クリームのカード＋細い緑の縁 */
 #show-topic-choices {
   pointer-events: auto;
+}
+#show-choice-prompt {
+  margin-bottom: var(--tetsuko-space-2);
+  padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
+  font-weight: 700;
+  background: var(--tetsuko-glass);
+  border-radius: var(--tetsuko-radius-small);
 }
 #show-choice-list {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--tetsuko-space-2);
+}
+#show-choice-list button {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
+  font: inherit;
+  color: var(--tetsuko-ink);
+  background: var(--tetsuko-cream);
+  border: 1px solid var(--tetsuko-green);
+  border-radius: var(--tetsuko-radius-small);
+  box-shadow: 0 2px 6px var(--tetsuko-shadow);
+  cursor: pointer;
+  transition:
+    background var(--tetsuko-duration-fast) var(--tetsuko-ease),
+    border-color var(--tetsuko-duration-fast) var(--tetsuko-ease);
+}
+#show-choice-list button:hover:not(:disabled) {
+  background: var(--tetsuko-sofa);
+  border-color: var(--tetsuko-gold);
+}
+/* ゲストには候補を見せるだけ。読めなくならないよう薄くしすぎない */
+#show-choice-list button:disabled {
+  cursor: default;
+  opacity: 0.88;
+}
+
+#show-ending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tetsuko-space-1);
+  font-family: var(--tetsuko-font-title);
+  font-size: clamp(16px, 3.6vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* OP・エンディングの花の飾り。色は showOverlay.ts が pickFlowerColors で --show-flower-color に入れる */
+.show-flowers {
+  display: flex;
+  justify-content: center;
+  gap: var(--tetsuko-space-3);
+}
+#show-opening-flowers {
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.show-flower {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--show-flower-color);
+  border: 1px solid var(--tetsuko-green);
+  box-shadow:
+    0 -9px 0 -3px var(--show-flower-color),
+    0 9px 0 -3px var(--show-flower-color),
+    -9px 0 0 -3px var(--show-flower-color),
+    9px 0 0 -3px var(--show-flower-color);
+}
+.show-flower::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--tetsuko-gold-light);
+}
+
+@media (max-width: 480px) {
+  #show-choice-list {
+    grid-template-columns: 1fr;
+  }
+  #show-opening-title {
+    max-width: calc(100% - 120px);
+    left: var(--tetsuko-space-2);
+    transform: none;
+  }
+  #show-opening-flowers {
+    left: var(--tetsuko-space-2);
+    transform: none;
+  }
 }
