@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSessionParam } from './sessionParam';
+import { isWatchMode, parseSessionParam } from './sessionParam';
 
 describe('parseSessionParam', () => {
   it('returns none when session is not specified', () => {
@@ -19,4 +19,14 @@ describe('parseSessionParam', () => {
       expect(parseSessionParam(search)).toEqual({ kind: 'invalid' });
     },
   );
+});
+
+describe('isWatchMode', () => {
+  it.each(['?session=a&watch', '?watch=1', '?watch='])('is true for %s', (search) => {
+    expect(isWatchMode(search)).toBe(true);
+  });
+
+  it.each(['', '?session=a', '?watching=1'])('is false for %s', (search) => {
+    expect(isWatchMode(search)).toBe(false);
+  });
 });

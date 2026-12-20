@@ -16,6 +16,16 @@
     <title>徹子の部屋オンライン</title>
   </head>
   <body>
+    <div id="spectator" hidden>
+      <video id="spectator-video" playsinline autoplay muted hidden></video>
+      <p id="spectator-status"></p>
+      <button
+        id="spectator-mute"
+        class="tk-button tk-button--secondary"
+        type="button"
+        aria-pressed="true"
+      ></button>
+    </div>
     <canvas id="stage"></canvas>
     <video id="camera" playsinline muted></video>
     <video id="remote-video" playsinline muted autoplay></video>
@@ -125,6 +135,7 @@
         </div>
       </div>
     </div>
+    <div id="spectator-badge" hidden>観戦中</div>
     <div id="record-indicator" hidden>
       <span id="record-indicator-opening">この番組は収録されています</span>
     </div>

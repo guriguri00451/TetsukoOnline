@@ -16,13 +16,18 @@ import {
   applyMatches,
   connect,
   createLobbyState,
+  diffSessionStatus,
+  diffSpectatorLinks,
   disconnect,
   forwardSignal,
   getStats,
+  hasSpectatorLink,
   leave,
   listWaiting,
   queue,
+  watch,
   type LobbyState,
+  type SpectatorLink,
   type Transition,
 } from './lobbyState';
 
@@ -95,12 +100,15 @@ export class Lobby extends DurableObject<Env> {
         );
         this.matchNow();
         return;
+      case 'watch':
+        this.apply(watch(this.state, connectionId, message.session));
+        return;
       case 'leave':
         this.apply(leave(this.state, connectionId));
         this.matchNow();
         return;
       case 'signal':
-        this.apply(forwardSignal(this.state, connectionId, message.payload));
+        this.apply(forwardSignal(this.state, connectionId, message.payload, message.to));
         return;
     }
   }
@@ -125,8 +133,36 @@ export class Lobby extends DurableObject<Env> {
   }
 
   private apply(transition: Transition): void {
+    const previous = this.state;
     this.state = transition.state;
     for (const { to, message } of transition.outgoing) this.send(to, message);
+    this.notifySpectators(previous, transition.state);
+  }
+
+  // 観戦者への状態通知と、司会と観戦者のつながりの増減（観戦者がいても番組の進行には影響させない）
+  private notifySpectators(previous: LobbyState, next: LobbyState): void {
+    for (const { to, message } of diffSessionStatus(previous, next)) this.send(to, message);
+    const { created, removed } = diffSpectatorLinks(previous, next);
+    // 司会が切断して消えたつながりには送り先がいない
+    for (const { hostId } of removed) {
+      if (next.has(hostId)) this.send(hostId, { type: 'spectator-left' });
+    }
+    if (created.length > 0) void this.announceLinks(created);
+  }
+
+  // TURN の発行を待つ間に状態が変わりうるので、送る直前につながりが残っているか確かめる。
+  // 観戦者へ先に送る：司会の offer が届く前に iceServers を持たせるため
+  private async announceLinks(links: SpectatorLink[]): Promise<void> {
+    try {
+      const iceServers = await getIceServers(this.env);
+      for (const { hostId, spectatorId } of links) {
+        if (!hasSpectatorLink(this.state, { hostId, spectatorId })) continue;
+        this.send(spectatorId, { type: 'watching', iceServers });
+        this.send(hostId, { type: 'spectator-joined', iceServers });
+      }
+    } catch {
+      console.error('announcing spectator links failed');
+    }
   }
 
   private matchNow(): void {

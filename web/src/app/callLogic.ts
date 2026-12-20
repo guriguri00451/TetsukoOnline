@@ -30,6 +30,8 @@ export function describeServerError(
   switch (code) {
     case 'session-role-taken':
       return 'この役割はもう使われています（同じセッションの同じ役割は 1 人だけです）';
+    case 'session-spectator-taken':
+      return 'このセッションにはすでに観戦者がいます（観戦は 1 セッション 1 人です）';
     case 'invalid-message':
       return 'サーバに不正なメッセージとして拒否されました（invalid-message）。ページを再読み込みしてください';
   }
