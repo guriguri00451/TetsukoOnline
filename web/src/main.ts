@@ -597,7 +597,7 @@ interface Session {
 }
 
 /**
- * トップ（役割ボタン）→ 待機 → 通話 → スキップで待機、の画面遷移と通話の開始・終了。
+ * トップ（役割ボタン）→ 待機 → 通話、の画面遷移と通話の開始・終了。
  * 役割は選んだまま変わらない（相手の役割の人が来るまで待ち続ける）。
  */
 function createSession(options: SessionOptions): Session {
@@ -958,7 +958,6 @@ function createSession(options: SessionOptions): Session {
   });
   onSkipClick(showOverlay, () => runner?.skipSegment(performance.now()));
   onTopicChoose(showOverlay, (topicId) => runner?.selectTopic(topicId, performance.now()));
-  lobby.skipButton.addEventListener('click', () => call?.skip());
   // 自動再生ブロックの解除はユーザー操作の中でしか通らない。画面のどこをクリックしても再開する
   window.addEventListener('pointerdown', () => {
     if (!audioPrompt.hidden) call?.resumeAudio();

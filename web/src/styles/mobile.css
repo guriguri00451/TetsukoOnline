@@ -89,13 +89,8 @@
     min-height: 44px;
   }
   #lobby-form .tk-button,
-  #lobby-waiting .tk-button,
-  #lobby-skip {
+  #lobby-waiting .tk-button {
     min-height: 44px;
-  }
-  #lobby-skip {
-    right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
-    bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
   }
   #look-editor {
     top: calc(var(--tetsuko-space-2) + env(safe-area-inset-top));
@@ -107,7 +102,6 @@
     max-height: none;
     padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
   }
-  body:has(#lobby-skip:not([hidden])) #look-editor,
   body:has(#mirror-flip:not([hidden])) #look-editor {
     bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom) + 56px);
     max-height: none;
@@ -211,24 +205,13 @@
   #show:has(#show-topic-choices:not([hidden])) {
     --tetsuko-caption-plane-bottom: calc(env(safe-area-inset-bottom) + 38vh);
   }
-  /* 右下の「スキップ」（相手を変える）と下の帯が重ならないよう、帯をボタンの上に上げる */
-  body:has(#lobby-skip:not([hidden])) #show-caption {
-    bottom: calc(
-      env(safe-area-inset-bottom) + var(--tetsuko-space-2) + 44px + var(--tetsuko-space-2)
-    );
-  }
   #show-caption {
     bottom: calc(env(safe-area-inset-bottom) + var(--tetsuko-space-2));
     width: calc(100% - 2 * var(--tetsuko-space-2));
   }
   #show-choice-list button,
-  #show-skip,
-  #lobby-skip {
+  #show-skip {
     min-height: 44px;
-  }
-  #lobby-skip {
-    right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
-    bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
   }
 }
 

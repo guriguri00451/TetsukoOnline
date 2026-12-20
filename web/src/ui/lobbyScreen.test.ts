@@ -24,14 +24,12 @@ describe('setLobbyState の花の飾り', () => {
   function buildScreen(): LobbyScreen {
     document.body.innerHTML = `
       <div id="lobby"><form id="lobby-form"></form><div id="lobby-waiting"></div>
-      <button id="lobby-skip"></button>
       <div id="lobby-flowers"><span></span><span></span><span></span></div></div>`;
     const byId = (id: string) => document.getElementById(id) as HTMLElement;
     return {
       root: byId('lobby'),
       form: byId('lobby-form') as HTMLFormElement,
       waiting: byId('lobby-waiting'),
-      skipButton: byId('lobby-skip') as HTMLButtonElement,
       flowers: byId('lobby-flowers'),
     } as LobbyScreen;
   }

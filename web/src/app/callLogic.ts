@@ -82,12 +82,9 @@ export interface CallState {
 }
 
 export type CallEvent =
-  | { type: 'server'; message: ServerMessage }
-  | { type: 'connection-failed' }
-  | { type: 'skip' }
-  | { type: 'stop' };
+  { type: 'server'; message: ServerMessage } | { type: 'connection-failed' } | { type: 'stop' };
 
-/** 配列の順に実行すること（skip は leave → queue の順）。 */
+/** 配列の順に実行すること。 */
 export type CallEffect = 'send-leave' | 'send-queue' | 'release-peer' | 'notify-peer-left';
 
 export interface CallTransition {
@@ -118,8 +115,6 @@ export function transitionCall(state: CallState, event: CallEvent): CallTransiti
         state: { ...WAITING_STATE, phase: 'stopped' },
         effects: hasPeer ? ['send-leave', 'release-peer'] : ['send-leave'],
       };
-    case 'skip':
-      return { state: WAITING_STATE, effects: ['send-leave', 'release-peer', 'send-queue'] };
     case 'connection-failed':
       // サーバ上はまだ組のままなので、leave で解消してから並び直す。
       if (!hasPeer) return { state, effects: [] };
