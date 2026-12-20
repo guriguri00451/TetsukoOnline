@@ -20,7 +20,6 @@ const UA = {
 
 const env = (overrides: Partial<BrowserEnv>): BrowserEnv => ({
   userAgent: UA.pcChrome,
-  maxTouchPoints: 0,
   hasGetUserMedia: true,
   hasWebGL: true,
   hasPeerConnection: true,
@@ -30,28 +29,22 @@ const env = (overrides: Partial<BrowserEnv>): BrowserEnv => ({
 describe('detectBrowserSupport', () => {
   it.each([
     ['PC Chrome', env({})],
-    ['Android Chrome', env({ userAgent: UA.androidChrome, maxTouchPoints: 5 })],
+    ['Android Chrome', env({ userAgent: UA.androidChrome })],
     ['Edge', env({ userAgent: UA.edge })],
     ['Firefox', env({ userAgent: UA.firefox })],
-    ['タッチ無しの Mac Safari', env({ userAgent: UA.macSafari, maxTouchPoints: 0 })],
+    ['iPhone の Chrome', env({ userAgent: UA.iphoneChrome })],
   ])('%s は対応', (_name, input) => {
     expect(detectBrowserSupport(input)).toEqual({ ok: true });
   });
 
   it.each([
-    ['iPhone', env({ userAgent: UA.iphone, maxTouchPoints: 5 })],
-    ['iPhone の Chrome', env({ userAgent: UA.iphoneChrome, maxTouchPoints: 5 })],
-    ['iPadOS（Macintosh を名乗りタッチあり）', env({ userAgent: UA.ipadOs, maxTouchPoints: 5 })],
-  ])('%s は非対応で理由に iPad を含む', (_name, input) => {
+    ['iPhone Safari', env({ userAgent: UA.iphone })],
+    ['Mac Safari', env({ userAgent: UA.macSafari })],
+    ['iPadOS Safari', env({ userAgent: UA.ipadOs })],
+  ])('%s は非対応で理由に Safari を含む', (_name, input) => {
     const result = detectBrowserSupport(input);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toContain('iPad');
-  });
-
-  it('maxTouchPoints が 1 の Macintosh は iPad とみなさない', () => {
-    expect(detectBrowserSupport(env({ userAgent: UA.macSafari, maxTouchPoints: 1 }))).toEqual({
-      ok: true,
-    });
+    if (!result.ok) expect(result.reason).toContain('Safari');
   });
 
   it.each([

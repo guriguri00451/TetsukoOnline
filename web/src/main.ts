@@ -232,7 +232,6 @@ async function main(): Promise<void> {
 
   const support = detectBrowserSupport({
     userAgent: navigator.userAgent,
-    maxTouchPoints: navigator.maxTouchPoints,
     hasGetUserMedia: typeof navigator.mediaDevices?.getUserMedia === 'function',
     hasWebGL: canUseWebGL(),
     hasPeerConnection: typeof RTCPeerConnection !== 'undefined',
