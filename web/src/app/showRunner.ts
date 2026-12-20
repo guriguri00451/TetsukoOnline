@@ -1,5 +1,11 @@
 import { LIVE_CAPTION_MAX_LENGTH, type PeerMessage, type Role } from '@tetsuko/shared';
 import type { CameraCut } from '../show/cameraDirector';
+import {
+  dueCountdownVoices,
+  handFrameAt,
+  passedCountdownVoices,
+  type CountdownVoiceKey,
+} from '../show/countdown';
 import { SEATED_MS } from '../show/guestEntrance';
 import { isOpeningCameraActive } from '../show/openingCamera';
 import type { MediaKey } from '../show/media';
@@ -16,7 +22,7 @@ import { LiveCaptions } from '../show/liveCaption';
 import type { SpeechRecognizer } from '../show/recognizer';
 import type { SegmentKind, TimelineSegment } from '../show/timeline';
 import { findTopic, TOPIC_CHOICE_MS, type Topic } from '../show/topics';
-import { buildCueText, type ShowOverlayState } from '../ui/showOverlay';
+import { type ShowOverlayState } from '../ui/showOverlay';
 
 /** 音声認識を字幕にするパート。オープニングは台本、エンディングは固定の文言なので使わない */
 const LIVE_CAPTION_KINDS: ReadonlySet<SegmentKind> = new Set(['greeting', 'topic', 'closing']);
@@ -43,13 +49,21 @@ export interface ShowOutputs {
    * ゲストの入場演出。毎 tick、OP の経過時間（OP の外は null）を渡す。省略時は何もしない。
    * 経過時間は司会・ゲストとも自分の時計から出すので、通信メッセージは増えない
    */
-  entrance?: { update: (openingElapsedMs: number | null) => void };
+  entrance?: {
+    /**
+     * isBeforeOpening は OP の直前のカウントダウン中。ゲストは袖で待つ（非表示）ので、
+     * 着席状態（null）とは区別する。OP が始まると入場が始まる
+     */
+    update: (openingElapsedMs: number | null, isBeforeOpening?: boolean) => void;
+  };
   /** 省略時は音声認識なし（台本の字幕だけ） */
   recognizer?: SpeechRecognizer;
   overlay: { render: (state: ShowOverlayState) => void; hide: () => void };
   /** 送れなかった（チャネルが開いていない）ときは false */
   send: (message: PeerMessage) => boolean;
   onFinished: () => void;
+  /** パートが変わった（最初のパートに入ったときも）。録画の開始など、パート単位の副作用用 */
+  onSegmentChange?: (kind: SegmentKind) => void;
 }
 
 export interface ShowRunnerOptions {
@@ -75,6 +89,8 @@ export class ShowRunner {
   private state: ShowState;
   private readonly live = new LiveCaptions();
   private hasSyncedSeatedCut = false;
+  /** このパートで鳴らし済みの秒読みの声。パートを出たら空にする */
+  private readonly playedCountdownVoices = new Set<CountdownVoiceKey>();
 
   constructor(private readonly options: ShowRunnerOptions) {
     this.state = createShowState({
@@ -96,7 +112,7 @@ export class ShowRunner {
   tick(nowMs: number): void {
     this.dispatch({ type: 'tick', nowMs });
     const openingElapsedMs = this.openingElapsedMs(nowMs);
-    this.options.outputs.entrance?.update(openingElapsedMs);
+    this.options.outputs.entrance?.update(openingElapsedMs, this.isCountdown());
     // 着席後は entrance が画面を guest カットにするので、director の内部カットも合わせる（1 回だけ）
     if (!this.hasSyncedSeatedCut && openingElapsedMs !== null && openingElapsedMs >= SEATED_MS) {
       this.hasSyncedSeatedCut = true;
@@ -136,6 +152,8 @@ export class ShowRunner {
   levels(hostLevel: number, guestLevel: number, nowMs: number): void {
     // OP のカメラパスが優先される間は director の状態も進めない（CameraDirector の isSuspended と同じ効果）。
     // ShowEvent の levels には isSuspended を通す口が無いので、ここで止める
+    // カウントダウン中もゲストは袖で待っている（非表示）ので、寄りカットで空の席を映さないよう同じく止める
+    if (this.isCountdown()) return;
     const elapsedMs = this.openingElapsedMs(nowMs);
     if (elapsedMs !== null && isOpeningCameraActive(elapsedMs)) return;
     this.dispatch({ type: 'levels', hostLevel, guestLevel, nowMs });
@@ -145,10 +163,11 @@ export class ShowRunner {
   reset(): void {
     this.hasSyncedSeatedCut = false;
     this.dispatch({ type: 'reset' });
+    this.playedCountdownVoices.clear();
     this.options.outputs.recognizer?.setEnabled(false);
     this.live.clear();
     this.options.outputs.overlay.hide();
-    this.options.outputs.entrance?.update(null);
+    this.options.outputs.entrance?.update(null, false);
   }
 
   /**
@@ -167,10 +186,16 @@ export class ShowRunner {
   }
 
   private dispatch(event: ShowEvent): void {
+    const previousIndex = this.state.segmentIndex;
     const transition = transitionShow(this.state, event);
     // 効果の中（finished → 呼び出し側が reset）で状態が差し替わっても上書きされないよう、先に代入する
     this.state = transition.state;
     for (const effect of transition.effects) this.runEffect(effect);
+    const { segmentIndex, config } = transition.state;
+    if (segmentIndex !== null && segmentIndex !== previousIndex) {
+      const kind = config.timeline[segmentIndex]?.kind;
+      if (kind) this.options.outputs.onSegmentChange?.(kind);
+    }
   }
 
   private runEffect(effect: ShowEffect): void {
@@ -224,10 +249,19 @@ export class ShowRunner {
         : null;
     const isChoosing = isTopicSegment && state.topic !== null && state.topic.chosenId === null;
     const topicChoices = isChoosing ? this.resolveChoices(state.topic?.choiceIds ?? []) : [];
-    const script = this.scriptFor(segment.kind, state.guestProfile);
+    // ゲスト側は相手から guest:profile を受け取らない（自分のプロフィールを送る側）ので、
+    // 自分のプロフィールで補う。これで司会と同じ台本・同じ時刻で字幕が出る
+    const script = this.scriptFor(segment.kind, state.guestProfile ?? this.options.ownProfile);
     const elapsedMs = segment.durationMs - this.segmentRemainingMs(nowMs);
     const activeLine = findActiveLine(script, elapsedMs);
-    outputs.recognizer?.setEnabled(LIVE_CAPTION_KINDS.has(segment.kind));
+    // 台本つきのパートは、台本が終わったあとから STT に切り替える（行間では認識しない）
+    const isScriptFinished =
+      script.length > 0 && elapsedMs >= Math.max(...script.map((line) => line.endMs));
+    const isLiveCaption = LIVE_CAPTION_KINDS.has(segment.kind) || isScriptFinished;
+    outputs.recognizer?.setEnabled(isLiveCaption);
+    const isCountdown = segment.kind === 'countdown';
+    if (isCountdown) this.playCountdownVoices(elapsedMs);
+    else this.playedCountdownVoices.clear();
     outputs.overlay.render({
       kind: segment.kind,
       label: segment.label,
@@ -240,19 +274,30 @@ export class ShowRunner {
       topicChoices,
       caption: activeLine
         ? captionFor(activeLine, elapsedMs)
-        : LIVE_CAPTION_KINDS.has(segment.kind)
+        : isLiveCaption
           ? this.live.current(nowMs)
           : null,
+      cueHandFrame: isCountdown ? handFrameAt(elapsedMs) : null,
       choiceRemainingMs: isChoosing
         ? Math.max(0, TOPIC_CHOICE_MS - (segment.durationMs - this.segmentRemainingMs(nowMs)))
         : 0,
     });
   }
 
+  /**
+   * 経過時間で声を鳴らす（司会・ゲストとも各自の時計から。通信は増やさない）。
+   * 遅れすぎた声は鳴らさず既読にして、スキップ後に過ぎた秒読みが鳴り出さないようにする
+   */
+  private playCountdownVoices(elapsedMs: number): void {
+    const { media } = this.options.outputs;
+    for (const key of dueCountdownVoices(elapsedMs, this.playedCountdownVoices)) media.play(key);
+    for (const key of passedCountdownVoices(elapsedMs)) this.playedCountdownVoices.add(key);
+  }
+
   /** パートごとの台本。いまはオープニングだけ。ゲスト情報が未着の間は紹介文を含めない */
   private scriptFor(kind: SegmentKind, profile: GuestProfile | null): ScriptLine[] {
     if (kind !== 'opening') return [];
-    return buildOpeningScript(profile ? buildCueText(profile) : null);
+    return buildOpeningScript(profile);
   }
 
   /** 未知の ID（相手の topics.json との食い違い）は黙って落とさず警告する */
@@ -264,6 +309,13 @@ export class ShowRunner {
       else console.warn(`[show] 未知のお題 ID を無視しました: ${id}`);
     }
     return choices;
+  }
+
+  /** 今がカウントダウン（OP の前の秒読み）か */
+  private isCountdown(): boolean {
+    const { state } = this;
+    if (state.phase !== 'running' || state.segmentIndex === null) return false;
+    return state.config.timeline[state.segmentIndex]?.kind === 'countdown';
   }
 
   /** 今が OP なら、その経過時間（render の台本と同じ値）。OP の外・番組外は null */

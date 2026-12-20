@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ShowRecording, type RecorderLike } from './showRecording';
 import type { ShowOverlayState } from '../ui/showOverlay';
+import type { RecordSource } from '../record/compositor';
 
 const track = (kind: string) => ({ kind }) as unknown as MediaStreamTrack;
 
@@ -27,7 +28,10 @@ function setup(options: { audioTracks?: MediaStreamTrack[]; createError?: Error 
 }
 
 const openingTelop = { kind: 'opening' } as ShowOverlayState;
-const canvas = {} as HTMLCanvasElement;
+const canvas: RecordSource = {
+  canvas: {} as HTMLCanvasElement,
+  region: { x: 0, y: 0, width: 1280, height: 720 },
+};
 
 describe('ShowRecording', () => {
   it('start で自分と相手の音声をミックスに足して録画を始める', () => {

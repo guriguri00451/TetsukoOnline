@@ -1,26 +1,8 @@
 /*
- * スマホ（Android Chrome・横持ち）用。他の CSS より後に読み込んで上書きする。
+ * スマホ（Android Chrome）用。他の CSS より後に読み込んで上書きする。
  * 横持ちのスマホは幅が 800〜900px あるので max-width では判定できない。高さで見る。
+ * 縦持ちは既存の max-width: 960px の縦積みを土台にして、足りない分（番組画面・小窓）だけ下に書く。
  */
-
-/* 縦持ちのタッチ端末は案内だけ出して先へ進めない。PC の縦長ウィンドウは対象外（pointer: coarse） */
-#rotate-guide {
-  display: none;
-}
-@media (orientation: portrait) and (pointer: coarse) {
-  #rotate-guide {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--tetsuko-wall-gradient);
-    color: var(--tetsuko-cream);
-    font: 800 20px/1.6 var(--tetsuko-font-title);
-    text-align: center;
-  }
-}
 
 #mirror-flip {
   position: fixed;
@@ -159,7 +141,6 @@
     width: min(560px, calc(100% - 2 * var(--tetsuko-space-3)));
     gap: var(--tetsuko-space-1);
   }
-  #show-name,
   #show-topic,
   #show-ending {
     padding: var(--tetsuko-space-1) var(--tetsuko-space-3);
@@ -178,5 +159,84 @@
   }
   #record-indicator {
     right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
+  }
+}
+
+/* 縦画面（スマホ縦持ち・縦長のウィンドウ）。3D は全面に縦のカットで出し、帯は上下に重ねる */
+@media (orientation: portrait) {
+  #show {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+    box-sizing: border-box;
+  }
+  /* 右上の状態表示・「収録されています」の下。下は字幕と 4 択が使う */
+  #show-pip {
+    position: absolute;
+    top: calc(
+      env(safe-area-inset-top) + var(--tetsuko-space-2) + var(--tetsuko-status-height) +
+        var(--tetsuko-space-2)
+    );
+    right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
+    display: block;
+    visibility: hidden;
+    box-sizing: border-box;
+    width: 30vw;
+    max-width: 160px;
+    aspect-ratio: 3 / 4;
+    border: 2px solid var(--tetsuko-gold);
+    border-radius: var(--tetsuko-radius-small);
+    box-shadow: 0 2px 8px var(--tetsuko-shadow);
+  }
+  /* メインのカットが自分の寄りのときは描かれないので、枠も消す（main.ts が付け外しする）。
+     visibility なら大きさは残るので、枠の位置は読み続けられる */
+  #show-pip.is-visible {
+    visibility: visible;
+  }
+  /* 「この番組は収録されています」が出ている間（オープニング）は小窓をその下へずらす */
+  body:has(#record-indicator:not([hidden])) #show-pip {
+    top: calc(env(safe-area-inset-top) + var(--tetsuko-show-corner-height));
+  }
+
+  /* 字幕プレーン（960×540）は 1 行 20 字（幅 680px）が画面幅に収まるところまで拡大し、下の帯の上に置く。
+     画面幅いっぱい（100vw）のままだと 13px 前後になって読みにくい */
+  #show-caption-plane {
+    inset: auto auto var(--tetsuko-caption-plane-bottom) 50%;
+    width: calc((100vw - 2 * var(--tetsuko-space-2)) * 960 / 680);
+    height: auto;
+    transform: translateX(-50%);
+  }
+  #show {
+    --tetsuko-caption-plane-bottom: calc(env(safe-area-inset-bottom) + 18vh);
+  }
+  #show:has(#show-topic-choices:not([hidden])) {
+    --tetsuko-caption-plane-bottom: calc(env(safe-area-inset-bottom) + 38vh);
+  }
+  /* 右下の「スキップ」（相手を変える）と下の帯が重ならないよう、帯をボタンの上に上げる */
+  body:has(#lobby-skip:not([hidden])) #show-caption {
+    bottom: calc(
+      env(safe-area-inset-bottom) + var(--tetsuko-space-2) + 44px + var(--tetsuko-space-2)
+    );
+  }
+  #show-caption {
+    bottom: calc(env(safe-area-inset-bottom) + var(--tetsuko-space-2));
+    width: calc(100% - 2 * var(--tetsuko-space-2));
+  }
+  #show-choice-list button,
+  #show-skip,
+  #lobby-skip {
+    min-height: 44px;
+  }
+  #lobby-skip {
+    right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
+    bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
+  }
+}
+
+/* 縦持ちのスマホのトップ：鏡像切替は下の着せ替えシートと重なるので右上へ */
+@media (orientation: portrait) and (pointer: coarse) {
+  #mirror-flip {
+    top: calc(var(--tetsuko-space-2) + env(safe-area-inset-top));
+    bottom: auto;
+    min-height: 44px;
   }
 }

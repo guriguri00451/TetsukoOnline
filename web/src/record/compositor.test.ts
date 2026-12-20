@@ -7,6 +7,7 @@ import {
   RECORD_WIDTH,
   readTelopStyle,
   RecordingCompositor,
+  type RecordSource,
   wrapText,
 } from './compositor';
 
@@ -54,8 +55,10 @@ function createFakeCanvas(): {
   canvas: HTMLCanvasElement;
   texts: string[];
   drawCount: () => number;
+  drawImageCalls: unknown[][];
 } {
   const texts: string[] = [];
+  const drawImageCalls: unknown[][] = [];
   let drawCount = 0;
   const context = {
     fillRect: () => undefined,
@@ -65,13 +68,18 @@ function createFakeCanvas(): {
     stroke: () => undefined,
     fillText: (text: string) => texts.push(text),
     strokeText: () => undefined,
-    drawImage: () => {
+    drawImage: (...args: unknown[]) => {
       drawCount += 1;
+      drawImageCalls.push(args);
     },
     measureText: (text: string) => ({ width: measure(text) }),
   };
   const canvas = { getContext: () => context } as unknown as HTMLCanvasElement;
-  return { canvas, texts, drawCount: () => drawCount };
+  return { canvas, texts, drawCount: () => drawCount, drawImageCalls };
+}
+
+function fullFrame(width: number, height: number): RecordSource {
+  return { canvas: {} as HTMLCanvasElement, region: { x: 0, y: 0, width, height } };
 }
 
 function createFakePlane(): CaptionPlane {
@@ -97,7 +105,7 @@ function drawWith(
     (CanvasImageSource & { complete: boolean; naturalWidth: number; naturalHeight: number }) | null,
 ): { texts: string[]; drawCount: () => number } {
   const fake = createFakeCanvas();
-  const source = { width: 1920, height: 1080 } as HTMLCanvasElement;
+  const source = fullFrame(1920, 1080);
   new RecordingCompositor(fake.canvas, logo, createFakePlane()).draw(source, state);
   return fake;
 }
@@ -107,16 +115,40 @@ describe('RecordingCompositor.draw の字幕', () => {
     const plane = createFakePlane();
     const fake = createFakeCanvas();
     const caption = { speaker: 'host' as const, rows: ['一行目', '二行目'] };
-    new RecordingCompositor(fake.canvas, null, plane).draw(
-      { width: 1920, height: 1080 } as HTMLCanvasElement,
-      {
-        ...baseState,
-        caption,
-      },
-    );
+    new RecordingCompositor(fake.canvas, null, plane).draw(fullFrame(1920, 1080), {
+      ...baseState,
+      caption,
+    });
     expect(plane.render).toHaveBeenCalledWith(caption);
     // 映像 1 回 + 字幕プレーン 1 回
     expect(fake.drawCount()).toBe(2);
+  });
+});
+
+describe('RecordingCompositor.draw の映像の切り抜き', () => {
+  it('region が 16:9 ならその領域だけをそのまま全面に描く', () => {
+    const fake = createFakeCanvas();
+    const source: RecordSource = {
+      canvas: {} as HTMLCanvasElement,
+      region: { x: 0, y: 0, width: 1280, height: 720 },
+    };
+
+    new RecordingCompositor(fake.canvas, null, createFakePlane()).draw(source, null);
+
+    expect(fake.drawImageCalls[0]?.slice(1)).toEqual([0, 0, 1280, 720, 0, 0, 1280, 720]);
+  });
+
+  it('region がずれていれば切り抜き位置もずらす', () => {
+    const fake = createFakeCanvas();
+    const source: RecordSource = {
+      canvas: {} as HTMLCanvasElement,
+      region: { x: 100, y: 50, width: 1920, height: 1440 },
+    };
+
+    new RecordingCompositor(fake.canvas, null, createFakePlane()).draw(source, null);
+
+    // 1920×1440 を 16:9 に中央から切り抜く（上下 180 ずつ落とす）
+    expect(fake.drawImageCalls[0]?.slice(1, 5)).toEqual([100, 230, 1920, 1080]);
   });
 });
 

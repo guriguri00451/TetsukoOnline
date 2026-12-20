@@ -70,6 +70,12 @@ export interface Rect {
   height: number;
 }
 
+/** 録画に写す元。canvas の region（px、左上原点）の部分を 16:9 に切り抜いて使う */
+export interface RecordSource {
+  canvas: CanvasImageSource;
+  region: Rect;
+}
+
 export interface CoverRect {
   source: Rect;
   destination: Rect;
@@ -157,15 +163,15 @@ export class RecordingCompositor {
   }
 
   /** studio.render() と同じフレーム内で呼ぶこと（WebGL の描画バッファは次フレームで消える） */
-  draw(source: HTMLCanvasElement, telop: ShowOverlayState | null): void {
+  draw(source: RecordSource, telop: ShowOverlayState | null): void {
     this.drawSource(source);
     if (telop) this.drawTelop(telop);
   }
 
-  private drawSource(source: HTMLCanvasElement): void {
+  private drawSource({ canvas, region }: RecordSource): void {
     const { source: from, destination: to } = coverRect(
-      source.width,
-      source.height,
+      region.width,
+      region.height,
       RECORD_WIDTH,
       RECORD_HEIGHT,
     );
@@ -173,9 +179,9 @@ export class RecordingCompositor {
     this.context.fillRect(0, 0, RECORD_WIDTH, RECORD_HEIGHT);
     if (from.width === 0) return;
     this.context.drawImage(
-      source,
-      from.x,
-      from.y,
+      canvas,
+      region.x + from.x,
+      region.y + from.y,
       from.width,
       from.height,
       to.x,

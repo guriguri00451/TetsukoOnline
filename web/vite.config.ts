@@ -16,6 +16,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         debugUnwrap: resolve(import.meta.dirname, 'debug-unwrap.html'),
+        debugCameras: resolve(import.meta.dirname, 'debug-cameras.html'),
       },
     },
   },

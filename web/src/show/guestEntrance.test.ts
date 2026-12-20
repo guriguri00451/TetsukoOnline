@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { SEAT_LAYOUT } from '../studio/seats';
+import { GUEST_AVATAR_SCALE, SEAT_LAYOUT } from '../studio/seats';
 import {
   ENTRANCE_PATH,
   ENTRANCE_START_MS,
   GLASS_TABLE,
   SEATED_MS,
   SIT_DOWN_START_MS,
+  WALK_CLIP_CYCLE_SEC,
+  WALK_CLIP_RATE,
+  WALK_PHASE_OFFSET_SEC,
   WALK_SPEED_MPS,
+  WALK_STRIDE_AT_UNIT_SCALE_M,
+  WALK_STRIDE_M,
   WINGS,
   guestEntranceAt,
 } from './guestEntrance';
@@ -33,6 +38,42 @@ function isInsideTable(x: number, z: number, marginM: number): boolean {
   );
 }
 
+describe('Walk の再生速度（足が滑らない関係）', () => {
+  it('歩幅 × 再生速度 ÷ 周期 ＝ 進む速さ になる（足が床で滑らない）', () => {
+    const footSpeedMps = (WALK_STRIDE_M * WALK_CLIP_RATE) / WALK_CLIP_CYCLE_SEC;
+
+    expect(footSpeedMps).toBeCloseTo(WALK_SPEED_MPS, 9);
+  });
+
+  it('歩幅はゲストの拡大率に比例する', () => {
+    expect(WALK_STRIDE_M).toBeCloseTo(WALK_STRIDE_AT_UNIT_SCALE_M * GUEST_AVATAR_SCALE, 9);
+  });
+
+  it('拡大率 1.3 では等倍より遅く再生する（1.3 倍の歩幅を同じ速さで進めるため）', () => {
+    expect(WALK_CLIP_RATE).toBeLessThan(1);
+    expect(WALK_CLIP_RATE).toBeCloseTo(1 / GUEST_AVATAR_SCALE, 1);
+  });
+
+  it('SitDown の直前（15s）でちょうど Walk の周期の頭に着く（始端の姿勢と同じ）', () => {
+    const justBefore = guestEntranceAt(SIT_DOWN_START_MS - 1e-6);
+
+    const phaseSec = justBefore.clipTimeSec % WALK_CLIP_CYCLE_SEC;
+    const distanceToCycleStartSec = Math.min(phaseSec, WALK_CLIP_CYCLE_SEC - phaseSec);
+    expect(distanceToCycleStartSec).toBeCloseTo(0, 3);
+  });
+
+  it('時刻を変えない：入場開始 3s・SitDown 開始 15s・着席完了 18s', () => {
+    expect([ENTRANCE_START_MS, SIT_DOWN_START_MS, SEATED_MS]).toEqual([3000, 15_000, 18_000]);
+  });
+
+  it('歩いている間の再生位置は単調に進む', () => {
+    const early = guestEntranceAt(5000).clipTimeSec;
+    const late = guestEntranceAt(5100).clipTimeSec;
+
+    expect(late).toBeGreaterThan(early);
+  });
+});
+
 describe('guestEntranceAt', () => {
   it('returns offstage at the wings with no clip at 0ms', () => {
     const state = guestEntranceAt(0);
@@ -51,7 +92,7 @@ describe('guestEntranceAt', () => {
 
     expect(state.phase).toBe('walking');
     expect(state.clip).toBe('Walk');
-    expect(state.clipTimeSec).toBe(0);
+    expect(state.clipTimeSec).toBe(WALK_PHASE_OFFSET_SEC);
     expect([state.position[0], state.position[2]]).toEqual([WINGS[0], WINGS[1]]);
   });
 

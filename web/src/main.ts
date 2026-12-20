@@ -42,6 +42,8 @@ import {
   resolveMaxJawDropCm,
   resolveMouthStyle,
   setHeadPose,
+  type PictureInPicture,
+  type ScreenRect,
 } from './studio';
 import { startCall, type Call } from './app/call';
 import {
@@ -58,7 +60,7 @@ import { ConsentFlow } from './app/consentFlow';
 import { ShowRecording } from './app/showRecording';
 import { concludeRecordedShow } from './app/showEnd';
 import { createRecordingAudioMix, type RecordingAudioMix } from './record/audioMix';
-import { RecordingCompositor } from './record/compositor';
+import { RecordingCompositor, type RecordSource } from './record/compositor';
 import { recordingFileName } from './record/fileName';
 import { pickMimeType, ShowRecorder } from './record/recorder';
 import {
@@ -77,10 +79,13 @@ import {
   renderShowOverlay,
 } from './ui/showOverlay';
 import { createSpeechRecognizer, findRecognitionConstructor } from './show/recognizer';
-import { PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS, type CallState } from './app/callLogic';
+import { PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS, type CallState, type Seat } from './app/callLogic';
 import { detectBrowserSupport } from './app/browserSupport';
 import { describeCameraError } from './app/cameraError';
 import { releaseCameraStream } from './app/cameraStream';
+import { onCameraPermissionGranted } from './app/cameraPermission';
+import { enterFullscreenSoon } from './app/fullscreen';
+import { withTimeout } from './app/withTimeout';
 import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from './ui/entryScreens';
 import { createCallStage, type CallStage } from './app/callStage';
 import { parsePoseDelay } from './app/remotePose';
@@ -101,8 +106,13 @@ import {
 } from './ui/lobbyScreen';
 
 const MIRROR_KEY = 'm';
+const PIP_VISIBLE_CLASS = 'is-visible';
+/** トップの楽屋の鏡を出している間 body に付くクラス（lobby.css） */
+const MIRROR_CLASS = 'is-mirror';
 // キーボードの表示アニメーションが終わってから scrollIntoView しないと位置がずれる
 const KEYBOARD_SETTLE_MS = 300;
+// 遅い回線の初回（wasm 約 10MB＋モデル）でも終わる長さ。これを超えたら止まっていると見なして理由を出す
+const TRACKER_START_TIMEOUT_MS = 60_000;
 const RECORD_NOTICE_MS = 6000;
 
 type FaceTrackerCallback = ConstructorParameters<typeof FaceTracker>[1];
@@ -113,12 +123,21 @@ function requireElement<T extends HTMLElement>(id: string, type: new () => T): T
   return element;
 }
 
-/** 失敗はそのまま投げる（describeCameraError が DOMException.name で分類するため、包まない） */
+/**
+ * カメラとマイクを 1 回の getUserMedia で聞く（許可ダイアログを 1 回にまとめるため）。
+ * マイクはここでは許可を取るだけで、すぐ止める。待機を始めるまで録音中表示を出さないのと、
+ * 許可済みなら begin() 側の取得ではダイアログが出ないため。
+ * 失敗はそのまま投げる（describeCameraError が DOMException.name で分類するため、包まない）。
+ */
 async function startCamera(video: HTMLVideoElement): Promise<MediaStream> {
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { width: 1280, height: 720 },
-    audio: false,
+    audio: MIC_CONSTRAINTS,
   });
+  for (const track of stream.getAudioTracks()) {
+    track.stop();
+    stream.removeTrack(track);
+  }
   video.srcObject = stream;
   await video.play();
   return stream;
@@ -132,7 +151,7 @@ function canUseWebGL(): boolean {
   }
 }
 
-/** 待機ボタンを押したときに初めて取る。拒否は理由付きで呼び出し側に伝える */
+/** 待機ボタンを押したときに取る（許可は起動時に取得済み）。失敗は理由付きで呼び出し側に伝える */
 async function startMicrophone(): Promise<MediaStream> {
   try {
     return await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS, video: false });
@@ -264,6 +283,32 @@ async function main(): Promise<void> {
   });
 
   const resize = (): void => studio.resize(window.innerWidth, window.innerHeight);
+  /**
+   * DOM の枠（の内側）を、スタジオが描く位置に直す。枠が隠れていれば null。
+   * #stage は鏡像のとき CSS で左右反転するので、描く位置も左右を反対にしておく（反転は見えている画面の中心で返す）
+   */
+  const toStageRect = (element: HTMLElement): ScreenRect | null => {
+    const rect = element.getBoundingClientRect();
+    if (element.clientWidth === 0 || element.clientHeight === 0) return null;
+    const left = rect.left + element.clientLeft;
+    const isStageFlipped =
+      document.body.classList.contains(MIRROR_CLASS) ||
+      document.body.classList.contains(FLIP_CLASS);
+    return {
+      left: isStageFlipped ? window.innerWidth - left - element.clientWidth : left,
+      top: rect.top + element.clientTop,
+      width: element.clientWidth,
+      height: element.clientHeight,
+    };
+  };
+  // 縦画面の自分の小窓。枠と位置は CSS（#show-pip）で決め、中身はスタジオがその位置に描く
+  const pipFrame = requireElement('show-pip', HTMLElement);
+  const mirrorFrame = requireElement('mirror', HTMLElement);
+  const readPictureInPicture = (seat: Seat): PictureInPicture | null => {
+    if (!studio.isPortrait()) return null;
+    const rect = toStageRect(pipFrame);
+    return rect === null ? null : { seat, rect };
+  };
   resize();
   window.addEventListener('resize', resize);
 
@@ -326,25 +371,41 @@ async function main(): Promise<void> {
   let tracker: FaceTracker | null = null;
   let session: Session | null = null;
   let isRequestingCamera = false;
+  let isCameraBlocked = false;
 
   const requestCamera = async (): Promise<void> => {
     if (isRequestingCamera || session !== null) return;
     isRequestingCamera = true;
+    isCameraBlocked = false;
     showEntryScreen({ kind: 'camera-request' });
     try {
       try {
         cameraStream = await startCamera(video);
       } catch (error) {
+        isCameraBlocked = true;
         showEntryScreen({ kind: 'camera-error', ...describeCameraError(error) });
         return;
       }
+      // 許可ダイアログが閉じてから。許可と同時に全画面へ切り替えると、ダイアログが閉じられて許可が確定しない
+      void enterFullscreenSoon({
+        request: () => document.documentElement.requestFullscreen(),
+        isFullscreen: () => document.fullscreenElement !== null,
+        tapTarget: window,
+      });
+      // 顔の追跡の読み込み（CDN から wasm とモデル）は数秒〜かかる。許可の案内のままだと止まって見える
+      showEntryScreen({ kind: 'preparing' });
       // MediaPipe の初期化失敗は許可の問題ではないので、今までどおり致命的エラー
       const newTracker = new FaceTracker(video, handleTrackerResult, (error) =>
         showFatalError(requireElement('error', HTMLElement), '顔の追跡が止まりました', error),
       );
       try {
-        await newTracker.start();
+        await withTimeout(
+          newTracker.start(),
+          TRACKER_START_TIMEOUT_MS,
+          '顔の追跡の読み込みが終わりません。ネットワークを確認して、ページを開き直してください',
+        );
       } catch (error) {
+        newTracker.stop();
         throw new Error(
           `Face Landmarker の初期化に失敗しました（モデル/wasm の読み込み等）: ${String(error)}`,
           { cause: error },
@@ -373,12 +434,11 @@ async function main(): Promise<void> {
       isRequestingCamera = false;
     }
   };
-  onStartClick(() => {
-    // ユーザー操作の中でしか呼べない。拒否・未対応（iOS 等）でも遊べるので握りつぶす
-    void document.documentElement.requestFullscreen?.().catch(() => undefined);
-    void requestCamera();
-  });
+  onStartClick(() => void requestCamera());
   onRetryClick(() => void requestCamera());
+  void onCameraPermissionGranted(navigator.permissions, () => {
+    if (isCameraBlocked) void requestCamera();
+  });
   showEntryScreen({ kind: 'title' });
 
   let lastFrameMs: number | null = null;
@@ -402,9 +462,12 @@ async function main(): Promise<void> {
       setHeadPose(previewNodes[preview.getRole()], current);
       previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.setExpression(currentExpression);
     }
-    studio.render();
-    // WebGL の描画バッファは次フレームで消えるので、render と同じフレーム内で合成 canvas へ写す
-    session?.drawRecording(canvas);
+    const { isPictureInPictureVisible } = studio.renderFrame({
+      onRecordFrame: session?.getRecordFrameHandler(),
+      pictureInPicture: activeCall ? readPictureInPicture(stage.getLocalSeat()) : null,
+      previewRect: activeCall ? null : toStageRect(mirrorFrame),
+    });
+    pipFrame.classList.toggle(PIP_VISIBLE_CLASS, isPictureInPictureVisible);
     if (isDebugVisible) {
       debugElement.textContent = formatDebugText({
         inferenceFps: inferenceFps.fps,
@@ -492,7 +555,7 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
     setVisible: (next) => {
       isVisible = next;
       // 楽屋の鏡に映った自分に見せる（反転と鏡の枠は CSS）。番組・録画の映像には影響しない
-      document.body.classList.toggle('is-mirror', next);
+      document.body.classList.toggle(MIRROR_CLASS, next);
       requireElement('mirror-flip', HTMLButtonElement).hidden = !next;
       sync();
     },
@@ -523,8 +586,8 @@ interface Session {
   tickShow: (nowMs: number) => void;
   getShowDebugInfo: () => ShowDebugInfo | null;
   getRecordDebugInfo: () => { consentStage: string; isRecording: boolean } | null;
-  /** studio.render() の直後に呼ぶ。録画中でなければ何もしない */
-  drawRecording: (source: HTMLCanvasElement) => void;
+  /** 録画中だけ返す。studio.renderFrame の onRecordFrame に渡す（縦画面では録画用の 16:9 を別に描くため） */
+  getRecordFrameHandler: () => ((source: RecordSource) => void) | undefined;
   dispose: () => void;
 }
 
@@ -559,6 +622,8 @@ function createSession(options: SessionOptions): Session {
   let recording: ShowRecording | null = null;
   let consent: ConsentFlow | null = null;
   let recordingSetupError: string | null = null;
+  // 同意は番組の開始時に決まるが、録画は OP の頭から始める（秒読みは録らない）。その間の保留
+  let isRecordingAgreed = false;
   // 保存画面までの後始末の最中。二重に走らせない
   let isEnding = false;
   let lastIndicatorKey = '';
@@ -700,6 +765,7 @@ function createSession(options: SessionOptions): Session {
     recording?.discard();
     syncRecordingIndicator();
     recording = null;
+    isRecordingAgreed = false;
     recordingMix?.dispose();
     recordingMix = null;
     levelMonitor?.dispose();
@@ -744,6 +810,9 @@ function createSession(options: SessionOptions): Session {
         },
         send: (message) => call?.sendPeerMessage(message) ?? false,
         onFinished: finishShow,
+        onSegmentChange: (kind) => {
+          if (kind === 'opening' && isRecordingAgreed && !recording?.isActive) startRecording();
+        },
       },
     });
 
@@ -804,7 +873,7 @@ function createSession(options: SessionOptions): Session {
         send: (message) => call?.sendPeerMessage(message) ?? false,
         // 司会は rec:decision を送った直後、ゲストは受けた直後に番組を始める（guest:profile はここで飛ぶ）
         onDecided: (isRecording) => {
-          if (isRecording) startRecording();
+          isRecordingAgreed = isRecording;
           runner?.start(performance.now());
         },
       });
@@ -904,7 +973,11 @@ function createSession(options: SessionOptions): Session {
       consent === null
         ? null
         : { consentStage: consent.stage, isRecording: recording?.isActive ?? false },
-    drawRecording: (source) => recording?.draw(source),
+    getRecordFrameHandler: () => {
+      const activeRecording = recording;
+      if (!activeRecording?.isActive) return undefined;
+      return (source) => activeRecording.draw(source);
+    },
     dispose: () => {
       endCall();
     },

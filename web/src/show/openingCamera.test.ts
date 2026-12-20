@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Vector3 } from 'three';
 import { createCameraNodes, findCameraNodes } from '../studio/cameras';
-import { sampleCameraPath, validateCameraPath } from '../studio/cameraPath';
+import { sampleCameraPath, validateCameraPath, type CameraPose } from '../studio/cameraPath';
 import { WIDE_SHOT } from '../studio/wide';
 import { ENTRANCE_START_MS, guestEntranceAt, SIT_DOWN_START_MS } from './guestEntrance';
-import { isOpeningCameraActive, OPENING_CAMERA_PATH } from './openingCamera';
+import { isOpeningCameraActive, OPENING_CAMERA_PATH, toPortraitPath } from './openingCamera';
 
 const CAMERA_FOV_DEG = 30;
 const STEP_MS = 500;
@@ -67,5 +67,44 @@ describe('isOpeningCameraActive', () => {
 
   it('is false at 18000ms', () => {
     expect(isOpeningCameraActive(18000)).toBe(false);
+  });
+});
+
+describe('toPortraitPath', () => {
+  const cuts = {
+    wide: { position: [3, 1.3, 3], target: [0.5, 1.2, -0.65] },
+    guest: { position: [-0.2, 1.1, 0.7], target: [-0.5, 0.9, -0.7] },
+  } as { wide: CameraPose; guest: CameraPose };
+  const landscape = OPENING_CAMERA_PATH;
+
+  it('keeps the keyframe times and easings of the landscape path', () => {
+    const portrait = toPortraitPath(landscape, cuts);
+
+    expect(portrait.map(({ timeMs, easing }) => [timeMs, easing])).toEqual(
+      landscape.map(({ timeMs, easing }) => [timeMs, easing]),
+    );
+  });
+
+  it('starts at the portrait wide and ends at the portrait guest close-up', () => {
+    const portrait = toPortraitPath(landscape, cuts);
+
+    expect([portrait[0]?.position, portrait[portrait.length - 1]?.position]).toEqual([
+      cuts.wide.position,
+      cuts.guest.position,
+    ]);
+  });
+
+  it('pulls the middle keyframes away from the target without moving the target', () => {
+    const portrait = toPortraitPath(landscape, cuts, 2);
+    const middle = 2;
+
+    const from = landscape[middle]!;
+    const to = portrait[middle]!;
+    const distance = (a: readonly number[], b: readonly number[]) =>
+      Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+    expect([
+      to.target,
+      distance(to.position, to.target) / distance(from.position, from.target),
+    ]).toEqual([from.target, expect.closeTo(2, 9)]);
   });
 });

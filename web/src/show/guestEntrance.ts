@@ -1,4 +1,4 @@
-import { SEAT_LAYOUT } from '../studio/seats';
+import { GUEST_AVATAR_SCALE, SEAT_LAYOUT } from '../studio/seats';
 
 /**
  * OP のゲスト入場（袖から歩いてソファに座る）。司会側・ゲスト側が同じ OP 経過時間から
@@ -13,7 +13,7 @@ export interface GuestEntranceState {
   yawRad: number;
   /** 入場前は null（画面外で非表示） */
   clip: GuestEntranceClip | null;
-  /** クリップ先頭からの秒数。Walk / Seated はループなので呼び出し側で剰余を取る */
+  /** クリップ先頭からの秒数（再生速度を掛けたあと）。Walk / Seated はループなので呼び出し側で剰余を取る */
   clipTimeSec: number;
   phase: GuestEntrancePhase;
 }
@@ -100,9 +100,34 @@ export const PATH_LENGTH_M = LEGS.reduce((total, leg) => total + (leg.endM - leg
 
 /**
  * 歩く速さ（m/s）。一定で、入場開始から SitDown 開始までちょうど経路を歩き切る値。
- * Walk クリップの歩幅は A2 でこの速さに合わせる（歩幅がずれると足が滑る）
+ * 速さは経路の長さと時刻で決まるので、アバターの拡大率が変わっても動かさない（着席は 15.0s のまま）。
+ * 足が滑らないよう合わせるのは Walk の再生速度のほう（WALK_CLIP_RATE）
  */
 export const WALK_SPEED_MPS = PATH_LENGTH_M / ((SIT_DOWN_START_MS - ENTRANCE_START_MS) / 1000);
+
+/** Walk クリップの 1 周期（s）。A2 が 2.0s で作った */
+export const WALK_CLIP_CYCLE_SEC = 2.0;
+/** 拡大率 1.0 のとき Walk の 1 周期で体が進む距離（m）。A2 が 0.42m/s × 2.0s で歩幅を合わせた */
+export const WALK_STRIDE_AT_UNIT_SCALE_M = 0.84;
+/** 今の拡大率での 1 周期の歩幅。足の振り幅は体と一緒に拡大されるので比例する */
+export const WALK_STRIDE_M = WALK_STRIDE_AT_UNIT_SCALE_M * GUEST_AVATAR_SCALE;
+
+/**
+ * Walk の再生速度（1 = クリップの速さ）。歩幅×この値÷周期 ＝ 進む速さ（WALK_SPEED_MPS）になる値で、足が床で滑らない。
+ * 拡大率 1.3 だと歩幅が 1.3 倍になるので、0.42m/s のままなら 1/1.3 倍の速さで再生する
+ */
+export const WALK_CLIP_RATE = (WALK_SPEED_MPS * WALK_CLIP_CYCLE_SEC) / WALK_STRIDE_M;
+
+/**
+ * 入場開始時の Walk の位相ずれ（s）。SitDown の始端は Walk の位相 0 と同じ姿勢なので、
+ * 歩き終わり（SIT_DOWN_START_MS）でちょうど周期の頭に着くよう、先頭をずらして始める。
+ * 入場開始のときは袖（画面外）にいるので、途中の位相から始まっても見えない
+ */
+export const WALK_PHASE_OFFSET_SEC = (() => {
+  const walkSec = (SIT_DOWN_START_MS - ENTRANCE_START_MS) / 1000;
+  const playedSec = walkSec * WALK_CLIP_RATE;
+  return Math.ceil(playedSec / WALK_CLIP_CYCLE_SEC) * WALK_CLIP_CYCLE_SEC - playedSec;
+})();
 
 /** 角（曲がり角）の前後でこの距離をかけて向きを変える */
 const CORNER_BLEND_M = 0.2;
@@ -208,7 +233,7 @@ export function guestEntranceAt(elapsedMs: number): GuestEntranceState {
       position: [x, ORIGIN_Y, z],
       yawRad: yawAtDistance(distanceM),
       clip: 'Walk',
-      clipTimeSec: walkSec,
+      clipTimeSec: WALK_PHASE_OFFSET_SEC + walkSec * WALK_CLIP_RATE,
       phase: 'walking',
     };
   }

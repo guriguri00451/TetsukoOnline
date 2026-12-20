@@ -23,6 +23,31 @@ export type TrackerCallback = (result: TrackerResult, video: HTMLVideoElement) =
 
 export type TrackerErrorCallback = (error: unknown) => void;
 
+type VisionFileset = Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>;
+
+function createLandmarkerWith(
+  fileset: VisionFileset,
+  delegate: 'GPU' | 'CPU',
+): Promise<FaceLandmarker> {
+  return FaceLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: FACE_LANDMARKER_MODEL_URL, delegate },
+    runningMode: 'VIDEO',
+    numFaces: 1,
+    outputFacialTransformationMatrixes: true,
+    outputFaceBlendshapes: true,
+  });
+}
+
+/** GPU で作れない端末（WebGL の制限・ドライバ）では CPU で作り直す。遅くなるが遊べなくなるよりよい */
+async function createLandmarker(fileset: VisionFileset): Promise<FaceLandmarker> {
+  try {
+    return await createLandmarkerWith(fileset, 'GPU');
+  } catch (gpuError) {
+    console.warn('Face Landmarker を GPU で作れなかったので CPU で作り直します', gpuError);
+    return createLandmarkerWith(fileset, 'CPU');
+  }
+}
+
 export class FaceTracker {
   private landmarker: FaceLandmarker | null = null;
   private frameCallbackHandle: number | null = null;
@@ -42,13 +67,7 @@ export class FaceTracker {
   async start(): Promise<void> {
     if (this.isRunning) return;
     const fileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_URL);
-    const landmarker = await FaceLandmarker.createFromOptions(fileset, {
-      baseOptions: { modelAssetPath: FACE_LANDMARKER_MODEL_URL, delegate: 'GPU' },
-      runningMode: 'VIDEO',
-      numFaces: 1,
-      outputFacialTransformationMatrixes: true,
-      outputFaceBlendshapes: true,
-    });
+    const landmarker = await createLandmarker(fileset);
     // await 中に stop() が呼ばれていたら、作ったものを捨てて終わる
     if (this.isStopRequested) {
       landmarker.close();

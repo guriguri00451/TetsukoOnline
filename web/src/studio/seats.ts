@@ -31,6 +31,15 @@ export const SEAT_LAYOUT = {
   guest: { position: [-0.97, 0.53, -0.71], yawRad: 0.5 },
 } as const satisfies Record<'host' | 'guest', SeatPlacement>;
 
+/**
+ * 徹子（司会）モデルの拡大率。原点が座面なので、座面を基準に上へ・横へ大きくなる。
+ * 顔メッシュ（FaceAnchor）も子なので一緒に拡大され、映像の顔とずれない
+ */
+export const HOST_AVATAR_SCALE = 1.3;
+
+/** ゲストの拡大率。司会と同じく座面基準で拡大する */
+export const GUEST_AVATAR_SCALE = 1.3;
+
 function createSeat(name: (typeof SEAT_NODE_NAMES)[number], placement: SeatPlacement): Group {
   const seat = new Group();
   seat.name = name;
@@ -81,8 +90,10 @@ export function seatAvatars(
   const seats = findSeatNodes(root);
   const host = createHostAvatar({ torsoColor: HOST_TORSO_COLOR });
   host.name = 'HostAvatar';
+  host.scale.multiplyScalar(HOST_AVATAR_SCALE);
   const guest = createGuestAvatar({ torsoColor: GUEST_TORSO_COLOR });
   guest.name = 'GuestAvatar';
+  guest.scale.multiplyScalar(GUEST_AVATAR_SCALE);
   seats.host.add(host);
   seats.guest.add(guest);
   return { host, guest };

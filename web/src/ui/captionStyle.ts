@@ -23,5 +23,5 @@ export const CAPTION_CELL_HEIGHT = 50;
 export const CAPTION_BAND_PADDING_X = 10;
 /** 縁取りは 1080p で 2px 相当 = プレーンでは 1px。両側に出るので線幅は 2 倍 */
 export const CAPTION_OUTLINE_PX = 1;
-/** 画面下端からの余白（高さの約 6%） */
-export const CAPTION_BOTTOM_MARGIN = 32;
+/** 画面下端からの余白（高さの約 2%） */
+export const CAPTION_BOTTOM_MARGIN = 10;
