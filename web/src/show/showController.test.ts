@@ -18,7 +18,7 @@ const topics: Topic[] = [
 ];
 const profile = { name: 'ゲスト', title: '肩書き', intro: '紹介' };
 const OPENING_START_MS = 7_000; // countdown 7s
-const TOPIC_START_MS = 67_000; // countdown 7s + opening 33s + greeting 27s
+const TOPIC_START_MS = 85_000; // countdown 7s + opening 33s + greeting 45s
 const CHOICE_MS = 10_000; // TOPIC_CHOICE_MS
 const LAST_START_MS = 177_000; // ending の開始
 const START = 1_000;
@@ -169,7 +169,7 @@ describe('host', () => {
       { type: 'skip-segment', nowMs: at(1_000) },
     ]);
     expect(sent(effects, 'show:segment').map((e) => e.type === 'send' && e.message)).toContainEqual(
-      expect.objectContaining({ index: 2, remainingMs: 27_000 }),
+      expect.objectContaining({ index: 2, remainingMs: 45_000 }),
     );
     expect(effects).toContainEqual({ type: 'stop-media' });
   });
