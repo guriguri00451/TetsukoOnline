@@ -29,8 +29,6 @@ export interface ShowOverlayState {
   label: string;
   remainingMs: number;
   role: Role;
-  /** 開発用スキップボタンを出すか */
-  canSkip: boolean;
   /** 未受信なら null */
   guestProfile: GuestProfile | null;
   /** 決まったお題の本文。お題トーク以外・選択中なら null */
@@ -53,7 +51,6 @@ export interface ShowOverlay {
   openingTitle: HTMLElement;
   topic: HTMLElement;
   topicText: HTMLElement;
-  skipButton: HTMLButtonElement;
   choices: HTMLElement;
   choicePrompt: HTMLElement;
   choiceList: HTMLElement;
@@ -92,7 +89,6 @@ export function getShowOverlay(): ShowOverlay {
     openingTitle: requireElement('show-opening-title'),
     topic: requireElement('show-topic'),
     topicText: requireElement('show-topic-text'),
-    skipButton: requireElement<HTMLButtonElement>('show-skip'),
     choices: requireElement('show-topic-choices'),
     choicePrompt: requireElement('show-choice-prompt'),
     choiceList: requireElement('show-choice-list'),
@@ -115,12 +111,6 @@ export function onTopicChoose(
   };
   overlay.choiceList.addEventListener('click', listener);
   return () => overlay.choiceList.removeEventListener('click', listener);
-}
-
-/** 開発用スキップボタンのコールバックを登録する。解除関数を返す */
-export function onSkipClick(overlay: ShowOverlay, callback: () => void): () => void {
-  overlay.skipButton.addEventListener('click', callback);
-  return () => overlay.skipButton.removeEventListener('click', callback);
 }
 
 function renderChoices(overlay: ShowOverlay, state: ShowOverlayState): void {
@@ -162,7 +152,6 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
   overlay.root.hidden = false;
   overlay.clock.textContent = formatRemaining(state.remainingMs);
   overlay.segment.textContent = state.label;
-  overlay.skipButton.hidden = !state.canSkip;
 
   const handFrame = state.cueHandFrame ?? null;
   overlay.cueHand.hidden = handFrame === null;

@@ -52,7 +52,7 @@ import {
   loadShowAssets,
   type ShowAssets,
 } from './app/showAssets';
-import { parseShowSpeed, ShowRunner, type ShowDebugInfo } from './app/showRunner';
+import { parseShowSpeed, ShowRunner } from './app/showRunner';
 import { ConsentFlow } from './app/consentFlow';
 import { ShowRecording } from './app/showRecording';
 import { concludeRecordedShow } from './app/showEnd';
@@ -71,7 +71,6 @@ import {
 import {
   getShowOverlay,
   hideShowOverlay,
-  onSkipClick,
   onTopicChoose,
   renderShowOverlay,
 } from './ui/showOverlay';
@@ -87,7 +86,6 @@ import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from '.
 import { createCallStage, type CallStage } from './app/callStage';
 import { parsePoseDelay } from './app/remotePose';
 import { MIC_CONSTRAINTS } from './net/peer';
-import { FpsCounter, formatDebugText, shouldShowDebug } from './ui/debugOverlay';
 import { showFatalError } from './ui/errorOverlay';
 import { DEFAULT_GUEST_LOOK, type GuestLook, type Role } from '@tetsuko/shared';
 import type { CameraCut } from './show/cameraDirector';
@@ -168,9 +166,6 @@ function setNotice(element: HTMLElement, text: string | null): void {
 async function main(): Promise<void> {
   const video = requireElement('camera', HTMLVideoElement);
   const canvas = requireElement('stage', HTMLCanvasElement);
-  const debugElement = requireElement('debug', HTMLPreElement);
-  const isDebugVisible = shouldShowDebug(import.meta.env.DEV, location.search);
-  debugElement.hidden = !isDebugVisible;
 
   const support = detectBrowserSupport({
     userAgent: navigator.userAgent,
@@ -302,10 +297,6 @@ async function main(): Promise<void> {
     const input = event.target;
     window.setTimeout(() => input.scrollIntoView({ block: 'center' }), KEYBOARD_SETTLE_MS);
   });
-  // タッチ端末には M キーが無いので、同じ切り替えをボタンからも呼べるようにする
-  requireElement('mirror-flip', HTMLButtonElement).addEventListener('click', () => {
-    toggleMirrorFlip(document.body);
-  });
 
   let target: HeadTarget = createRestTarget();
   let current: HeadTarget = createRestTarget();
@@ -313,21 +304,14 @@ async function main(): Promise<void> {
   let targetExpression: ExpressionWeights = LOST_EXPRESSION;
   let currentExpression: ExpressionWeights = LOST_EXPRESSION;
   let status: FaceStatus = 'LOST';
-  let yawDeg: number | null = null;
-  let pitchDeg: number | null = null;
-  const inferenceFps = new FpsCounter();
-  const renderFps = new FpsCounter();
 
   const handleTrackerResult: FaceTrackerCallback = (result, sourceVideo) => {
-    inferenceFps.tick(performance.now());
     if (result.kind === 'lost') {
       target = createLostTarget();
       targetExpression = LOST_EXPRESSION;
       // 再検出時に基準を取り直す（ロスト中の移動でアバターが跳ねないように）
       baseline = null;
       status = determineFaceStatus(false, false);
-      yawDeg = null;
-      pitchDeg = null;
       return;
     }
     const computed = computeHeadTarget(result.matrix, baseline);
@@ -335,8 +319,6 @@ async function main(): Promise<void> {
     // unwrap() の戻り値に関わらず、顔が見えている間は姿勢を更新する
     target = computed.target;
     targetExpression = result.expression;
-    yawDeg = computed.yawDeg;
-    pitchDeg = computed.pitchDeg;
     const isDrawn = unwrapper.unwrap(sourceVideo, result.landmarks, {
       yawDeg: computed.yawDeg,
       pitchDeg: computed.pitchDeg,
@@ -421,7 +403,6 @@ async function main(): Promise<void> {
 
   let lastFrameMs: number | null = null;
   const renderLoop = (nowMs: number): void => {
-    renderFps.tick(nowMs);
     // 初回フレームは前回時刻がないので 60Hz 相当として扱う（上限クランプは frameAlpha 側）
     const frameDtMs = lastFrameMs === null ? REFERENCE_FRAME_MS : nowMs - lastFrameMs;
     lastFrameMs = nowMs;
@@ -446,25 +427,6 @@ async function main(): Promise<void> {
       previewRect: activeCall ? null : toStageRect(mirrorFrame),
     });
     pipFrame.classList.toggle(PIP_VISIBLE_CLASS, isPictureInPictureVisible);
-    if (isDebugVisible) {
-      debugElement.textContent = formatDebugText({
-        inferenceFps: inferenceFps.fps,
-        renderFps: renderFps.fps,
-        yawDeg,
-        pitchDeg,
-        jawOpen: currentExpression.jawOpen,
-        mouthPucker: currentExpression.mouthPucker,
-        mouthSmile: currentExpression.mouthSmile,
-        jawDropCm: activeCall
-          ? stage.getLocalJawDropCm()
-          : (previewFaceMeshes[preview.getRole() === 'host' ? 0 : 1]?.getJawDropCm() ?? 0),
-        status,
-        isMirrored: document.body.classList.contains(FLIP_CLASS),
-        call: activeCall?.getDebugInfo(),
-        show: session?.getShowDebugInfo() ?? undefined,
-        record: session?.getRecordDebugInfo() ?? undefined,
-      });
-    }
     requestAnimationFrame(renderLoop);
   };
   requestAnimationFrame(renderLoop);
@@ -534,7 +496,6 @@ function createPreview(options: { avatars: Record<Role, Group>; lookEditor: Look
       isVisible = next;
       // 楽屋の鏡に映った自分に見せる（反転と鏡の枠は CSS）。番組・録画の映像には影響しない
       document.body.classList.toggle(MIRROR_CLASS, next);
-      requireElement('mirror-flip', HTMLButtonElement).hidden = !next;
       sync();
     },
   };
@@ -561,8 +522,6 @@ interface Session {
   getGuestProfile: () => GuestProfile | null;
   /** 毎フレーム呼ぶ。番組の時計を進め、司会は音量を読んで自動カメラへ渡す */
   tickShow: (nowMs: number) => void;
-  getShowDebugInfo: () => ShowDebugInfo | null;
-  getRecordDebugInfo: () => { consentStage: string; isRecording: boolean } | null;
   /** 録画中だけ返す。studio.renderFrame の onRecordFrame に渡す（縦画面では録画用の 16:9 を別に描くため） */
   getRecordFrameHandler: () => ((source: RecordSource) => void) | undefined;
   dispose: () => void;
@@ -767,7 +726,6 @@ function createSession(options: SessionOptions): Session {
       topics: assets.topics,
       random: Math.random,
       speed: showSpeed,
-      canSkip: import.meta.env.DEV,
       ownProfile: role === 'guest' ? guestProfile : null,
       outputs: {
         media: assets.media,
@@ -915,7 +873,6 @@ function createSession(options: SessionOptions): Session {
     endCall();
     showTop();
   });
-  onSkipClick(showOverlay, () => runner?.skipSegment(performance.now()));
   onTopicChoose(showOverlay, (topicId) => runner?.selectTopic(topicId, performance.now()));
   lobby.skipButton.addEventListener('click', () => call?.skip());
   // 自動再生ブロックの解除はユーザー操作の中でしか通らない。画面のどこをクリックしても再開する
@@ -940,11 +897,6 @@ function createSession(options: SessionOptions): Session {
       const { ownLevel, remoteLevel } = levelMonitor.read(call.getRemoteAudioStream());
       activeRunner.levels(ownLevel, remoteLevel, nowMs);
     },
-    getShowDebugInfo: () => runner?.getDebugInfo() ?? null,
-    getRecordDebugInfo: () =>
-      consent === null
-        ? null
-        : { consentStage: consent.stage, isRecording: recording?.isActive ?? false },
     getRecordFrameHandler: () => {
       const activeRecording = recording;
       if (!activeRecording?.isActive) return undefined;

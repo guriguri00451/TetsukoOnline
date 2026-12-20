@@ -41,14 +41,6 @@
   padding-left: var(--tetsuko-space-2);
   border-left: 1px solid var(--tetsuko-gold);
 }
-/* 右上は状態表示と録画インジケータが使うので、開発用ボタンは左上に置く */
-#show-skip {
-  position: absolute;
-  top: var(--tetsuko-space-2);
-  left: var(--tetsuko-space-2);
-  pointer-events: auto;
-}
-
 /* 秒読みのキュー出し。コマ撮りなので補間せず、background-position をコマ番号で切り替える */
 #show-cue-hand {
   position: absolute;

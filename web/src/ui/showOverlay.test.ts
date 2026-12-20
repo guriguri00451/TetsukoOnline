@@ -29,7 +29,6 @@ describe('名前テロップ', () => {
     label: 'オープニング',
     remainingMs: 1000,
     role: 'host',
-    canSkip: false,
     guestProfile: { name: 'たろう', title: '', intro: '' },
     topicText: null,
     topicChoices: [],
@@ -41,7 +40,6 @@ describe('名前テロップ', () => {
     document.body.innerHTML = `
       <div id="show" hidden>
         <span id="show-segment"></span><span id="show-clock"></span>
-        <button id="show-skip"></button>
         <div id="show-cue-hand" hidden></div>
         <div id="show-opening"><div id="show-opening-title"></div></div>
         <canvas id="show-caption-plane" hidden></canvas>

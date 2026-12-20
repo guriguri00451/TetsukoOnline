@@ -91,7 +91,6 @@ const baseState: ShowOverlayState = {
   label: 'お題トーク',
   remainingMs: 61_000,
   role: 'host',
-  canSkip: true,
   guestProfile: { name: '山田', title: '会社員', intro: 'カンペ本文' },
   topicText: null,
   topicChoices: [{ id: 'a', text: '選択肢A' }],

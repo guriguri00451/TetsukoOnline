@@ -20,13 +20,9 @@
     <video id="camera" playsinline muted></video>
     <video id="remote-video" playsinline muted autoplay></video>
     <audio id="remote-audio" autoplay></audio>
-    <pre id="debug"></pre>
     <div id="notice" hidden></div>
     <button id="audio-prompt" type="button" hidden>クリックで相手の声を再生</button>
     <div id="mirror" aria-hidden="true"></div>
-    <button id="mirror-flip" class="tk-button tk-button--secondary" type="button" hidden>
-      鏡像 切替
-    </button>
     <div id="lobby" class="lobby" hidden>
       <form id="lobby-form" class="tk-panel tk-panel--flat">
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>
@@ -106,7 +102,6 @@
         >
       </div>
       <div id="show-pip" aria-hidden="true"></div>
-      <button type="button" id="show-skip" hidden>次のパートへ（開発用）</button>
       <div id="show-cue-hand" hidden></div>
       <div id="show-opening">
         <div id="show-opening-title"></div>

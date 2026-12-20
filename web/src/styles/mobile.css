@@ -4,13 +4,6 @@
  * 縦持ちは既存の max-width: 960px の縦積みを土台にして、足りない分（番組画面・小窓）だけ下に書く。
  */
 
-#mirror-flip {
-  position: fixed;
-  right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
-  bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
-  z-index: 5;
-}
-
 @media (orientation: landscape) and (max-height: 500px) {
   /* ノッチ・ジェスチャーバーを避ける。画面全体を覆う層は padding で内側に寄せる */
   .entry-screen,
@@ -107,15 +100,11 @@
     max-height: none;
     padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
   }
-  body:has(#lobby-skip:not([hidden])) #look-editor,
-  body:has(#mirror-flip:not([hidden])) #look-editor {
+  body:has(#lobby-skip:not([hidden])) #look-editor {
     bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom) + 56px);
     max-height: none;
   }
   #look-editor .look-random {
-    min-height: 44px;
-  }
-  #mirror-flip {
     min-height: 44px;
   }
 
@@ -153,9 +142,6 @@
   #show-choice-list button {
     min-height: 44px;
     padding: var(--tetsuko-space-1) var(--tetsuko-space-2);
-  }
-  #show-skip {
-    min-height: 44px;
   }
   #record-indicator {
     right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
@@ -222,21 +208,11 @@
     width: calc(100% - 2 * var(--tetsuko-space-2));
   }
   #show-choice-list button,
-  #show-skip,
   #lobby-skip {
     min-height: 44px;
   }
   #lobby-skip {
     right: calc(var(--tetsuko-space-2) + env(safe-area-inset-right));
     bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
-  }
-}
-
-/* 縦持ちのスマホのトップ：鏡像切替は下の着せ替えシートと重なるので右上へ */
-@media (orientation: portrait) and (pointer: coarse) {
-  #mirror-flip {
-    top: calc(var(--tetsuko-space-2) + env(safe-area-inset-top));
-    bottom: auto;
-    min-height: 44px;
   }
 }
