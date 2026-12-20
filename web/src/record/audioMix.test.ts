@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createRecordingAudioMix } from './audioMix';
+import { BGM_GAIN, createRecordingAudioMix } from './audioMix';
 
 class FakeNode {
+  readonly gain = { value: 1 };
   readonly connected = new Set<unknown>();
   connect(target: unknown): void {
     this.connected.add(target);
@@ -37,6 +38,12 @@ function firstSource(sources: FakeNode[]): FakeNode {
 }
 
 describe('createRecordingAudioMix', () => {
+  it('lowers the BGM bus gain so voices are not buried', () => {
+    const { audioContext, bus } = setup();
+    createRecordingAudioMix(audioContext);
+    expect(bus.gain.value).toBe(BGM_GAIN);
+  });
+
   it('connects the BGM bus to both the speaker and the recording destination', () => {
     const { audioContext, speaker, recordingDestination, bus } = setup();
     createRecordingAudioMix(audioContext);

@@ -217,11 +217,14 @@ async function main(): Promise<void> {
   let unwrapper;
   try {
     // 席とステージは最初から作り、トップでは隠してカメラを 1 体用にする
+    // 縦構図はスマホ縦持ち用。PC はウィンドウの形で構図が変わると相手とズレるので横構図に固定する
+    const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
     studio = createStudioScene(canvas, {
       seated: true,
       createHostAvatar,
       createGuestAvatar: createSeatGuestAvatar,
       room,
+      allowPortrait: isTouchDevice,
     });
     unwrapper = new FaceUnwrapper();
   } catch (error) {

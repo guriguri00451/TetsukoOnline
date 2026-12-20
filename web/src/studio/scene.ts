@@ -64,6 +64,11 @@ export interface StudioSceneOptions {
   createGuestAvatar?: AvatarFactory;
   /** 部屋のモデル（loadRoom の結果）。seated: true のときだけ置く。トップのプレビュー（席を隠す間）は隠れる */
   room?: Object3D | null;
+  /**
+   * 画面が縦長のとき縦構図に切り替えるか。省略時は true。
+   * false なら画面の形にかかわらず横構図（PC で相手と同じ構図にするため）
+   */
+  allowPortrait?: boolean;
 }
 
 /** 描画バッファ上の矩形（px、左上原点。drawImage の切り抜きにそのまま使える） */
@@ -243,6 +248,7 @@ export function createStudioScene(
 
   let viewWidth = 1;
   let viewHeight = 1;
+  const allowPortrait = options.allowPortrait ?? true;
   let isPortrait = false;
   let areSeatsVisible = options.seated === true;
   let currentCut: CameraCut = 'wide';
@@ -371,7 +377,7 @@ export function createStudioScene(
     viewWidth = Math.max(width, 1);
     viewHeight = Math.max(height, 1);
     const wasPortrait = isPortrait;
-    isPortrait = viewHeight > viewWidth;
+    isPortrait = allowPortrait && viewHeight > viewWidth;
     // 録画の領域は縦画面でだけ要る。回転したら次のフレームを待たずに外す
     if (!isPortrait) hasRecordRegion = false;
     applyLayout();
