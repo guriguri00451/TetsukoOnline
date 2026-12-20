@@ -4,12 +4,16 @@ import {
   applyMatches,
   connect,
   createLobbyState,
+  diffSessionStatus,
+  diffSpectatorLinks,
   disconnect,
   forwardSignal,
   leave,
   listWaiting,
   queue,
   runMatching,
+  sessionStatus,
+  watch,
   type LobbyState,
   type Transition,
 } from './lobbyState';
@@ -76,8 +80,18 @@ describe('leave', () => {
   it('notifies the peer with peer-left and remembers the previous peer', () => {
     const left = leave(pairedState(), 'a');
     expect(left.outgoing).toEqual([{ to: 'b', message: { type: 'peer-left' } }]);
-    expect(left.state.get('a')).toEqual({ status: 'idle', lastPeerId: 'b' });
-    expect(left.state.get('b')).toEqual({ status: 'idle', lastPeerId: 'a' });
+    expect(left.state.get('a')).toEqual({
+      status: 'idle',
+      lastPeerId: 'b',
+      role: 'host',
+      session: null,
+    });
+    expect(left.state.get('b')).toEqual({
+      status: 'idle',
+      lastPeerId: 'a',
+      role: 'guest',
+      session: null,
+    });
   });
 
   it('notifies nobody when leaving from the queue', () => {
@@ -93,7 +107,12 @@ describe('disconnect', () => {
     const result = disconnect(pairedState(), 'a');
     expect(result.outgoing).toEqual([{ to: 'b', message: { type: 'peer-left' } }]);
     expect(result.state.has('a')).toBe(false);
-    expect(result.state.get('b')).toEqual({ status: 'idle', lastPeerId: 'a' });
+    expect(result.state.get('b')).toEqual({
+      status: 'idle',
+      lastPeerId: 'a',
+      role: 'guest',
+      session: null,
+    });
   });
 
   it('notifies nobody when a waiting connection disconnects', () => {
@@ -174,5 +193,100 @@ describe('queue with session', () => {
     state = queue(state, 'a', 'host', NOW, 's1').state;
     state = queue(state, 'b', 'guest', NOW).state;
     expect(runMatching(state, NOW, ICE).outgoing).toEqual([]);
+  });
+});
+
+describe('spectator', () => {
+  const SDP = { sdp: 'v=0' };
+
+  function sessionWithHost(): LobbyState {
+    let state = connected('host', 'guest', 'viewer');
+    state = queue(state, 'host', 'host', NOW, 's1').state;
+    state = queue(state, 'guest', 'guest', NOW, 's1').state;
+    return watch(state, 'viewer', 's1').state;
+  }
+
+  it('rejects a second spectator in the same session with session-spectator-taken', () => {
+    const state = watch(connected('a', 'b'), 'a', 's1').state;
+    expect(watch(state, 'b', 's1').outgoing).toEqual([
+      { to: 'b', message: { type: 'error', code: 'session-spectator-taken' } },
+    ]);
+  });
+
+  it('allows one spectator per session', () => {
+    const state = watch(connected('a', 'b'), 'a', 's1').state;
+    expect(watch(state, 'b', 's2').outgoing).toEqual([]);
+  });
+
+  it('rejects watch from a connection that already queued', () => {
+    const state = queue(connected('a'), 'a', 'host', NOW, 's1').state;
+    expect(watch(state, 'a', 's1').outgoing).toEqual([invalid('a')]);
+  });
+
+  it('forwards a spectator signal to the session host marked as from spectator', () => {
+    const result = forwardSignal(sessionWithHost(), 'viewer', SDP);
+    expect(result.outgoing).toEqual([
+      { to: 'host', message: { type: 'signal', payload: SDP, from: 'spectator' } },
+    ]);
+  });
+
+  it('forwards a host signal addressed to the spectator without a from field', () => {
+    const result = forwardSignal(sessionWithHost(), 'host', SDP, 'spectator');
+    expect(result.outgoing).toEqual([{ to: 'viewer', message: { type: 'signal', payload: SDP } }]);
+  });
+
+  it('keeps forwarding a host signal to the guest when no target is given', () => {
+    const state = runMatching(sessionWithHost(), NOW, ICE).state;
+    expect(forwardSignal(state, 'host', SDP).outgoing).toEqual([
+      { to: 'guest', message: { type: 'signal', payload: SDP } },
+    ]);
+  });
+
+  it('drops a spectator signal while the session has no host', () => {
+    const state = watch(connected('viewer'), 'viewer', 's1').state;
+    expect(forwardSignal(state, 'viewer', SDP).outgoing).toEqual([]);
+  });
+
+  it('reports seat status per role', () => {
+    const matched = runMatching(sessionWithHost(), NOW, ICE).state;
+    expect(sessionStatus(sessionWithHost(), 's1')).toEqual({ host: 'waiting', guest: 'waiting' });
+    expect(sessionStatus(matched, 's1')).toEqual({ host: 'paired', guest: 'paired' });
+    expect(sessionStatus(matched, 'other')).toEqual({ host: 'absent', guest: 'absent' });
+  });
+
+  it('sends session-status to the spectator when the pair forms and not when nothing changed', () => {
+    const before = sessionWithHost();
+    const after = runMatching(before, NOW, ICE).state;
+    expect(diffSessionStatus(before, after)).toEqual([
+      { to: 'viewer', message: { type: 'session-status', host: 'paired', guest: 'paired' } },
+    ]);
+    expect(diffSessionStatus(after, after)).toEqual([]);
+  });
+
+  it('keeps the host-spectator link while the host is idle between shows', () => {
+    const paired = runMatching(sessionWithHost(), NOW, ICE).state;
+    const afterPeerLeft = leave(paired, 'guest').state;
+    const { created, removed } = diffSpectatorLinks(paired, afterPeerLeft);
+    expect([created, removed]).toEqual([[], []]);
+  });
+
+  it('creates a link when the host queues after the spectator and removes it when the spectator leaves', () => {
+    let state = connected('host', 'viewer');
+    state = watch(state, 'viewer', 's1').state;
+    const queued = queue(state, 'host', 'host', NOW, 's1').state;
+    expect(diffSpectatorLinks(state, queued).created).toEqual([
+      { hostId: 'host', spectatorId: 'viewer' },
+    ]);
+    const gone = disconnect(queued, 'viewer').state;
+    expect(diffSpectatorLinks(queued, gone).removed).toEqual([
+      { hostId: 'host', spectatorId: 'viewer' },
+    ]);
+  });
+
+  it('does not affect the pair when the spectator disconnects', () => {
+    const paired = runMatching(sessionWithHost(), NOW, ICE).state;
+    const result = disconnect(paired, 'viewer');
+    expect(result.outgoing).toEqual([]);
+    expect(sessionStatus(result.state, 's1')).toEqual({ host: 'paired', guest: 'paired' });
   });
 });

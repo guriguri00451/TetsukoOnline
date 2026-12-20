@@ -1,0 +1,35 @@
+/* 観戦者モード（?watch）。PC の大画面に司会スマホの番組画面をそのまま映す */
+#spectator {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tetsuko-black);
+}
+#spectator[hidden] {
+  display: none;
+}
+#spectator-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#spectator-video[hidden] {
+  display: none;
+}
+#spectator-status {
+  margin: 0;
+  color: var(--tetsuko-cream);
+  font-family: var(--tetsuko-font-title);
+  font-size: 48px;
+}
+#spectator-status[hidden] {
+  display: none;
+}
+#spectator-mute {
+  position: absolute;
+  right: var(--tetsuko-space-3);
+  bottom: var(--tetsuko-space-3);
+}

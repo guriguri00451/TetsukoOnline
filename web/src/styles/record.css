@@ -101,3 +101,20 @@
   color: var(--tetsuko-red);
   font-weight: 700;
 }
+
+/* 観戦者が司会スマホにつながっている間の小さなバッジ（録画表示の邪魔にならない右上） */
+#spectator-badge {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + var(--tetsuko-space-2));
+  right: calc(env(safe-area-inset-right, 0px) + var(--tetsuko-space-2));
+  z-index: 5;
+  padding: 2px var(--tetsuko-space-2);
+  border-radius: var(--tetsuko-radius);
+  background: var(--tetsuko-glass);
+  color: var(--tetsuko-ink);
+  font-size: 12px;
+  pointer-events: none;
+}
+#spectator-badge[hidden] {
+  display: none;
+}
