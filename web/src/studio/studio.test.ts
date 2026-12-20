@@ -617,6 +617,21 @@ describe('portrait layout', () => {
     );
   });
 
+  it('keeps the landscape cut on a tall window when allowPortrait is false (PC)', () => {
+    const studio = createStudioScene({} as HTMLCanvasElement, {
+      seated: true,
+      allowPortrait: false,
+    });
+    studio.setCameraCut('guest');
+
+    studio.resize(...PORTRAIT);
+
+    expect(studio.isPortrait()).toBe(false);
+    expect(studio.camera.position.distanceTo(nodePosition(studio, 'guest', false))).toBeLessThan(
+      1e-6,
+    );
+  });
+
   it('goes back to the landscape cut after rotating back', () => {
     const studio = createStudio();
     studio.setCameraCut('host');

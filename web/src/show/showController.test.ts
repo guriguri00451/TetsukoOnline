@@ -193,6 +193,29 @@ describe('host', () => {
     expect(effects.filter((e) => e.type === 'finished')).toHaveLength(1);
   });
 
+  it('host resends the current cut periodically so a guest that missed it recovers', () => {
+    const { effects } = run(host(), [
+      { type: 'start', nowMs: START },
+      { type: 'levels', hostLevel: 0.5, guestLevel: 0, nowMs: at(0) },
+      { type: 'levels', hostLevel: 0.5, guestLevel: 0, nowMs: at(1_000) },
+      { type: 'tick', nowMs: at(1_500) },
+      { type: 'tick', nowMs: at(2_100) },
+    ]);
+    const cameras = sent(effects, 'camera').map((e) => (e.type === 'send' ? e.message : null));
+    expect(cameras).toEqual([
+      { type: 'camera', cut: 'host', sentAt: at(1_000) },
+      { type: 'camera', cut: 'host', sentAt: at(2_100) },
+    ]);
+  });
+
+  it('host does not resend the camera before the interval elapses', () => {
+    const { effects } = run(host(), [
+      { type: 'start', nowMs: START },
+      { type: 'tick', nowMs: at(500) },
+    ]);
+    expect(sent(effects, 'camera')).toHaveLength(0);
+  });
+
   it('levels produce set-camera and camera send', () => {
     const { effects } = run(host(), [
       { type: 'start', nowMs: START },
