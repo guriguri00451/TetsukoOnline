@@ -19,6 +19,21 @@
     <div id="spectator" hidden>
       <video id="spectator-video" playsinline autoplay muted hidden></video>
       <p id="spectator-status"></p>
+      <div id="spectator-qr" hidden>
+        <p id="spectator-qr-lead">スマホで読み取って参加してください</p>
+        <div id="spectator-qr-seats">
+          <section id="spectator-qr-host" class="spectator-qr-seat">
+            <h2>司会（徹子）で参加</h2>
+            <canvas aria-label="司会用の参加 QR コード"></canvas>
+            <p class="spectator-qr-joined">参加済み</p>
+          </section>
+          <section id="spectator-qr-guest" class="spectator-qr-seat">
+            <h2>ゲストで参加</h2>
+            <canvas aria-label="ゲスト用の参加 QR コード"></canvas>
+            <p class="spectator-qr-joined">参加済み</p>
+          </section>
+        </div>
+      </div>
       <button
         id="spectator-mute"
         class="tk-button tk-button--secondary"

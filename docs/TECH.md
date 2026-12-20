@@ -93,6 +93,7 @@ MediaPipe の `canonical_face_model.obj`（468 頂点、UV 付き、三角形イ
   - シグナリング：クライアントの `signal` に宛先 `to: 'spectator'`（司会→観戦者）、サーバの `signal` に送信元 `from: 'spectator'`（観戦者→司会）。観戦者の `signal` は常にセッションの司会へ届く。司会には `spectator-joined` / `spectator-left`（`iceServers` つき）、観戦者には `watching`（`iceServers`）と `session-status`（司会・ゲストが `absent` / `waiting` / `paired` のどれか）を送る
   - 観戦者がいる間だけ司会は合成 canvas を描く（録画の同意とは独立）。映像は 30fps・最大 2.5Mbps（`web/src/net/spectatorSender.ts` の定数。司会スマホの描画がカクつく／粗いときはここで調整する）
   - 観戦画面は既定ミュート（スマホのマイクを PC のスピーカーが拾ってエコーになるのを避ける）。番組中（司会・ゲストとも `paired`）だけ映し、それ以外は「待機中」。回線が切れたら自動でつなぎ直す
+- **参加 QR（観戦画面）**：観戦の待機画面に司会用・ゲスト用の QR（`<origin>/?session=<id>&role=host|guest`）を出す。QR は `qrcode` でブラウザ内生成し、外部 API にセッション ID を送らない。`?role=` 付きで開くとトップの役割選択を飛ばす（司会はそのまま待機、ゲストはプロフィール入力から。不正値は無視）。片方が待機に入ると `session-status` でその QR を「参加済み」にし、番組中（両者 `paired`）は QR を隠す
 - 組はサーバが `matched` で通知し、相手が抜けると `peer-left` が来る（クライアントは自動で `queue` を送り直す）
 - TURN の認証情報は Worker が Cloudflare TURN の API で**マッチ成立のたびに短命のものを発行**し、`matched` メッセージに `iceServers` として載せる。API トークンは `wrangler secret` に置く
 

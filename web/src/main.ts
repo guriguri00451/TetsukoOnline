@@ -48,7 +48,9 @@ import {
 } from './studio';
 import { startCall, type Call, type CallOptions } from './app/call';
 import { SPECTATOR_CAPTURE_FPS } from './net/spectatorSender';
-import { isWatchMode, parseSessionParam } from './net/sessionParam';
+import { isWatchMode, parseRoleParam, parseSessionParam } from './net/sessionParam';
+import QRCode from 'qrcode';
+import { mountQrPanel } from './spectator/qrPanel';
 import { startSpectator } from './spectator/spectatorClient';
 import {
   createAudioLevelReaderFactory,
@@ -118,6 +120,8 @@ const KEYBOARD_SETTLE_MS = 300;
 // 遅い回線の初回（wasm 約 10MB＋モデル）でも終わる長さ。これを超えたら止まっていると見なして理由を出す
 const TRACKER_START_TIMEOUT_MS = 60_000;
 const RECORD_NOTICE_MS = 6000;
+// 画面では 240px で表示する QR を、拡大してもにじまないよう倍の解像度で描く
+const QR_PIXEL_SIZE = 480;
 
 type FaceTrackerCallback = ConstructorParameters<typeof FaceTracker>[1];
 
@@ -183,12 +187,35 @@ function startWatchMode(): void {
     );
     return;
   }
-  startSpectator(sessionParam.session, {
+  const spectator = startSpectator(sessionParam.session, {
     root: requireElement('spectator', HTMLElement),
     video: requireElement('spectator-video', HTMLVideoElement),
     status: requireElement('spectator-status', HTMLElement),
     muteButton: requireElement('spectator-mute', HTMLButtonElement),
   });
+  const qrPanel = mountQrPanel(
+    {
+      root: requireElement('spectator-qr', HTMLElement),
+      seats: {
+        host: requireElement('spectator-qr-host', HTMLElement),
+        guest: requireElement('spectator-qr-guest', HTMLElement),
+      },
+    },
+    window.location.origin,
+    sessionParam.session,
+    // 外部の QR 生成 API には URL（＝セッション ID）を送らず、ブラウザ内で描く
+    (qrCanvas, text) => {
+      void QRCode.toCanvas(qrCanvas, text, { width: QR_PIXEL_SIZE, margin: 0 }).catch(
+        (error: unknown) =>
+          showFatalError(
+            requireElement('error', HTMLElement),
+            'QR コードを作れませんでした',
+            error,
+          ),
+      );
+    },
+  );
+  spectator.onStatusChange((status) => qrPanel.update(status));
 }
 
 async function main(): Promise<void> {
@@ -1002,6 +1029,16 @@ function createSession(options: SessionOptions): Session {
   const resync = (): void => {
     syncLobbyForm(lobby, isStarting, options.preview.getRole());
   };
+  // ?role=host|guest：トップの役割選択を飛ばす。ゲストはプロフィール入力から、司会はそのまま待機へ。
+  // 待機に入る操作は、入口の「はじめる」を押した直後（ユーザー操作の延長）なので音声の自動再生も通る
+  const applyPresetRole = (): void => {
+    const presetRole = parseRoleParam(window.location.search);
+    if (presetRole === null) return;
+    options.preview.select(presetRole);
+    lobby.roleTabs.hidden = true;
+    resync();
+    if (presetRole === 'host') lobby.form.requestSubmit();
+  };
   lobby.form.addEventListener('input', resync);
   // タブの click ハンドラ（createPreview 側）が先に走って役割が更新された後に拾う
   lobby.roleTabs.addEventListener('click', resync);
@@ -1019,6 +1056,7 @@ function createSession(options: SessionOptions): Session {
   });
 
   showTop();
+  applyPresetRole();
   return {
     getCall: () => call,
     getGuestProfile: () => guestProfile,
