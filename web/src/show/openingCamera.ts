@@ -1,4 +1,4 @@
-import { type CameraKeyframe } from '../studio/cameraPath';
+import { type CameraKeyframe, type CameraPose } from '../studio/cameraPath';
 import { WIDE_SHOT } from '../studio/wide';
 import { ENTRANCE_START_MS, SEATED_MS, SIT_DOWN_START_MS } from './guestEntrance';
 
@@ -22,7 +22,7 @@ export const GUEST_CLOSE_UP = {
 } as const;
 
 /** 歩く間にゲストの胴が画面に収まる注視点の高さ。原点は座面（y=0.53）で、胴・頭はその上 */
-const TRACK_TARGET_Y = 0.95;
+const TRACK_TARGET_Y = 0.8;
 /** 追う間のカメラの高さと、テーブルより手前（z≥3）に引いた距離。近づくとゲストが画角から外れやすい */
 const DOLLY_Y = 1.4;
 
@@ -82,3 +82,30 @@ export const OPENING_CAMERA_PATH: readonly CameraKeyframe[] = [
 export function isOpeningCameraActive(elapsedMs: number): boolean {
   return elapsedMs < SEATED_MS;
 }
+
+/**
+ * 縦画面の画面表示用に、横用のパスを引きに直す。録画は横のままなので録画には使わない。
+ * 縦長の画面は横の画角が 34°（横画面の 16:9 では約 51°）しかなく、横用のパスのままだと歩くゲストが横に外れる。
+ * 注視点はそのまま、カメラを注視点から遠ざけて同じ横幅が映るようにする。
+ * 始点・終点は縦用の固定カット（引き・ゲストの寄り）に差し替える。終端で固定カットへ戻るときに画が飛ばない
+ */
+export function toPortraitPath(
+  landscape: readonly CameraKeyframe[],
+  portraitCuts: { wide: CameraPose; guest: CameraPose },
+  pullBack: number = PORTRAIT_PULL_BACK,
+): CameraKeyframe[] {
+  const lastIndex = landscape.length - 1;
+  return landscape.map((keyframe, index) => {
+    if (index === 0) return { ...keyframe, ...portraitCuts.wide };
+    if (index === lastIndex) return { ...keyframe, ...portraitCuts.guest };
+    const [px, py, pz] = keyframe.position;
+    const [tx, ty, tz] = keyframe.target;
+    return {
+      ...keyframe,
+      position: [tx + (px - tx) * pullBack, ty + (py - ty) * pullBack, tz + (pz - tz) * pullBack],
+    };
+  });
+}
+
+/** 横の画角 51°（16:9・縦 fov 30°）と縦画面の 34° の tan の比 */
+export const PORTRAIT_PULL_BACK = 1.3;

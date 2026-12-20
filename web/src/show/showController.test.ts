@@ -17,9 +17,10 @@ const topics: Topic[] = [
   { id: 'e', text: 'E' },
 ];
 const profile = { name: 'ゲスト', title: '肩書き', intro: '紹介' };
-const TOPIC_START_MS = 60_000; // opening 33s + greeting 27s
+const OPENING_START_MS = 7_000; // countdown 7s
+const TOPIC_START_MS = 67_000; // countdown 7s + opening 33s + greeting 27s
 const CHOICE_MS = 10_000; // TOPIC_CHOICE_MS
-const LAST_START_MS = 170_000; // ending の開始
+const LAST_START_MS = 177_000; // ending の開始
 const START = 1_000;
 
 function host(): ShowState {
@@ -50,15 +51,23 @@ const peer = (message: PeerMessage, nowMs = START): ShowEvent => ({
 });
 
 describe('host', () => {
-  it('start sends show:segment(0) and plays opening', () => {
+  it('start sends show:segment(0) for the countdown and plays no BGM', () => {
     const { effects } = run(host(), [{ type: 'start', nowMs: START }]);
     expect(effects).toEqual([
       {
         type: 'send',
-        message: { type: 'show:segment', index: 0, remainingMs: 33_000, sentAt: START },
+        message: { type: 'show:segment', index: 0, remainingMs: 7_000, sentAt: START },
       },
-      { type: 'play-media', key: 'opening' },
+      { type: 'stop-media' },
     ]);
+  });
+
+  it('plays opening when the countdown ends', () => {
+    const { effects } = run(host(), [
+      { type: 'start', nowMs: START },
+      { type: 'tick', nowMs: at(OPENING_START_MS) },
+    ]);
+    expect(effects).toContainEqual({ type: 'play-media', key: 'opening' });
   });
 
   it('sends show:segment only once per segment', () => {
@@ -73,7 +82,7 @@ describe('host', () => {
   it('sends the next show:segment when the segment changes', () => {
     const { effects } = run(host(), [
       { type: 'start', nowMs: START },
-      { type: 'tick', nowMs: at(33_000) },
+      { type: 'tick', nowMs: at(OPENING_START_MS) },
     ]);
     expect(sent(effects, 'show:segment')).toHaveLength(2);
   });
@@ -157,9 +166,10 @@ describe('host', () => {
     const { effects } = run(host(), [
       { type: 'start', nowMs: START },
       { type: 'skip-segment', nowMs: at(1_000) },
+      { type: 'skip-segment', nowMs: at(1_000) },
     ]);
     expect(sent(effects, 'show:segment').map((e) => e.type === 'send' && e.message)).toContainEqual(
-      expect.objectContaining({ index: 1, remainingMs: 27_000 }),
+      expect.objectContaining({ index: 2, remainingMs: 27_000 }),
     );
     expect(effects).toContainEqual({ type: 'stop-media' });
   });
@@ -167,6 +177,7 @@ describe('host', () => {
   it('skip-segment from the greeting reaches the topic choices', () => {
     const { effects } = run(host(), [
       { type: 'start', nowMs: START },
+      { type: 'skip-segment', nowMs: at(1_000) },
       { type: 'skip-segment', nowMs: at(1_000) },
       { type: 'skip-segment', nowMs: at(1_000) },
     ]);
@@ -213,8 +224,8 @@ describe('host', () => {
   it('emits finished exactly once after the last segment', () => {
     const { effects } = run(host(), [
       { type: 'start', nowMs: START },
-      { type: 'tick', nowMs: at(180_000) },
-      { type: 'tick', nowMs: at(181_000) },
+      { type: 'tick', nowMs: at(187_000) },
+      { type: 'tick', nowMs: at(188_000) },
     ]);
     expect(effects.filter((e) => e.type === 'finished')).toHaveLength(1);
   });
@@ -222,9 +233,9 @@ describe('host', () => {
   it('ignores tick after finished', () => {
     const finished = run(host(), [
       { type: 'start', nowMs: START },
-      { type: 'tick', nowMs: at(180_000) },
+      { type: 'tick', nowMs: at(187_000) },
     ]).state;
-    expect(run(finished, [{ type: 'tick', nowMs: at(182_000) }]).effects).toEqual([]);
+    expect(run(finished, [{ type: 'tick', nowMs: at(189_000) }]).effects).toEqual([]);
   });
 });
 
@@ -237,9 +248,10 @@ describe('guest', () => {
   it('plays media only when the received index changes', () => {
     const { effects } = run(guest(), [
       { type: 'start', nowMs: START },
-      peer({ type: 'show:segment', index: 0, remainingMs: 33_000, sentAt: 0 }),
-      peer({ type: 'show:segment', index: 0, remainingMs: 24_000, sentAt: 0 }),
-      peer({ type: 'show:segment', index: 4, remainingMs: 10_000, sentAt: 0 }),
+      peer({ type: 'show:segment', index: 0, remainingMs: 7_000, sentAt: 0 }),
+      peer({ type: 'show:segment', index: 1, remainingMs: 33_000, sentAt: 0 }),
+      peer({ type: 'show:segment', index: 1, remainingMs: 24_000, sentAt: 0 }),
+      peer({ type: 'show:segment', index: 5, remainingMs: 10_000, sentAt: 0 }),
     ]);
     expect(effects.filter((e) => e.type === 'play-media')).toEqual([
       { type: 'play-media', key: 'opening' },
@@ -278,7 +290,7 @@ describe('guest', () => {
   it('emits finished when the last segment reaches 0', () => {
     const { effects } = run(guest(), [
       { type: 'start', nowMs: START },
-      peer({ type: 'show:segment', index: 4, remainingMs: 10_000, sentAt: 0 }, at(LAST_START_MS)),
+      peer({ type: 'show:segment', index: 5, remainingMs: 10_000, sentAt: 0 }, at(LAST_START_MS)),
       { type: 'tick', nowMs: at(LAST_START_MS + 10_000) },
     ]);
     expect(effects.filter((e) => e.type === 'finished')).toHaveLength(1);

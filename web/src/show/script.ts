@@ -21,34 +21,54 @@ export const CAPTION_MAX_ROWS = 2;
 /** 行頭に来てはいけない文字。直前の行に押し込む（禁則処理の最小版） */
 const NO_LINE_START = new Set(['、', '。', '，', '．', '」', '』', '）', '！', '？', 'ー']);
 
-/**
- * オープニングの台本（仮）。司会はこの字幕をカンペとして読む（読み上げはしない）。
- * introText が null（ゲスト情報を未受信）のときは紹介の行ごと出さない。
- */
-export function buildOpeningScript(introText: string | null): ScriptLine[] {
-  const lines: ScriptLine[] = [
-    {
-      speaker: 'narration',
-      text: '本日も、素敵なゲストをお迎えします。',
-      startMs: 1_500,
-      endMs: 5_000,
-    },
-    {
-      speaker: 'host',
-      text: 'みなさん、こんにちは。徹子です。',
-      startMs: 5_500,
-      endMs: 10_000,
-    },
-  ];
-  if (introText !== null && introText.trim() !== '') {
-    lines.push({
-      speaker: 'host',
-      text: introText.trim(),
-      startMs: 10_500,
-      endMs: 31_500,
-    });
+/** 読む速さ（文字/秒）。台本の行の長さはこれと文字数から決める */
+const READING_CHARS_PER_SECOND = 6;
+const READING_PADDING_MS = 600;
+const LINE_GAP_MS = 400;
+const SCRIPT_START_MS = 1_000;
+
+export interface ScriptProfile {
+  name: string;
+  title: string;
+  intro: string;
+}
+
+/** 読み終わるのに足りる時間。字幕はこの長さだけ出して消す */
+export function readingDurationMs(text: string): number {
+  return (
+    Math.ceil((Array.from(text).length / READING_CHARS_PER_SECOND) * 1000) + READING_PADDING_MS
+  );
+}
+
+/** 行を順番に並べ、各行の長さを文字数から決める */
+function sequenceLines(entries: readonly { speaker: Speaker; text: string }[]): ScriptLine[] {
+  const lines: ScriptLine[] = [];
+  let cursorMs = SCRIPT_START_MS;
+  for (const { speaker, text } of entries) {
+    const endMs = cursorMs + readingDurationMs(text);
+    lines.push({ speaker, text, startMs: cursorMs, endMs });
+    cursorMs = endMs + LINE_GAP_MS;
   }
   return lines;
+}
+
+/**
+ * オープニングの台本。司会はこの字幕をカンペとして読む（読み上げはしない）。
+ * ゲスト情報を未受信（null）の間は、情報がなくても読める最初の 1 行だけ出す。
+ */
+export function buildOpeningScript(profile: ScriptProfile | null): ScriptLine[] {
+  const entries: { speaker: Speaker; text: string }[] = [
+    { speaker: 'host', text: 'みなさん、こんにちは。徹子です。' },
+  ];
+  if (profile) {
+    const name = profile.name.trim();
+    entries.push(
+      { speaker: 'host', text: `今日のお客様は、${profile.title.trim()}の${name}さんです。` },
+      { speaker: 'host', text: `${name}さんは、${profile.intro.trim()}だそうです。` },
+      { speaker: 'host', text: 'どんなお話が聞けるのか、楽しみですね。' },
+    );
+  }
+  return sequenceLines(entries);
 }
 
 /** 1 つの文を charsPerRow ごとの行に割る。文の頭では必ず改行する */

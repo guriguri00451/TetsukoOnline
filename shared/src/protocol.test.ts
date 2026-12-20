@@ -297,6 +297,8 @@ describe('show messages in parsePeerMessage', () => {
     ['empty id in topicIds', { ...choices, topicIds: ['a', ''] }],
     ['unknown field on choices', { ...choices, extra: 1 }],
     ['empty name', { ...profile, name: '' }],
+    ['empty title', { ...profile, title: '' }],
+    ['empty intro', { ...profile, intro: '' }],
     ['21-char name', { ...profile, name: 'a'.repeat(GUEST_NAME_MAX_LENGTH + 1) }],
     ['21-char title', { ...profile, title: 'a'.repeat(GUEST_TITLE_MAX_LENGTH + 1) }],
     ['61-char intro', { ...profile, intro: 'a'.repeat(GUEST_INTRO_MAX_LENGTH + 1) }],
@@ -312,10 +314,8 @@ describe('show messages in parsePeerMessage', () => {
     expect(peerMessageSchema.safeParse({ ...segment, remainingMs: Infinity }).success).toBe(false);
   });
 
-  it('accepts 20 emoji as name and 0-length title and intro', () => {
-    expect(ok({ ...profile, name: '😀'.repeat(GUEST_NAME_MAX_LENGTH), title: '', intro: '' })).toBe(
-      true,
-    );
+  it('accepts 20 emoji as name', () => {
+    expect(ok({ ...profile, name: '😀'.repeat(GUEST_NAME_MAX_LENGTH) })).toBe(true);
   });
 
   it('rejects 21 emoji as name', () => {

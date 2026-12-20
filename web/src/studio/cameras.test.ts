@@ -1,6 +1,11 @@
 import { type Object3D, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { createCameraNodes, findCameraNodes, retargetGuestCamera } from './cameras';
+import {
+  createCameraNodes,
+  findCameraNodes,
+  findPortraitCameraNodes,
+  retargetGuestCamera,
+} from './cameras';
 
 const HOST_FACE = new Vector3(2, 1.5, -0.5);
 const GUEST_FACE = new Vector3(-2, 1.5, -0.7);
@@ -27,5 +32,17 @@ describe('retargetGuestCamera', () => {
     retargetGuestCamera(rig, GUEST_FACE.clone().setY(1.9));
 
     expect([snapshot(wide), snapshot(host)]).toEqual(before);
+  });
+});
+
+describe('portrait camera nodes', () => {
+  it('aims the portrait CamGuest at the new face position too', () => {
+    const rig = createCameraNodes({ host: HOST_FACE, guest: GUEST_FACE });
+    const movedFace = GUEST_FACE.clone().setY(1.9);
+
+    retargetGuestCamera(rig, movedFace);
+
+    const { guest } = findPortraitCameraNodes(rig);
+    expect(guest.position.y).toBeCloseTo(1.9);
   });
 });

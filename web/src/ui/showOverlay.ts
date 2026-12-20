@@ -1,6 +1,7 @@
 import type { PeerMessage, Role } from '@tetsuko/shared';
 import { createCaptionPlane, type CaptionPlane } from './captionPlane';
 import type { Caption } from '../show/script';
+import { HAND_FRAME_COUNT } from '../show/countdown';
 import type { SegmentKind } from '../show/timeline';
 
 export const SHOW_TITLE = '徹子の部屋オンライン';
@@ -39,15 +40,17 @@ export interface ShowOverlayState {
   choiceRemainingMs: number;
   /** いま出す字幕。台本のない区間は null */
   caption: Caption | null;
+  /** 秒読みの手のコマ番号。出さないときは null・省略 */
+  cueHandFrame?: number | null;
 }
 
 export interface ShowOverlay {
   root: HTMLElement;
   clock: HTMLElement;
   segment: HTMLElement;
+  cueHand: HTMLElement;
   opening: HTMLElement;
   openingTitle: HTMLElement;
-  nameTelop: HTMLElement;
   topic: HTMLElement;
   topicText: HTMLElement;
   skipButton: HTMLButtonElement;
@@ -72,25 +75,6 @@ export function formatRemaining(remainingMs: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-export const CUE_WAITING_TEXT = 'ゲスト情報を受信中…';
-
-/** 司会が読み上げるカンペ。空欄の項目は文から省く */
-export function buildCueText(profile: GuestProfile | null): string {
-  if (!profile) return CUE_WAITING_TEXT;
-  const name = profile.name.trim();
-  const title = profile.title.trim();
-  const intro = profile.intro.trim();
-  const guest = title ? `${title}の${name}` : name;
-  // 司会がゲストの代理で読むので、紹介は「〜だそうです」と繋がる前提。空なら語尾ごと省く
-  return intro ? `${guest}です。${intro}だそうです。` : `${guest}です。`;
-}
-
-/** 名前テロップの文言。文言の組み立てはここ 1 か所（呼び名は textContent で入れること） */
-export function buildNameTelopText(profile: GuestProfile | null): string {
-  const name = profile?.name.trim() ?? '';
-  return name ? `今日のお客様は ${name}さん` : '';
-}
-
 function requireElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
   if (!element) throw new Error(`#${id} が index.html に見つかりません`);
@@ -103,9 +87,9 @@ export function getShowOverlay(): ShowOverlay {
     root: requireElement('show'),
     clock: requireElement('show-clock'),
     segment: requireElement('show-segment'),
+    cueHand: requireElement('show-cue-hand'),
     opening: requireElement('show-opening'),
     openingTitle: requireElement('show-opening-title'),
-    nameTelop: requireElement('show-name'),
     topic: requireElement('show-topic'),
     topicText: requireElement('show-topic-text'),
     skipButton: requireElement<HTMLButtonElement>('show-skip'),
@@ -180,15 +164,18 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
   overlay.segment.textContent = state.label;
   overlay.skipButton.hidden = !state.canSkip;
 
+  const handFrame = state.cueHandFrame ?? null;
+  overlay.cueHand.hidden = handFrame === null;
+  if (handFrame !== null) {
+    overlay.cueHand.style.setProperty('--cue-hand-frame', String(handFrame));
+    overlay.cueHand.style.setProperty('--cue-hand-frame-count', String(HAND_FRAME_COUNT));
+  }
+
   overlay.opening.hidden = state.kind !== 'opening';
   // 毎フレーム呼ばれるので、すでに入っていれば作り直さない
   if (!overlay.openingTitle.querySelector('img')) {
     overlay.openingTitle.replaceChildren(createShowLogoElement('show-opening-logo'));
   }
-
-  const nameText = state.kind === 'opening' ? buildNameTelopText(state.guestProfile) : '';
-  overlay.nameTelop.hidden = nameText === '';
-  overlay.nameTelop.textContent = nameText;
 
   overlay.topic.hidden = state.topicText === null;
   overlay.topicText.textContent = state.topicText ?? '';

@@ -122,8 +122,8 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('guest:profile'),
     name: codePointString(1, GUEST_NAME_MAX_LENGTH),
-    title: codePointString(0, GUEST_TITLE_MAX_LENGTH),
-    intro: codePointString(0, GUEST_INTRO_MAX_LENGTH),
+    title: codePointString(1, GUEST_TITLE_MAX_LENGTH),
+    intro: codePointString(1, GUEST_INTRO_MAX_LENGTH),
   }),
   // 話した内容の音声認識結果（双方向）。相手の画面と録画の字幕に出す。isFinal=false は認識途中
   z.strictObject({

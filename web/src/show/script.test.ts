@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { SEATED_MS } from './guestEntrance';
 import {
   buildOpeningScript,
   captionFor,
   findActiveLine,
   paginateCaption,
+  readingDurationMs,
   type ScriptLine,
 } from './script';
 
@@ -53,10 +55,41 @@ describe('captionFor', () => {
 });
 
 describe('buildOpeningScript', () => {
-  it('紹介文が null なら紹介の行を含めない', () => {
-    expect(buildOpeningScript(null).some((entry) => entry.text === '紹介')).toBe(false);
+  const profile = { name: 'たろう', title: '大学生', intro: '釣りが趣味' };
+  const texts = (lines: ScriptLine[]) => lines.map((entry) => entry.text);
+
+  it('ゲスト情報が null なら紹介の行を含めない', () => {
+    expect(texts(buildOpeningScript(null)).join('')).not.toContain('たろう');
   });
-  it('紹介文があれば最後の行に入れる', () => {
-    expect(buildOpeningScript('紹介').at(-1)).toMatchObject({ text: '紹介' });
+  it('肩書き・呼び名・紹介を穴埋めした行が入る', () => {
+    const joined = texts(buildOpeningScript(profile));
+    expect(joined).toContain('今日のお客様は、大学生のたろうさんです。');
+    expect(joined).toContain('たろうさんは、釣りが趣味だそうです。');
+  });
+  it('行は重ならず、順に並ぶ', () => {
+    const lines = buildOpeningScript(profile);
+    lines.slice(1).forEach((entry, index) => {
+      expect(entry.startMs).toBeGreaterThan(lines[index]?.endMs ?? Infinity);
+    });
+  });
+  it('行の長さは文字数が多いほど長い', () => {
+    expect(readingDurationMs('あ'.repeat(30))).toBeGreaterThan(readingDurationMs('あ'.repeat(10)));
+  });
+});
+
+describe('OP 台本の長さと入場演出', () => {
+  const scriptEndMs = (profile: { name: string; title: string; intro: string } | null): number => {
+    const lines = buildOpeningScript(profile);
+    return Math.max(...lines.map((line) => line.endMs));
+  };
+
+  it('ふつうのゲスト情報なら、台本は入場の着席完了（18s）の前後 5 秒以内に終わる', () => {
+    const profile = { name: '山田太郎', title: '俳優', intro: '最近は料理にはまっている' };
+
+    expect(Math.abs(scriptEndMs(profile) - SEATED_MS)).toBeLessThan(5000);
+  });
+
+  it('ゲスト情報が未着の間は最初の 1 行だけで、入場の途中で終わる', () => {
+    expect(scriptEndMs(null)).toBeLessThan(10_000);
   });
 });

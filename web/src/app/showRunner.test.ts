@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PeerMessage } from '@tetsuko/shared';
-import type { TimelineSegment } from '../show/timeline';
+import type { SegmentKind, TimelineSegment } from '../show/timeline';
 import { parseShowSpeed, ShowRunner, type ShowOutputs } from './showRunner';
 
 const TOPICS = [
@@ -19,11 +19,14 @@ function createOutputs() {
   const outputs = {
     media: { play: vi.fn(), stopAll: vi.fn() },
     scene: { setCameraCut: vi.fn() },
-    entrance: { update: vi.fn<(openingElapsedMs: number | null) => void>() },
+    entrance: {
+      update: vi.fn<(openingElapsedMs: number | null, isBeforeOpening?: boolean) => void>(),
+    },
     recognizer: { setEnabled: vi.fn<(isEnabled: boolean) => void>() },
     overlay: { render: vi.fn(), hide: vi.fn() },
     send: vi.fn<(message: PeerMessage) => boolean>(() => true),
     onFinished: vi.fn(),
+    onSegmentChange: vi.fn<(kind: SegmentKind) => void>(),
   } satisfies ShowOutputs;
   return outputs;
 }
@@ -319,7 +322,7 @@ describe('ShowRunner ゲストの入場', () => {
 
     runner.tick(10_000);
 
-    expect(outputs.entrance.update).toHaveBeenLastCalledWith(10_000);
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(10_000, false);
   });
 
   it('ゲストも自分の時計（司会の残り時間）から同じ経過時間を出す', () => {
@@ -338,7 +341,7 @@ describe('ShowRunner ゲストの入場', () => {
 
     runner.tick(0);
 
-    expect(outputs.entrance.update).toHaveBeenLastCalledWith(10_000);
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(10_000, false);
   });
 
   it('OP が終わってごあいさつに入ると null（着席状態）を渡す', () => {
@@ -347,19 +350,19 @@ describe('ShowRunner ゲストの入場', () => {
 
     runner.tick(33_500);
 
-    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null);
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null, false);
   });
 
   it('番組の開始前は渡さず、reset で null を渡す', () => {
     const { runner, outputs } = createHostWithLongOpening();
     runner.tick(1000);
-    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null);
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null, false);
 
     runner.start(0);
     runner.tick(5000);
     runner.reset();
 
-    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null);
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null, false);
   });
 
   it('OP のカメラパス中は levels で director が動かず、着席完了後は動く', () => {
@@ -402,5 +405,153 @@ describe('ShowRunner ゲストの入場', () => {
     runner.levels(0, 0, 21_100);
 
     expect(outputs.scene.setCameraCut).toHaveBeenLastCalledWith('wide');
+  });
+});
+
+describe('ShowRunner カウントダウン', () => {
+  const COUNTDOWN_TIMELINE: TimelineSegment[] = [
+    { kind: 'countdown', durationMs: 7000, label: 'カウントダウン' },
+    { kind: 'opening', durationMs: 1000, label: 'OP' },
+  ];
+
+  function createCountdownHost() {
+    const outputs = createOutputs();
+    const runner = new ShowRunner({
+      role: 'host',
+      topics: TOPICS,
+      random: () => 0,
+      speed: 1,
+      ownProfile: null,
+      outputs,
+      timeline: COUNTDOWN_TIMELINE,
+    });
+    return { runner, outputs };
+  }
+
+  it('経過時間に合わせて声を 1 回ずつ鳴らす', () => {
+    const { runner, outputs } = createCountdownHost();
+    runner.start(0);
+    runner.tick(0);
+    runner.tick(16);
+    runner.tick(1000);
+    expect(outputs.media.play.mock.calls).toEqual([['countdown5sec'], ['countdown4']]);
+  });
+
+  it('遅れて追いついた（スキップ・取りこぼし）過去の声は鳴らさない', () => {
+    const { runner, outputs } = createCountdownHost();
+    runner.start(0);
+    runner.tick(3900);
+    expect(outputs.media.play).not.toHaveBeenCalled();
+  });
+
+  it('手は 5 秒から出て、OP に入ると消える', () => {
+    const { runner, outputs } = createCountdownHost();
+    runner.start(0);
+    runner.tick(4900);
+    runner.tick(5000);
+    runner.tick(7000);
+    const frames = outputs.overlay.render.mock.calls.map(([state]) => state.cueHandFrame);
+    expect(frames).toEqual([null, 0, null]);
+  });
+
+  it('パートが変わるたびに onSegmentChange を呼ぶ（OP の頭で録画を始めるため）', () => {
+    const { runner, outputs } = createCountdownHost();
+    runner.start(0);
+    runner.tick(1000);
+    runner.tick(7000);
+    expect(outputs.onSegmentChange.mock.calls).toEqual([['countdown'], ['opening']]);
+  });
+});
+
+describe('ShowRunner カウントダウンからゲストの入場へ', () => {
+  const SHOW: TimelineSegment[] = [
+    { kind: 'countdown', durationMs: 7000, label: 'カウントダウン' },
+    { kind: 'opening', durationMs: 33_000, label: 'OP' },
+    { kind: 'greeting', durationMs: 20_000, label: 'ごあいさつ' },
+  ];
+  const COUNTDOWN_MS = 7000;
+
+  function createHostWithCountdown() {
+    const outputs = createOutputs();
+    const runner = new ShowRunner({
+      role: 'host',
+      topics: TOPICS,
+      random: () => 0,
+      speed: 1,
+      ownProfile: null,
+      outputs,
+      timeline: SHOW,
+    });
+    return { runner, outputs };
+  }
+
+  it('カウントダウン中は OP の外として、ゲストを袖で待たせる印（isBeforeOpening）を渡す', () => {
+    const { runner, outputs } = createHostWithCountdown();
+    runner.start(0);
+
+    runner.tick(3000);
+
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null, true);
+  });
+
+  it('OP に入った瞬間は経過時間 0 で、入場の待機を終える', () => {
+    const { runner, outputs } = createHostWithCountdown();
+    runner.start(0);
+
+    runner.tick(COUNTDOWN_MS);
+
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(0, false);
+  });
+
+  it('OP の経過時間はカウントダウンの長さを引いた値になる（入場開始 3s は番組開始の 10s）', () => {
+    const { runner, outputs } = createHostWithCountdown();
+    runner.start(0);
+
+    runner.tick(COUNTDOWN_MS + 3000);
+
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(3000, false);
+  });
+
+  it('OP が終わってごあいさつに入ると着席状態（null, false）に戻る', () => {
+    const { runner, outputs } = createHostWithCountdown();
+    runner.start(0);
+
+    runner.tick(COUNTDOWN_MS + 33_000);
+
+    expect(outputs.entrance.update).toHaveBeenLastCalledWith(null, false);
+  });
+
+  it('カウントダウン中は音声レベルでカットを切り替えない（空の席を映さない）', () => {
+    const { runner, outputs } = createHostWithCountdown();
+    runner.start(0);
+    runner.tick(1000);
+
+    runner.levels(0, 0.9, 1000);
+    runner.levels(0, 0.9, 5000);
+
+    expect(outputs.scene.setCameraCut).not.toHaveBeenCalled();
+  });
+
+  it('着席完了（OP の 18s）で director の内部カットが guest にそろう', () => {
+    const { runner } = createHostWithCountdown();
+    runner.start(0);
+    runner.tick(COUNTDOWN_MS + 17_999);
+    expect(runner.getDebugInfo()?.cut).toBe('wide');
+
+    runner.tick(COUNTDOWN_MS + 18_000);
+
+    expect(runner.getDebugInfo()?.cut).toBe('guest');
+  });
+
+  it('reset のあと再 start しても、また着席完了で内部カットをそろえ直す', () => {
+    const { runner } = createHostWithCountdown();
+    runner.start(0);
+    runner.tick(COUNTDOWN_MS + 18_000);
+    runner.reset();
+
+    runner.start(100_000);
+    runner.tick(100_000 + COUNTDOWN_MS + 18_000);
+
+    expect(runner.getDebugInfo()?.cut).toBe('guest');
   });
 });

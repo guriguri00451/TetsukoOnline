@@ -108,6 +108,7 @@ function initialState(role: Role, config: ShowConfig): ShowState {
   };
 }
 
+// countdown の声は経過時間で鳴らす（showRunner）ので、ここには入れない
 const MEDIA_BY_KIND: Partial<Record<SegmentKind, MediaKey>> = {
   opening: 'opening',
   ending: 'ending',

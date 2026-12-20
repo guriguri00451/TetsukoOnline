@@ -1,7 +1,7 @@
 import type { Object3D } from 'three';
 import { guestEntranceAt, SEATED_MS, type GuestEntranceState } from '../show/guestEntrance';
-import { isOpeningCameraActive, OPENING_CAMERA_PATH } from '../show/openingCamera';
-import type { CameraKeyframe } from '../studio/cameraPath';
+import { isOpeningCameraActive, OPENING_CAMERA_PATH, toPortraitPath } from '../show/openingCamera';
+import type { CameraKeyframe, CameraPose } from '../studio/cameraPath';
 import type { CameraCut } from '../show/cameraDirector';
 import type { GuestAnimator } from '../studio/guestAnimator';
 import { SEAT_LAYOUT } from '../studio/seats';
@@ -17,21 +17,23 @@ const SEATED_REST: GuestEntranceState = {
 
 export interface GuestEntranceScene {
   setCameraCut: (cut: CameraCut) => void;
-  setCameraPath: (keyframes: readonly CameraKeyframe[] | undefined) => void;
+  setCameraPath: (
+    keyframes: readonly CameraKeyframe[] | undefined,
+    portraitKeyframes?: readonly CameraKeyframe[],
+  ) => void;
   updateCameraPath: (timeMs: number) => void;
-  getGuestCameraPose: () => {
-    position: [number, number, number];
-    target: [number, number, number];
-  };
+  getGuestCameraPose: () => CameraPose;
+  getPortraitCameraPoses: () => { wide: CameraPose; guest: CameraPose };
   refreshGuestCamera: () => void;
 }
 
 export interface GuestEntranceStage {
   /**
    * 毎フレーム呼ぶ。elapsedMs は OP の経過時間、OP の外（ロビー・他のパート・番組外）は null。
-   * null や OP 以外では常に着席状態で、カメラパスも解除する
+   * null や OP 以外では常に着席状態で、カメラパスも解除する。
+   * isBeforeOpening は OP の直前（カウントダウン）。ゲストは袖で待つので非表示にする（カメラは固定カットのまま）
    */
-  update: (elapsedMs: number | null) => void;
+  update: (elapsedMs: number | null, isBeforeOpening?: boolean) => void;
   /** 着席姿勢でゲストカメラを置き直す（入場中に呼ばれても CamGuest が着席位置の顔を狙うように） */
   refreshGuestCamera: () => void;
 }
@@ -52,6 +54,13 @@ export function createGuestEntranceStage(options: {
 
   let isPathActive = false;
   let lastElapsedMs: number | null = null;
+  let lastIsBeforeOpening = false;
+
+  /** 現在の入力から決まる姿勢。OP の前は袖で待つ（0s と同じ非表示）、OP の外は着席 */
+  const stateFor = (elapsedMs: number | null, isBeforeOpening: boolean): GuestEntranceState => {
+    if (elapsedMs !== null) return guestEntranceAt(elapsedMs);
+    return isBeforeOpening ? guestEntranceAt(0) : SEATED_REST;
+  };
 
   const applyAvatar = (state: GuestEntranceState): void => {
     avatar.visible = state.phase !== 'offstage';
@@ -70,21 +79,26 @@ export function createGuestEntranceStage(options: {
   };
 
   /** 終点は実際の CamGuest（身長に合わせて置き直した後）。固定カットへ戻るときに画が飛ばない */
-  const buildPath = (): readonly CameraKeyframe[] => {
+  const buildPath = (): { landscape: readonly CameraKeyframe[]; portrait: CameraKeyframe[] } => {
     const last = OPENING_CAMERA_PATH[OPENING_CAMERA_PATH.length - 1];
     if (last === undefined) throw new Error('OP のカメラパスが空です');
     const pose = scene.getGuestCameraPose();
-    return [
+    const landscape = [
       ...OPENING_CAMERA_PATH.slice(0, -1),
       { ...last, position: pose.position, target: pose.target },
     ];
+    return { landscape, portrait: toPortraitPath(landscape, scene.getPortraitCameraPoses()) };
+  };
+  const setPath = (): void => {
+    const { landscape, portrait } = buildPath();
+    scene.setCameraPath(landscape, portrait);
   };
 
   const updateCamera = (elapsedMs: number | null): void => {
     const isActive = elapsedMs !== null && isOpeningCameraActive(elapsedMs);
     if (isActive) {
       if (!isPathActive) {
-        scene.setCameraPath(buildPath());
+        setPath();
         isPathActive = true;
       }
       scene.updateCameraPath(elapsedMs);
@@ -99,18 +113,19 @@ export function createGuestEntranceStage(options: {
   };
 
   return {
-    update: (elapsedMs) => {
+    update: (elapsedMs, isBeforeOpening = false) => {
       lastElapsedMs = elapsedMs;
-      applyAvatar(elapsedMs === null ? SEATED_REST : guestEntranceAt(elapsedMs));
+      lastIsBeforeOpening = isBeforeOpening;
+      applyAvatar(stateFor(elapsedMs, isBeforeOpening));
       updateCamera(elapsedMs);
     },
     refreshGuestCamera: () => {
       applyAvatar(SEATED_REST);
       scene.refreshGuestCamera();
-      applyAvatar(lastElapsedMs === null ? SEATED_REST : guestEntranceAt(lastElapsedMs));
+      applyAvatar(stateFor(lastElapsedMs, lastIsBeforeOpening));
       // 実際の CamGuest が変わったので、パスの終点を作り直す
       if (isPathActive) {
-        scene.setCameraPath(buildPath());
+        setPath();
         if (lastElapsedMs !== null) scene.updateCameraPath(lastElapsedMs);
       }
     },
