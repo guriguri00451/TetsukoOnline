@@ -1,43 +1,16 @@
 import type { MediaKey } from './media';
 
-export type CountdownVoiceKey = Extract<MediaKey, `countdown${string}`>;
-
-export interface CountdownVoice {
-  key: CountdownVoiceKey;
-  atMs: number;
-}
-
 /**
- * 声を鳴らす時刻（countdown パート開始からの経過）。TTS の出力は前後の無音がまちまちなので、
- * 1 本に並べず、ファイルを分けてここで時刻を決める
+ * 「番組5秒前」〜「1」を 1 本に収めた声。countdown パートの頭から 1 回だけ流す。
+ * 各数字の間隔・無音は素材側で作り込む（コード側で時刻を持たない）
  */
-export const COUNTDOWN_VOICES: readonly CountdownVoice[] = [
-  { key: 'countdown5sec', atMs: 0 },
-  { key: 'countdown4', atMs: 1_000 },
-  { key: 'countdown3', atMs: 2_000 },
-  { key: 'countdown2', atMs: 3_000 },
-  { key: 'countdown1', atMs: 4_000 },
-];
+export const COUNTDOWN_VOICE_KEY = 'countdown' satisfies MediaKey;
 
-/** これ以上遅れた声は鳴らさない。開発用スキップや接続直後に、過ぎた秒読みが遅れて鳴るのを防ぐ */
+/** これ以上遅れたら鳴らさない。開発用スキップや接続直後に、途中から声が鳴り出すのを防ぐ */
 export const COUNTDOWN_VOICE_LATE_TOLERANCE_MS = 600;
 
-/** 鳴らす時刻に達していて、まだ鳴らしておらず、遅れすぎてもいない声 */
-export function dueCountdownVoices(
-  elapsedMs: number,
-  played: ReadonlySet<CountdownVoiceKey>,
-): CountdownVoiceKey[] {
-  return COUNTDOWN_VOICES.filter(
-    (voice) =>
-      !played.has(voice.key) &&
-      elapsedMs >= voice.atMs &&
-      elapsedMs - voice.atMs <= COUNTDOWN_VOICE_LATE_TOLERANCE_MS,
-  ).map((voice) => voice.key);
-}
-
-/** 経過時間に対して「もう過ぎた」声。遅れすぎて鳴らさなかったものも既読にするのに使う */
-export function passedCountdownVoices(elapsedMs: number): CountdownVoiceKey[] {
-  return COUNTDOWN_VOICES.filter((voice) => elapsedMs >= voice.atMs).map((voice) => voice.key);
+export function shouldPlayCountdownVoice(elapsedMs: number, hasPlayed: boolean): boolean {
+  return !hasPlayed && elapsedMs >= 0 && elapsedMs <= COUNTDOWN_VOICE_LATE_TOLERANCE_MS;
 }
 
 export const HAND_SPRITE_URL = '/images/cue-hand.png';

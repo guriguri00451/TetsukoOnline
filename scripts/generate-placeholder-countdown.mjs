@@ -1,4 +1,4 @@
-// カウントダウンの仮素材（声の代わりのビープ 5 本と、手のスプライトシートの代わりの図形）を作る。
+// カウントダウンの仮素材（声の代わりのビープ 1 本と、手のスプライトシートの代わりの図形）を作る。
 // 本番の TTS 音声・Gemini 生成のスプライトができたら、同じファイル名で置き換える。
 // 乱数・時刻を使わないので、何度実行しても同じバイト列になる。
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -13,20 +13,17 @@ const SAMPLE_RATE = 16000;
 const BEEP_SECONDS = 0.3;
 const FADE_SECONDS = 0.02;
 const AMPLITUDE = 0.3;
-const BEEPS = [
-  { file: 'countdown-5sec.wav', hz: 660 },
-  { file: 'countdown-4.wav', hz: 600 },
-  { file: 'countdown-3.wav', hz: 540 },
-  { file: 'countdown-2.wav', hz: 480 },
-  { file: 'countdown-1.wav', hz: 420 },
-];
+const TOTAL_SECONDS = 5;
+// 「5 秒前」「4」「3」「2」「1」の代わりに、1 秒おきに音程を下げたビープを 1 本に並べる
+const BEEP_HZ = [660, 600, 540, 480, 420];
 
-function beepWav(hz) {
+function countdownWav() {
+  const total = TOTAL_SECONDS * SAMPLE_RATE;
   const count = Math.round(BEEP_SECONDS * SAMPLE_RATE);
   const fade = Math.round(FADE_SECONDS * SAMPLE_RATE);
-  const buffer = Buffer.alloc(44 + count * 2);
+  const buffer = Buffer.alloc(44 + total * 2);
   buffer.write('RIFF', 0);
-  buffer.writeUInt32LE(36 + count * 2, 4);
+  buffer.writeUInt32LE(36 + total * 2, 4);
   buffer.write('WAVEfmt ', 8);
   buffer.writeUInt32LE(16, 16);
   buffer.writeUInt16LE(1, 20);
@@ -36,12 +33,14 @@ function beepWav(hz) {
   buffer.writeUInt16LE(2, 32);
   buffer.writeUInt16LE(16, 34);
   buffer.write('data', 36);
-  buffer.writeUInt32LE(count * 2, 40);
-  for (let i = 0; i < count; i++) {
-    const envelope = Math.min(1, i / fade, (count - 1 - i) / fade);
-    const value = Math.sin((2 * Math.PI * hz * i) / SAMPLE_RATE) * AMPLITUDE * envelope;
-    buffer.writeInt16LE(Math.round(value * 32767), 44 + i * 2);
-  }
+  buffer.writeUInt32LE(total * 2, 40);
+  BEEP_HZ.forEach((hz, second) => {
+    for (let i = 0; i < count; i++) {
+      const envelope = Math.min(1, i / fade, (count - 1 - i) / fade);
+      const value = Math.sin((2 * Math.PI * hz * i) / SAMPLE_RATE) * AMPLITUDE * envelope;
+      buffer.writeInt16LE(Math.round(value * 32767), 44 + (second * SAMPLE_RATE + i) * 2);
+    }
+  });
   return buffer;
 }
 
@@ -98,9 +97,7 @@ function spriteSheetPng() {
 
 mkdirSync(join(publicDir, 'audio'), { recursive: true });
 mkdirSync(join(publicDir, 'images'), { recursive: true });
-for (const { file, hz } of BEEPS) {
-  writeFileSync(join(publicDir, 'audio', file), beepWav(hz));
-  stdout.write(`generated audio/${file}\n`);
-}
+writeFileSync(join(publicDir, 'audio', 'countdown.wav'), countdownWav());
+stdout.write('generated audio/countdown.wav\n');
 writeFileSync(join(publicDir, 'images', 'cue-hand.png'), spriteSheetPng());
 stdout.write('generated images/cue-hand.png\n');

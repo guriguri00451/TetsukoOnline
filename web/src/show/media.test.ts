@@ -10,11 +10,7 @@ import {
 const validConfig: MediaConfig = {
   opening: '/audio/op.wav',
   ending: '/audio/ending.wav',
-  countdown5sec: '/audio/countdown-5sec.wav',
-  countdown4: '/audio/countdown-4.wav',
-  countdown3: '/audio/countdown-3.wav',
-  countdown2: '/audio/countdown-2.wav',
-  countdown1: '/audio/countdown-1.wav',
+  countdown: '/audio/countdown.wav',
 };
 
 describe('parseMediaConfig', () => {

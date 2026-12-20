@@ -2,15 +2,7 @@ import { z } from 'zod';
 
 export const MEDIA_CONFIG_URL = '/media.json';
 
-export const MEDIA_KEYS = [
-  'opening',
-  'ending',
-  'countdown5sec',
-  'countdown4',
-  'countdown3',
-  'countdown2',
-  'countdown1',
-] as const;
+export const MEDIA_KEYS = ['opening', 'ending', 'countdown'] as const;
 export type MediaKey = (typeof MEDIA_KEYS)[number];
 
 // 外部 URL（http:, https:, //host/...）や相対パスを弾き、同一オリジンの絶対パスだけ許す。
@@ -22,11 +14,7 @@ const sameOriginPathSchema = z
 const mediaConfigSchema = z.object({
   opening: sameOriginPathSchema,
   ending: sameOriginPathSchema,
-  countdown5sec: sameOriginPathSchema,
-  countdown4: sameOriginPathSchema,
-  countdown3: sameOriginPathSchema,
-  countdown2: sameOriginPathSchema,
-  countdown1: sameOriginPathSchema,
+  countdown: sameOriginPathSchema,
 });
 
 export type MediaConfig = z.infer<typeof mediaConfigSchema>;

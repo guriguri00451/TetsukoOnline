@@ -2,42 +2,25 @@ import { describe, expect, it } from 'vitest';
 import {
   COUNTDOWN_VOICE_LATE_TOLERANCE_MS,
   HAND_FRAME_COUNT,
-  dueCountdownVoices,
   handFrameAt,
-  passedCountdownVoices,
-  type CountdownVoiceKey,
+  shouldPlayCountdownVoice,
 } from './countdown';
 
-describe('dueCountdownVoices', () => {
-  it('0 秒で「番組5秒前」だけ鳴らす', () => {
-    expect(dueCountdownVoices(0, new Set())).toEqual(['countdown5sec']);
+describe('shouldPlayCountdownVoice', () => {
+  it('0 秒で鳴らす', () => {
+    expect(shouldPlayCountdownVoice(0, false)).toBe(true);
   });
 
-  it('時刻前は何も鳴らさない', () => {
-    expect(dueCountdownVoices(-1, new Set())).toEqual([]);
+  it('鳴らした後は二度鳴らさない', () => {
+    expect(shouldPlayCountdownVoice(100, true)).toBe(false);
   });
 
-  it('鳴らした声は二度鳴らさない', () => {
-    const played = new Set<CountdownVoiceKey>(['countdown5sec']);
-    expect(dueCountdownVoices(100, played)).toEqual([]);
-  });
-
-  it('遅れすぎた声は鳴らさない（スキップ・接続直後の取りこぼし防止）', () => {
-    expect(dueCountdownVoices(2_000 + COUNTDOWN_VOICE_LATE_TOLERANCE_MS + 1, new Set())).toEqual(
-      [],
-    );
+  it('遅れすぎたら鳴らさない（スキップ・接続直後の取りこぼし防止）', () => {
+    expect(shouldPlayCountdownVoice(COUNTDOWN_VOICE_LATE_TOLERANCE_MS + 1, false)).toBe(false);
   });
 
   it('許容内の遅れなら鳴らす', () => {
-    expect(dueCountdownVoices(3_000 + COUNTDOWN_VOICE_LATE_TOLERANCE_MS, new Set())).toEqual([
-      'countdown2',
-    ]);
-  });
-});
-
-describe('passedCountdownVoices', () => {
-  it('経過時間までに時刻が来た声をすべて返す', () => {
-    expect(passedCountdownVoices(2_500)).toEqual(['countdown5sec', 'countdown4', 'countdown3']);
+    expect(shouldPlayCountdownVoice(COUNTDOWN_VOICE_LATE_TOLERANCE_MS, false)).toBe(true);
   });
 });
 
