@@ -4,7 +4,7 @@ import { matchPairs, RELAX_AFTER_MS, type Role, type Waiting } from './matching'
 const NOW = 100_000;
 
 function person(id: string, role: Role, overrides: Partial<Waiting> = {}): Waiting {
-  return { id, role, enqueuedAtMs: NOW, lastPeerId: null, ...overrides };
+  return { id, role, enqueuedAtMs: NOW, lastPeerId: null, session: null, ...overrides };
 }
 
 describe('matchPairs', () => {
@@ -72,5 +72,44 @@ describe('matchPairs', () => {
       person('g', 'guest', { lastPeerId: 'h' }),
     ];
     expect(matchPairs(waiting, NOW)).toEqual(expected);
+  });
+});
+
+describe('matchPairs with session', () => {
+  it('pairs a host and a guest in the same session', () => {
+    const waiting = [
+      person('a', 'host', { session: 's1' }),
+      person('b', 'guest', { session: 's1' }),
+    ];
+    expect(matchPairs(waiting, NOW)).toEqual([{ hostId: 'a', guestId: 'b' }]);
+  });
+
+  it('does not pair across different sessions', () => {
+    const waiting = [
+      person('a', 'host', { session: 's1' }),
+      person('b', 'guest', { session: 's2' }),
+    ];
+    expect(matchPairs(waiting, NOW)).toEqual([]);
+  });
+
+  it('does not pair a session member with someone in the random queue', () => {
+    const waiting = [person('a', 'host', { session: 's1' }), person('b', 'guest')];
+    expect(matchPairs(waiting, NOW)).toEqual([]);
+  });
+
+  it('pairs immediately with the previous peer inside a session', () => {
+    const waiting = [
+      person('a', 'host', { session: 's1', lastPeerId: 'b' }),
+      person('b', 'guest', { session: 's1', lastPeerId: 'a' }),
+    ];
+    expect(matchPairs(waiting, NOW)).toEqual([{ hostId: 'a', guestId: 'b' }]);
+  });
+
+  it('keeps the previous-peer exclusion in the random queue', () => {
+    const waiting = [
+      person('a', 'host', { lastPeerId: 'b' }),
+      person('b', 'guest', { lastPeerId: 'a' }),
+    ];
+    expect(matchPairs(waiting, NOW)).toEqual([]);
   });
 });

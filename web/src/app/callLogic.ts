@@ -28,6 +28,8 @@ export function describeServerError(
   code: Extract<ServerMessage, { type: 'error' }>['code'],
 ): string {
   switch (code) {
+    case 'session-role-taken':
+      return 'この役割はもう使われています（同じセッションの同じ役割は 1 人だけです）';
     case 'invalid-message':
       return 'サーバに不正なメッセージとして拒否されました（invalid-message）。ページを再読み込みしてください';
   }

@@ -139,3 +139,40 @@ describe('applyMatches with a planned snapshot', () => {
     expect(result.outgoing).toHaveLength(2);
   });
 });
+
+describe('queue with session', () => {
+  it('rejects the same role in the same session with session-role-taken', () => {
+    const first = queue(connected('a', 'b'), 'a', 'host', NOW, 's1').state;
+    const result = queue(first, 'b', 'host', NOW, 's1');
+    expect(result.outgoing).toEqual([
+      { to: 'b', message: { type: 'error', code: 'session-role-taken' } },
+    ]);
+  });
+
+  it('rejects the same role while the existing one is already paired', () => {
+    let state = connected('a', 'b', 'c');
+    state = queue(state, 'a', 'host', NOW, 's1').state;
+    state = queue(state, 'b', 'guest', NOW, 's1').state;
+    state = runMatching(state, NOW, ICE).state;
+    expect(queue(state, 'c', 'guest', NOW, 's1').outgoing[0]?.message).toEqual({
+      type: 'error',
+      code: 'session-role-taken',
+    });
+  });
+
+  it('allows the same role in a different session or the random queue', () => {
+    let state = connected('a', 'b', 'c');
+    state = queue(state, 'a', 'host', NOW, 's1').state;
+    state = queue(state, 'b', 'host', NOW, 's2').state;
+    expect(queue(state, 'c', 'host', NOW).outgoing).toEqual([
+      { to: 'c', message: { type: 'queued' } },
+    ]);
+  });
+
+  it('does not match session members with a random-queue waiter', () => {
+    let state = connected('a', 'b');
+    state = queue(state, 'a', 'host', NOW, 's1').state;
+    state = queue(state, 'b', 'guest', NOW).state;
+    expect(runMatching(state, NOW, ICE).outgoing).toEqual([]);
+  });
+});
