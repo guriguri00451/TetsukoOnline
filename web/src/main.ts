@@ -59,6 +59,7 @@ import { parseShowSpeed, ShowRunner, type ShowDebugInfo } from './app/showRunner
 import { ConsentFlow } from './app/consentFlow';
 import { ShowRecording } from './app/showRecording';
 import { concludeRecordedShow } from './app/showEnd';
+import { startOutputKeepAlive } from './record/outputKeepAlive';
 import { createRecordingAudioMix, type RecordingAudioMix } from './record/audioMix';
 import { RecordingCompositor, type RecordSource } from './record/compositor';
 import { recordingFileName } from './record/fileName';
@@ -849,6 +850,7 @@ function createSession(options: SessionOptions): Session {
       const context = new AudioContext();
       audioContext = context;
       await context.resume();
+      startOutputKeepAlive(context);
       const mix = createRecordingAudioMix(context);
       recordingMix = mix;
       // BGM は録画用ミックスにも流すため、バス経由で鳴らす

@@ -15,7 +15,7 @@ export function shouldPlayCountdownVoice(elapsedMs: number, hasPlayed: boolean):
 
 export const HAND_SPRITE_URL = '/images/cue-hand.png';
 /** スプライトシート（横一列）のコマ数 */
-export const HAND_FRAME_COUNT = 10;
+export const HAND_FRAME_COUNT = 11;
 /** コマ撮り感を出すため、あえて間引く */
 export const HAND_FPS = 12;
 
@@ -41,7 +41,7 @@ export function handFrameAt(elapsedMs: number): number | null {
     return Math.min(ENTER_FRAMES - 1, Math.floor(Math.max(0, progress) * ENTER_FRAMES));
   }
   if (quantizedMs < HAND_SWIPE_MS) {
-    // キューで止めつつ、コマ撮りらしく 2 コマを行き来して微かに揺らす
+    // キューで止めつつ、コマ撮りらしく親指を立てた 2 コマを行き来して微かに揺らす（親指を折るコマは振り抜き側）
     const stepIndex = Math.round((quantizedMs - HAND_HOLD_MS) / stepMs);
     return HOLD_FRAMES[stepIndex % HOLD_FRAMES.length] ?? HOLD_FRAMES[0];
   }
