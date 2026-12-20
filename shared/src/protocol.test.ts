@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_GUEST_LOOK,
   GUEST_INTRO_MAX_LENGTH,
+  GUEST_INTRO_MIN_LENGTH,
   GUEST_NAME_MAX_LENGTH,
   GUEST_TITLE_MAX_LENGTH,
+  GUEST_TITLE_MIN_LENGTH,
   ICE_CANDIDATE_MAX_LENGTH,
   ICE_SERVERS_MAX_COUNT,
   MESSAGE_MAX_LENGTH,
@@ -271,7 +273,12 @@ describe('show messages in parsePeerMessage', () => {
   const topic = { type: 'show:topic', topicId: 'food-01', sentAt: 1 };
   const choices = { type: 'show:topic-choices', topicIds: ['a', 'b', 'c', 'd'], sentAt: 1 };
   const camera = { type: 'camera', cut: 'host', sentAt: 1 };
-  const profile = { type: 'guest:profile', name: '山田', title: '会社員', intro: 'よろしく' };
+  const profile = {
+    type: 'guest:profile',
+    name: '山田',
+    title: '会社員をしています',
+    intro: 'よろしくお願いします今日は楽しみです',
+  };
   const ok = (value: unknown): boolean => parsePeerMessage(json(value)).ok;
 
   it('accepts the five valid messages', () => {
@@ -300,6 +307,8 @@ describe('show messages in parsePeerMessage', () => {
     ['empty title', { ...profile, title: '' }],
     ['empty intro', { ...profile, intro: '' }],
     ['21-char name', { ...profile, name: 'a'.repeat(GUEST_NAME_MAX_LENGTH + 1) }],
+    ['title below minimum', { ...profile, title: 'a'.repeat(GUEST_TITLE_MIN_LENGTH - 1) }],
+    ['intro below minimum', { ...profile, intro: 'a'.repeat(GUEST_INTRO_MIN_LENGTH - 1) }],
     ['21-char title', { ...profile, title: 'a'.repeat(GUEST_TITLE_MAX_LENGTH + 1) }],
     ['61-char intro', { ...profile, intro: 'a'.repeat(GUEST_INTRO_MAX_LENGTH + 1) }],
     ['unknown field on segment', { ...segment, extra: 1 }],
