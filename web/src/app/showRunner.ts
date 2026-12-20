@@ -43,7 +43,7 @@ export function parseShowSpeed(value: string | null, isDev: boolean): number {
 
 /** 効果の出力先。実体（MediaPlayer・StudioScene・DOM・DataChannel）は main 側で注入する */
 export interface ShowOutputs {
-  media: { play: (key: MediaKey) => void; stopAll: () => void };
+  media: { play: (key: MediaKey, options?: { fadeInMs?: number }) => void; stopAll: () => void };
   scene: { setCameraCut: (cut: CameraCut) => void };
   /**
    * ゲストの入場演出。毎 tick、OP の経過時間（OP の外は null）を渡す。省略時は何もしない。
@@ -209,7 +209,8 @@ export class ShowRunner {
         }
         return;
       case 'play-media':
-        outputs.media.play(effect.key);
+        if (effect.fadeInMs === undefined) outputs.media.play(effect.key);
+        else outputs.media.play(effect.key, { fadeInMs: effect.fadeInMs });
         return;
       case 'stop-media':
         outputs.media.stopAll();

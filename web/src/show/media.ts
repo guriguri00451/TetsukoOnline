@@ -39,9 +39,15 @@ export type MediaFetchFn = (
   input: string,
 ) => Promise<Pick<Response, 'ok' | 'status' | 'arrayBuffer'>>;
 
+export interface PlayOptions {
+  /** 指定すると 0 から線形に音量を上げる。録画側にも同じ音が乗る */
+  fadeInMs?: number;
+}
+
 export class MediaPlayer {
   private readonly buffers = new Map<MediaKey, AudioBuffer>();
   private currentSource: AudioBufferSourceNode | null = null;
+  private currentGain: GainNode | null = null;
 
   constructor(
     private readonly audioContext: AudioContext,
@@ -54,13 +60,13 @@ export class MediaPlayer {
     await Promise.all(MEDIA_KEYS.map((key) => this.loadOne(key, fetchFn)));
   }
 
-  play(key: MediaKey): void {
+  play(key: MediaKey, options: PlayOptions = {}): void {
     const buffer = this.buffers.get(key);
     if (!buffer) return;
     this.stopAll();
     const source = this.audioContext.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.destination);
+    source.connect(this.fadeNode(options.fadeInMs) ?? this.destination);
     source.onended = () => {
       if (this.currentSource === source) this.currentSource = null;
     };
@@ -80,6 +86,20 @@ export class MediaPlayer {
       console.warn('[media] stop に失敗しました（無視して続行）', error);
     }
     source.disconnect();
+    this.currentGain?.disconnect();
+    this.currentGain = null;
+  }
+
+  // フェードが必要なときだけ GainNode を挟む。destination へつなぐのも GainNode 側
+  private fadeNode(fadeInMs: number | undefined): GainNode | null {
+    if (!fadeInMs || fadeInMs <= 0) return null;
+    const gain = this.audioContext.createGain();
+    const now = this.audioContext.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(1, now + fadeInMs / 1000);
+    gain.connect(this.destination);
+    this.currentGain = gain;
+    return gain;
   }
 
   private async loadOne(key: MediaKey, fetchFn: MediaFetchFn): Promise<void> {
