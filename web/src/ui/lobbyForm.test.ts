@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateGuestProfile } from './lobbyForm';
 
-const valid = { name: 'たろう', title: '', intro: '' };
+const valid = { name: 'たろう', title: '大学生', intro: '釣りが趣味' };
 
 describe('validateGuestProfile', () => {
   it.each(['', '   ', '　'])('rejects empty or whitespace-only name %j', (name) => {
@@ -32,11 +32,8 @@ describe('validateGuestProfile', () => {
     expect(validateGuestProfile({ ...valid, intro: 'あ'.repeat(60) }).ok).toBe(true);
   });
 
-  it('allows title and intro to be omitted', () => {
-    expect(validateGuestProfile({ name: 'a', title: '', intro: '' })).toEqual({
-      ok: true,
-      value: { name: 'a', title: '', intro: '' },
-    });
+  it.each(['title', 'intro'] as const)('rejects an empty %s', (field) => {
+    expect(validateGuestProfile({ ...valid, [field]: '  ' }).ok).toBe(false);
   });
 
   it('trims surrounding whitespace', () => {

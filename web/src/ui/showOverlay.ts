@@ -75,19 +75,6 @@ export function formatRemaining(remainingMs: number): string {
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
 }
 
-export const CUE_WAITING_TEXT = 'ゲスト情報を受信中…';
-
-/** 司会が読み上げるカンペ。空欄の項目は文から省く */
-export function buildCueText(profile: GuestProfile | null): string {
-  if (!profile) return CUE_WAITING_TEXT;
-  const name = profile.name.trim();
-  const title = profile.title.trim();
-  const intro = profile.intro.trim();
-  const guest = title ? `${title}の${name}` : name;
-  // 司会がゲストの代理で読むので、紹介は「〜だそうです」と繋がる前提。空なら語尾ごと省く
-  return intro ? `${guest}です。${intro}だそうです。` : `${guest}です。`;
-}
-
 function requireElement<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
   if (!element) throw new Error(`#${id} が index.html に見つかりません`);

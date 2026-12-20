@@ -20,7 +20,7 @@ import { LiveCaptions } from '../show/liveCaption';
 import type { SpeechRecognizer } from '../show/recognizer';
 import type { SegmentKind, TimelineSegment } from '../show/timeline';
 import { findTopic, TOPIC_CHOICE_MS, type Topic } from '../show/topics';
-import { buildCueText, type ShowOverlayState } from '../ui/showOverlay';
+import { type ShowOverlayState } from '../ui/showOverlay';
 
 /** 音声認識を字幕にするパート。オープニングは台本、エンディングは固定の文言なので使わない */
 const LIVE_CAPTION_KINDS: ReadonlySet<SegmentKind> = new Set(['greeting', 'topic', 'closing']);
@@ -219,10 +219,16 @@ export class ShowRunner {
         : null;
     const isChoosing = isTopicSegment && state.topic !== null && state.topic.chosenId === null;
     const topicChoices = isChoosing ? this.resolveChoices(state.topic?.choiceIds ?? []) : [];
-    const script = this.scriptFor(segment.kind, state.guestProfile);
+    // ゲスト側は相手から guest:profile を受け取らない（自分のプロフィールを送る側）ので、
+    // 自分のプロフィールで補う。これで司会と同じ台本・同じ時刻で字幕が出る
+    const script = this.scriptFor(segment.kind, state.guestProfile ?? this.options.ownProfile);
     const elapsedMs = segment.durationMs - this.segmentRemainingMs(nowMs);
     const activeLine = findActiveLine(script, elapsedMs);
-    outputs.recognizer?.setEnabled(LIVE_CAPTION_KINDS.has(segment.kind));
+    // 台本つきのパートは、台本が終わったあとから STT に切り替える（行間では認識しない）
+    const isScriptFinished =
+      script.length > 0 && elapsedMs >= Math.max(...script.map((line) => line.endMs));
+    const isLiveCaption = LIVE_CAPTION_KINDS.has(segment.kind) || isScriptFinished;
+    outputs.recognizer?.setEnabled(isLiveCaption);
     const isCountdown = segment.kind === 'countdown';
     if (isCountdown) this.playCountdownVoices(elapsedMs);
     else this.playedCountdownVoices.clear();
@@ -238,7 +244,7 @@ export class ShowRunner {
       topicChoices,
       caption: activeLine
         ? captionFor(activeLine, elapsedMs)
-        : LIVE_CAPTION_KINDS.has(segment.kind)
+        : isLiveCaption
           ? this.live.current(nowMs)
           : null,
       cueHandFrame: isCountdown ? handFrameAt(elapsedMs) : null,
@@ -261,7 +267,7 @@ export class ShowRunner {
   /** パートごとの台本。いまはオープニングだけ。ゲスト情報が未着の間は紹介文を含めない */
   private scriptFor(kind: SegmentKind, profile: GuestProfile | null): ScriptLine[] {
     if (kind !== 'opening') return [];
-    return buildOpeningScript(profile ? buildCueText(profile) : null);
+    return buildOpeningScript(profile);
   }
 
   /** 未知の ID（相手の topics.json との食い違い）は黙って落とさず警告する */
