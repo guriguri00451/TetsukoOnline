@@ -245,6 +245,18 @@ describe('matching messages', () => {
     expect(parseServerMessage(json({ type: 'error', code: 'session-role-taken' })).ok).toBe(true);
   });
 
+  it('accepts watch with a valid session and rejects an invalid one', () => {
+    expect(parseClientMessage(json({ type: 'watch', session: 'booth-1' })).ok).toBe(true);
+    expect(parseClientMessage(json({ type: 'watch', session: 'a_b' })).ok).toBe(false);
+    expect(parseClientMessage(json({ type: 'watch' })).ok).toBe(false);
+  });
+
+  it('accepts signal addressed to the spectator and rejects other targets', () => {
+    const payload = { sdp: 'v=0' };
+    expect(parseClientMessage(json({ type: 'signal', payload, to: 'spectator' })).ok).toBe(true);
+    expect(parseClientMessage(json({ type: 'signal', payload, to: 'host' })).ok).toBe(false);
+  });
+
   it('rejects queue without role', () => {
     expect(parseClientMessage(json({ type: 'queue' })).ok).toBe(false);
   });
@@ -418,5 +430,29 @@ describe('caption:live in parsePeerMessage', () => {
   });
   it('rejects a missing isFinal', () => {
     expect(ok({ type: 'caption:live', text: 'a', sentAt: 1 })).toBe(false);
+  });
+});
+
+describe('spectator server messages', () => {
+  it('accepts session-status with valid seat statuses', () => {
+    const message = { type: 'session-status', host: 'paired', guest: 'absent' };
+    expect(parseServerMessage(json(message)).ok).toBe(true);
+  });
+
+  it('rejects session-status with an unknown seat status', () => {
+    const message = { type: 'session-status', host: 'busy', guest: 'absent' };
+    expect(parseServerMessage(json(message)).ok).toBe(false);
+  });
+
+  it.each(['watching', 'spectator-joined'])('accepts %s with iceServers', (type) => {
+    expect(parseServerMessage(json({ type, iceServers: [{ urls: 'stun:x.test' }] })).ok).toBe(true);
+  });
+
+  it('accepts spectator-left, a spectator-origin signal and session-spectator-taken', () => {
+    expect(parseServerMessage(json({ type: 'spectator-left' })).ok).toBe(true);
+    const signal = { type: 'signal', payload: { sdp: 'v=0' }, from: 'spectator' };
+    expect(parseServerMessage(json(signal)).ok).toBe(true);
+    const error = { type: 'error', code: 'session-spectator-taken' };
+    expect(parseServerMessage(json(error)).ok).toBe(true);
   });
 });

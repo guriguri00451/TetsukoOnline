@@ -76,8 +76,19 @@ export const signalPayloadSchema = z.union([
   z.strictObject({ candidate: z.string().max(ICE_CANDIDATE_MAX_LENGTH) }),
 ]);
 
+// セッションの席の状態。spectator には司会・ゲストそれぞれがどうなっているかだけを知らせる。
+// absent=いない / waiting=待機中（番組の合間を含む） / paired=番組中
+export const seatStatusSchema = z.enum(['absent', 'waiting', 'paired']);
+
 export const clientMessageSchema = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
+  // to を省くと組の相手へ。'spectator' は司会が観戦者へ送るとき（観戦者の signal は常に司会へ届く）
+  z.strictObject({
+    type: z.literal('signal'),
+    payload: signalPayloadSchema,
+    to: z.literal('spectator').optional(),
+  }),
+  // 観戦者としてセッションに入る。カメラ・マイクは使わず、司会の番組画面を受信するだけ
+  z.strictObject({ type: z.literal('watch'), session: sessionIdSchema }),
   // 役割は本人が選んだものだけ。もう一方の役割に回されることはない（司会は常に「徹子」）
   // session があれば同じ ID の相手とだけ組む（ランダムマッチの待機とは混ぜない）
   z.strictObject({
@@ -95,11 +106,33 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
     role: roleSchema,
     iceServers: z.array(iceServerSchema).max(ICE_SERVERS_MAX_COUNT),
   }),
-  z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
+  // from='spectator' は観戦者から司会への signal。省略時は組の相手から
+  z.strictObject({
+    type: z.literal('signal'),
+    payload: signalPayloadSchema,
+    from: z.literal('spectator').optional(),
+  }),
   z.strictObject({ type: z.literal('peer-left') }),
+  // 観戦者向け：セッションの司会・ゲストの状態。変わるたびに届く
+  z.strictObject({
+    type: z.literal('session-status'),
+    host: seatStatusSchema,
+    guest: seatStatusSchema,
+  }),
+  // 観戦者向け：司会とつながった。司会が offer を出すので、これを受けて待つ
+  z.strictObject({
+    type: z.literal('watching'),
+    iceServers: z.array(iceServerSchema).max(ICE_SERVERS_MAX_COUNT),
+  }),
+  // 司会向け：観戦者が来た / 抜けた
+  z.strictObject({
+    type: z.literal('spectator-joined'),
+    iceServers: z.array(iceServerSchema).max(ICE_SERVERS_MAX_COUNT),
+  }),
+  z.strictObject({ type: z.literal('spectator-left') }),
   z.strictObject({
     type: z.literal('error'),
-    code: z.enum(['invalid-message', 'session-role-taken']),
+    code: z.enum(['invalid-message', 'session-role-taken', 'session-spectator-taken']),
   }),
 ]);
 
@@ -163,6 +196,7 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
 ]);
 
 export type Role = z.infer<typeof roleSchema>;
+export type SeatStatus = z.infer<typeof seatStatusSchema>;
 export type IceServer = z.infer<typeof iceServerSchema>;
 export type SignalPayload = z.infer<typeof signalPayloadSchema>;
 export type ClientMessage = z.infer<typeof clientMessageSchema>;

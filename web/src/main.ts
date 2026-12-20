@@ -5,6 +5,7 @@ import './styles/lobby.css';
 import './styles/look-editor.css';
 import './styles/show.css';
 import './styles/record.css';
+import './styles/spectator.css';
 import './styles/entry.css';
 import './styles/mobile.css';
 // 字幕用に同梱（SIL OFL）。日本語は unicode-range で分割されていて、使う文字のぶんだけ読み込まれる
@@ -45,8 +46,12 @@ import {
   type PictureInPicture,
   type ScreenRect,
 } from './studio';
-import { startCall, type Call } from './app/call';
-import { parseSessionParam } from './net/sessionParam';
+import { startCall, type Call, type CallOptions } from './app/call';
+import { SPECTATOR_CAPTURE_FPS } from './net/spectatorSender';
+import { isWatchMode, parseRoleParam, parseSessionParam } from './net/sessionParam';
+import QRCode from 'qrcode';
+import { mountQrPanel } from './spectator/qrPanel';
+import { startSpectator } from './spectator/spectatorClient';
 import {
   createAudioLevelReaderFactory,
   LevelMonitor,
@@ -116,6 +121,8 @@ const KEYBOARD_SETTLE_MS = 300;
 // 遅い回線の初回（wasm 約 10MB＋モデル）でも終わる長さ。これを超えたら止まっていると見なして理由を出す
 const TRACKER_START_TIMEOUT_MS = 60_000;
 const RECORD_NOTICE_MS = 6000;
+// 画面では 240px で表示する QR を、拡大してもにじまないよう倍の解像度で描く
+const QR_PIXEL_SIZE = 480;
 
 type FaceTrackerCallback = ConstructorParameters<typeof FaceTracker>[1];
 
@@ -170,7 +177,53 @@ function setNotice(element: HTMLElement, text: string | null): void {
   element.hidden = text === null;
 }
 
+/** `?session=<id>&watch`：カメラ・マイク・3D を使わず、司会の番組画面を映すだけの観戦者モード */
+function startWatchMode(): void {
+  const sessionParam = parseSessionParam(window.location.search);
+  if (sessionParam.kind !== 'session') {
+    showFatalError(
+      requireElement('error', HTMLElement),
+      '観戦するセッションを指定してください',
+      new Error('?session=<id>&watch の形で、<id> は英数字と - の 1〜32 文字です'),
+    );
+    return;
+  }
+  const spectator = startSpectator(sessionParam.session, {
+    root: requireElement('spectator', HTMLElement),
+    video: requireElement('spectator-video', HTMLVideoElement),
+    status: requireElement('spectator-status', HTMLElement),
+    muteButton: requireElement('spectator-mute', HTMLButtonElement),
+  });
+  const qrPanel = mountQrPanel(
+    {
+      root: requireElement('spectator-qr', HTMLElement),
+      seats: {
+        host: requireElement('spectator-qr-host', HTMLElement),
+        guest: requireElement('spectator-qr-guest', HTMLElement),
+      },
+    },
+    window.location.origin,
+    sessionParam.session,
+    // 外部の QR 生成 API には URL（＝セッション ID）を送らず、ブラウザ内で描く
+    (qrCanvas, text) => {
+      void QRCode.toCanvas(qrCanvas, text, { width: QR_PIXEL_SIZE, margin: 0 }).catch(
+        (error: unknown) =>
+          showFatalError(
+            requireElement('error', HTMLElement),
+            'QR コードを作れませんでした',
+            error,
+          ),
+      );
+    },
+  );
+  spectator.onStatusChange((status) => qrPanel.update(status));
+}
+
 async function main(): Promise<void> {
+  if (isWatchMode(window.location.search)) {
+    startWatchMode();
+    return;
+  }
   const video = requireElement('camera', HTMLVideoElement);
   const canvas = requireElement('stage', HTMLCanvasElement);
   const debugElement = requireElement('debug', HTMLPreElement);
@@ -625,6 +678,11 @@ function createSession(options: SessionOptions): Session {
   let currentRole: Role | null = null;
   let recordingMix: RecordingAudioMix | null = null;
   let recording: ShowRecording | null = null;
+  let broadcastVideoTrack: MediaStreamTrack | null = null;
+  const spectatorBadge = requireElement('spectator-badge', HTMLElement);
+  const setSpectatorBadge = (isVisible: boolean): void => {
+    spectatorBadge.hidden = !isVisible;
+  };
   let consent: ConsentFlow | null = null;
   let recordingSetupError: string | null = null;
   // 同意は番組の開始時に決まるが、録画は OP の頭から始める（秒読みは録らない）。その間の保留
@@ -762,6 +820,9 @@ function createSession(options: SessionOptions): Session {
   };
 
   const endCall = (): void => {
+    setSpectatorBadge(false);
+    broadcastVideoTrack?.stop();
+    broadcastVideoTrack = null;
     runner?.reset();
     runner = null;
     consent?.reset();
@@ -843,6 +904,26 @@ function createSession(options: SessionOptions): Session {
     }
   };
 
+  // 司会だけ。観戦者へ送るトラックを作る（合成 canvas を作れない端末では観戦なしで続ける）
+  const createBroadcast = (): NonNullable<CallOptions['spectator']> | null => {
+    if (recording === null) {
+      console.warn(
+        `[spectator] 観戦用の映像を作れないため観戦なしで続けます: ${recordingSetupError}`,
+      );
+      return null;
+    }
+    const activeRecording = recording;
+    const tracks = activeRecording.createBroadcastTracks(SPECTATOR_CAPTURE_FPS);
+    broadcastVideoTrack = tracks.videoTrack;
+    return {
+      ...tracks,
+      onActiveChange: (isActive) => {
+        activeRecording.setBroadcasting(isActive);
+        setSpectatorBadge(isActive);
+      },
+    };
+  };
+
   const begin = async (role: Role): Promise<void> => {
     const sessionParam = parseSessionParam(window.location.search);
     if (sessionParam.kind === 'invalid') {
@@ -896,6 +977,7 @@ function createSession(options: SessionOptions): Session {
       if (role === 'host') {
         levelMonitor = new LevelMonitor(microphone, createAudioLevelReaderFactory(context));
       }
+      const broadcast = role === 'host' ? createBroadcast() : null;
       call = startCall({
         role,
         session: sessionParam.kind === 'session' ? sessionParam.session : undefined,
@@ -904,6 +986,7 @@ function createSession(options: SessionOptions): Session {
         poseDelayMs: parsePoseDelay(new URLSearchParams(window.location.search).get('poseDelay')),
         remoteVideo: options.remoteVideo,
         remoteAudio,
+        spectator: broadcast ?? undefined,
         onStateChange: applyState,
         onPeerLeft: () => showTimedNotice(PEER_LEFT_NOTICE, PEER_LEFT_NOTICE_MS),
         onRemoteVideoActive: (isActive) => options.stage.setRemoteVideoActive(isActive),
@@ -948,6 +1031,16 @@ function createSession(options: SessionOptions): Session {
   const resync = (): void => {
     syncLobbyForm(lobby, isStarting, options.preview.getRole());
   };
+  // ?role=host|guest：トップの役割選択を飛ばす。ゲストはプロフィール入力から、司会はそのまま待機へ。
+  // 待機に入る操作は、入口の「はじめる」を押した直後（ユーザー操作の延長）なので音声の自動再生も通る
+  const applyPresetRole = (): void => {
+    const presetRole = parseRoleParam(window.location.search);
+    if (presetRole === null) return;
+    options.preview.select(presetRole);
+    lobby.roleTabs.hidden = true;
+    resync();
+    if (presetRole === 'host') lobby.form.requestSubmit();
+  };
   lobby.form.addEventListener('input', resync);
   // タブの click ハンドラ（createPreview 側）が先に走って役割が更新された後に拾う
   lobby.roleTabs.addEventListener('click', resync);
@@ -964,13 +1057,16 @@ function createSession(options: SessionOptions): Session {
   });
 
   showTop();
+  applyPresetRole();
   return {
     getCall: () => call,
     getGuestProfile: () => guestProfile,
     tickShow: (nowMs) => {
       if (consent !== null) consent.tick(nowMs);
-      if (recording?.isActive && call !== null) {
+      if (recording !== null && call !== null && (recording.isActive || call.hasSpectator())) {
         recording.addAudioStream(call.getRemoteAudioStream());
+        // 観戦者には司会のマイクも混ぜる（録画では start() が渡す）。同じ stream は mix 側で無視される
+        if (call.hasSpectator()) recording.addAudioStream(microphone);
       }
       syncRecordingIndicator();
       const activeRunner = runner;
@@ -991,7 +1087,7 @@ function createSession(options: SessionOptions): Session {
         : { consentStage: consent.stage, isRecording: recording?.isActive ?? false },
     getRecordFrameHandler: () => {
       const activeRecording = recording;
-      if (!activeRecording?.isActive) return undefined;
+      if (!activeRecording?.shouldDraw) return undefined;
       return (source) => activeRecording.draw(source);
     },
     dispose: () => {

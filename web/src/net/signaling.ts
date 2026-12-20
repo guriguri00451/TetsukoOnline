@@ -5,6 +5,13 @@ import {
   type SignalPayload,
 } from '@tetsuko/shared';
 
+const SIGNALING_PATH = '/ws';
+
+export function buildSignalingUrl(): string {
+  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${scheme}://${window.location.host}${SIGNALING_PATH}`;
+}
+
 export interface SignalingHandlers {
   onMessage: (message: ServerMessage) => void;
   /** 不正なメッセージや接続エラー。握りつぶさず理由を渡す。 */
@@ -13,7 +20,8 @@ export interface SignalingHandlers {
 }
 
 export interface Signaling {
-  sendSignal: (payload: SignalPayload) => void;
+  /** to を省くと組の相手へ。'spectator' は司会が観戦者へ送るとき */
+  sendSignal: (payload: SignalPayload, to?: 'spectator') => void;
   close: () => void;
 }
 
@@ -39,6 +47,15 @@ export function connectQueueSignaling(
     requeue: () => signaling.sendMessage(queueMessage),
     leave: () => signaling.sendMessage({ type: 'leave' }),
   };
+}
+
+/** 観戦者として接続する。接続したら `watch` を送る。再接続は上位が新しく呼び直す */
+export function connectWatchSignaling(
+  url: string,
+  session: string,
+  handlers: SignalingHandlers,
+): Signaling {
+  return openSocket(url, { type: 'watch', session }, handlers);
 }
 
 function openSocket(
@@ -68,7 +85,8 @@ function openSocket(
   );
 
   return {
-    sendSignal: (payload) => send({ type: 'signal', payload }),
+    sendSignal: (payload, to) =>
+      send(to === undefined ? { type: 'signal', payload } : { type: 'signal', payload, to }),
     sendMessage: send,
     close: () => socket.close(),
   };

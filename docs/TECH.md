@@ -89,6 +89,11 @@ MediaPipe の `canonical_face_model.obj`（468 頂点、UV 付き、三角形イ
 - WebSocket はハイバネーションを使わない普通の `accept()` にする。ハイバネーションを使うとメモリ上の待機キューが消えうるので、復元処理（`serializeAttachment` から再構築）が必要になる。ハッカソンではそこまでやらない
 - **固定ルームは廃止**：クライアントは接続したら `queue`（役割 `host` / `guest`）を送るだけ。旧 `join` / `joined` / `peer-joined` / `room-full` と `?room=` は M2 で削除した。
 - **セッション指定（展示用）**：`?session=<id>`（英数字と `-` の 1〜32 文字）で開くと `queue` に `session` を載せ、同じ `<id>` の司会とゲストだけで組む。ランダムマッチの待機とは混ぜない。不正な `<id>` はトップでエラーにし、ランダムマッチへフォールバックしない。同じセッション・同じ役割の 2 人目は `error`（`session-role-taken`）で弾く。セッション内は 2 人だけなので 5.2 の直前の相手の除外は適用しない。認証は無く、ID を知っていれば入れる（推測されにくい ID を使う運用）
+- **観戦者モード（展示用）**：`?session=<id>&watch` で開くとカメラ・マイク・3D を使わず `watch` を送る（1 セッション 1 人。2 人目は `session-spectator-taken`）。司会スマホが合成 canvas（`record/compositor.ts`）の `captureStream` と録画用ミックス（`record/audioMix.ts`）の音声を、**2 本目の `RTCPeerConnection`**（司会が offer、観戦者は受信専用）で送る。ゲストとの接続とは独立で、観戦者の出入り・失敗は番組に影響しない
+  - シグナリング：クライアントの `signal` に宛先 `to: 'spectator'`（司会→観戦者）、サーバの `signal` に送信元 `from: 'spectator'`（観戦者→司会）。観戦者の `signal` は常にセッションの司会へ届く。司会には `spectator-joined` / `spectator-left`（`iceServers` つき）、観戦者には `watching`（`iceServers`）と `session-status`（司会・ゲストが `absent` / `waiting` / `paired` のどれか）を送る
+  - 観戦者がいる間だけ司会は合成 canvas を描く（録画の同意とは独立）。映像は 30fps・最大 2.5Mbps（`web/src/net/spectatorSender.ts` の定数。司会スマホの描画がカクつく／粗いときはここで調整する）
+  - 観戦画面は既定ミュート（スマホのマイクを PC のスピーカーが拾ってエコーになるのを避ける）。番組中（司会・ゲストとも `paired`）だけ映し、それ以外は「待機中」。回線が切れたら自動でつなぎ直す
+- **参加 QR（観戦画面）**：観戦の待機画面に司会用・ゲスト用の QR（`<origin>/?session=<id>&role=host|guest`）を出す。QR は `qrcode` でブラウザ内生成し、外部 API にセッション ID を送らない。`?role=` 付きで開くとトップの役割選択を飛ばす（司会はそのまま待機、ゲストはプロフィール入力から。不正値は無視）。片方が待機に入ると `session-status` でその QR を「参加済み」にし、番組中（両者 `paired`）は QR を隠す
 - 組はサーバが `matched` で通知し、相手が抜けると `peer-left` が来る（クライアントは自動で `queue` を送り直す）
 - TURN の認証情報は Worker が Cloudflare TURN の API で**マッチ成立のたびに短命のものを発行**し、`matched` メッセージに `iceServers` として載せる。API トークンは `wrangler secret` に置く
 

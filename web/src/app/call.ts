@@ -1,6 +1,12 @@
 import type { GuestLook, PeerMessage, ServerMessage } from '@tetsuko/shared';
-import { connectQueueSignaling, type QueueRequest, type QueueSignaling } from '../net/signaling';
+import {
+  buildSignalingUrl,
+  connectQueueSignaling,
+  type QueueRequest,
+  type QueueSignaling,
+} from '../net/signaling';
 import { createPeer, VIDEO_CAPTURE_FPS, type Peer } from '../net/peer';
+import { createSpectatorSender, type SpectatorSender } from '../net/spectatorSender';
 import { extractCallStats, type CallDebugInfo, type StatsEntry } from '../ui/debugOverlay';
 import {
   acceptGuestLook,
@@ -20,7 +26,6 @@ import type { HeadTarget } from './headTarget';
 import { createLostPoseSample, decodePose, PoseDelayBuffer, type PoseSample } from './remotePose';
 
 const STATS_INTERVAL_MS = 1000;
-const SIGNALING_PATH = '/ws';
 
 export interface CallOptions extends QueueRequest {
   /** 送信する顔の展開 canvas（captureStream で映像トラックにする） */
@@ -56,6 +61,15 @@ export interface CallOptions extends QueueRequest {
    * （録画があると保存画面を先に出すため、裏で次の人とマッチさせない）。省略時は並ぶ
    */
   shouldRequeue?: () => boolean;
+  /**
+   * 司会だけ：観戦者へ送る番組画面と音声（省略すると観戦者とはつながらない）。
+   * 観戦者が来ている間 true になる onActiveChange で、合成 canvas を描くかを決める
+   */
+  spectator?: {
+    videoTrack: MediaStreamTrack;
+    audioTrack: MediaStreamTrack;
+    onActiveChange: (isActive: boolean) => void;
+  };
   /** 自動再生がブロックされ、クリックが要る間 true */
   onAudioBlocked: (isBlocked: boolean) => void;
 }
@@ -95,6 +109,8 @@ export interface Call {
   takeRemotePose: (nowMs: number) => PoseSample | null;
   resumeAudio: () => void;
   getDebugInfo: () => CallDebugInfo;
+  /** 観戦者が司会とつながっている間 true（司会のみ） */
+  hasSpectator: () => boolean;
   /** 待機をやめる（以後 queue は送らない）。ソケットは dispose まで開いたまま */
   stop: () => void;
   dispose: () => void;
@@ -246,7 +262,20 @@ export function startCall(options: CallOptions): Call {
     onError: (reason) => reportError('通話の接続でエラーが起きました', reason),
   });
 
+  const spectatorSender: SpectatorSender | null =
+    options.spectator === undefined
+      ? null
+      : createSpectatorSender({
+          videoTrack: options.spectator.videoTrack,
+          audioTrack: options.spectator.audioTrack,
+          sendSignal: (payload) => signaling.sendSignal(payload, 'spectator'),
+          onActiveChange: options.spectator.onActiveChange,
+          onWarn: (reason) => console.warn(reason),
+        });
+
   const handleServerMessage = (message: ServerMessage): void => {
+    // 観戦者との接続は組の相手とは別系統。ここで処理したものは通話の状態に影響させない
+    if (spectatorSender?.handleServerMessage(message)) return;
     if (message.type === 'error') {
       isErrorShown = true;
       reportError('待機できません', describeServerError(message.code));
@@ -295,21 +324,18 @@ export function startCall(options: CallOptions): Call {
       roundTripTimeMs,
       jitterBufferDelayMs,
     }),
+    hasSpectator: () => spectatorSender?.isActive() ?? false,
     stop: () => dispatch({ type: 'stop' }),
     dispose: () => {
       isDisposed = true;
       clearInterval(statsTimer);
       signaling.close();
       peer.close();
+      spectatorSender?.close();
       options.remoteVideo.srcObject = null;
       options.remoteAudio.srcObject = null;
       // captureStream で作ったトラックだけ止める。マイク・カメラは呼び出し側の持ち物
       videoTrack.stop();
     },
   };
-}
-
-function buildSignalingUrl(): string {
-  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
-  return `${scheme}://${window.location.host}${SIGNALING_PATH}`;
 }
