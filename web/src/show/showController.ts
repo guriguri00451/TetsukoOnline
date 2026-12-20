@@ -60,6 +60,8 @@ export interface ShowState {
   readonly segmentIndex: number | null;
   readonly topic: ShowTopicState | null;
   readonly cut: CameraCut;
+  /** 司会が最後に camera を送った時刻。定期再送の間隔を測る（ゲスト側は使わない） */
+  readonly lastCameraSentMs: number | null;
   readonly director: CameraDirector;
   readonly guestProfile: GuestProfile | null;
   readonly hasFinished: boolean;
@@ -100,11 +102,15 @@ function initialState(role: Role, config: ShowConfig): ShowState {
     segmentIndex: null,
     topic: null,
     cut: 'wide',
+    lastCameraSentMs: null,
     director: new CameraDirector(),
     guestProfile: null,
     hasFinished: false,
   };
 }
+
+/** 司会が現在のカットを送り直す間隔 */
+const CAMERA_RESYNC_INTERVAL_MS = 1_000;
 
 // countdown の声は経過時間で鳴らす（showRunner）ので、ここには入れない
 const MEDIA_BY_KIND: Partial<Record<SegmentKind, MediaKey>> = {
@@ -161,6 +167,8 @@ function start(state: ShowState, nowMs: number): ShowTransition {
     ...state,
     phase: 'running',
     hostClock: new HostShowClock(nowMs, config.timeline, config.speed),
+    // 開始直後はゲストの runner がまだ無いことがあるので、最初の再送は 1 周期あとに回す
+    lastCameraSentMs: nowMs,
   };
   return tick(running, nowMs);
 }
@@ -174,7 +182,24 @@ function hostTick(state: ShowState, nowMs: number): ShowTransition {
   if (result === 'finished') return finish(state);
   const entered = result === null ? noop(state) : enterHostSegment(state, result, nowMs);
   const autoSelected = autoSelectTopic(entered.state, nowMs);
-  return { state: autoSelected.state, effects: [...entered.effects, ...autoSelected.effects] };
+  const resynced = resyncCamera(autoSelected.state, nowMs);
+  return {
+    state: resynced.state,
+    effects: [...entered.effects, ...autoSelected.effects, ...resynced.effects],
+  };
+}
+
+/**
+ * camera は切り替わった瞬間にしか送らないので、ゲストが取りこぼすと次の切り替えまでズレたままになる。
+ * 今のカットを一定間隔で送り直して、取りこぼしから戻れるようにする（ゲストの set-camera は同じカットなら冪等）
+ */
+function resyncCamera(state: ShowState, nowMs: number): ShowTransition {
+  const last = state.lastCameraSentMs;
+  if (last !== null && nowMs - last < CAMERA_RESYNC_INTERVAL_MS) return noop(state);
+  return {
+    state: { ...state, lastCameraSentMs: nowMs },
+    effects: [{ type: 'send', message: { type: 'camera', cut: state.cut, sentAt: nowMs } }],
+  };
 }
 
 /** 選択時間を過ぎても司会が選ばなかったら、候補からランダムで決める */
@@ -313,7 +338,7 @@ function levels(
   const cut = state.director.update(event);
   if (cut === null) return noop(state);
   return {
-    state: { ...state, cut },
+    state: { ...state, cut, lastCameraSentMs: event.nowMs },
     effects: [
       { type: 'set-camera', cut },
       { type: 'send', message: { type: 'camera', cut, sentAt: event.nowMs } },
