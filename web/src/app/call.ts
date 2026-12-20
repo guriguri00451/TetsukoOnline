@@ -261,7 +261,7 @@ export function startCall(options: CallOptions): Call {
 
   const signaling: QueueSignaling = connectQueueSignaling(
     buildSignalingUrl(),
-    { role: options.role },
+    { role: options.role, session: options.session },
     {
       onMessage: handleServerMessage,
       onError: (reason) => reportError('シグナリングでエラーが起きました', reason),

@@ -1,7 +1,9 @@
 import {
   GUEST_INTRO_MAX_LENGTH,
+  GUEST_INTRO_MIN_LENGTH,
   GUEST_NAME_MAX_LENGTH,
   GUEST_TITLE_MAX_LENGTH,
+  GUEST_TITLE_MIN_LENGTH,
 } from '@tetsuko/shared';
 
 export interface GuestProfileInput {
@@ -36,11 +38,15 @@ export function validateGuestProfile(input: GuestProfileInput): GuestProfileResu
   }
   if (value.title === '') {
     errors.push('肩書きを入力してください');
+  } else if (lengthOf(value.title) < GUEST_TITLE_MIN_LENGTH) {
+    errors.push(`肩書きは${GUEST_TITLE_MIN_LENGTH}文字以上にしてください`);
   } else if (lengthOf(value.title) > GUEST_TITLE_MAX_LENGTH) {
     errors.push(`肩書きは${GUEST_TITLE_MAX_LENGTH}文字以内にしてください`);
   }
   if (value.intro === '') {
     errors.push('紹介してほしいことを入力してください');
+  } else if (lengthOf(value.intro) < GUEST_INTRO_MIN_LENGTH) {
+    errors.push(`紹介してほしいことは${GUEST_INTRO_MIN_LENGTH}文字以上にしてください`);
   } else if (lengthOf(value.intro) > GUEST_INTRO_MAX_LENGTH) {
     errors.push(`紹介してほしいことは${GUEST_INTRO_MAX_LENGTH}文字以内にしてください`);
   }

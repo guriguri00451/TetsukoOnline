@@ -11,9 +11,9 @@ export const SHOW_TIMELINE: readonly TimelineSegment[] = [
   // 秒読みとキュー出し。声・手のタイミングは countdown.ts
   { kind: 'countdown', durationMs: 7_000, label: 'カウントダウン' },
   { kind: 'opening', durationMs: 33_000, label: 'オープニング' },
-  { kind: 'greeting', durationMs: 27_000, label: 'ごあいさつ' },
+  { kind: 'greeting', durationMs: 45_000, label: 'ごあいさつ' },
   // 冒頭の TOPIC_CHOICE_MS（topics.ts）は 4 択を選ぶ時間で、残りがトーク
-  { kind: 'topic', durationMs: 90_000, label: 'お題トーク' },
+  { kind: 'topic', durationMs: 72_000, label: 'お題トーク' },
   { kind: 'closing', durationMs: 20_000, label: '締め' },
   { kind: 'ending', durationMs: 10_000, label: 'エンディング' },
 ];

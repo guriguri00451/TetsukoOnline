@@ -46,6 +46,7 @@ import {
   type ScreenRect,
 } from './studio';
 import { startCall, type Call } from './app/call';
+import { parseSessionParam } from './net/sessionParam';
 import {
   createAudioLevelReaderFactory,
   LevelMonitor,
@@ -843,6 +844,16 @@ function createSession(options: SessionOptions): Session {
   };
 
   const begin = async (role: Role): Promise<void> => {
+    const sessionParam = parseSessionParam(window.location.search);
+    if (sessionParam.kind === 'invalid') {
+      // ランダムマッチへ落とさず、トップに留めてエラーを出す
+      showFatalError(
+        errorElement,
+        'セッション指定が正しくありません',
+        new Error('?session= は英数字と - の 1〜32 文字で指定してください'),
+      );
+      return;
+    }
     isStarting = true;
     setButtonsDisabled(true);
     try {
@@ -887,6 +898,7 @@ function createSession(options: SessionOptions): Session {
       }
       call = startCall({
         role,
+        session: sessionParam.kind === 'session' ? sessionParam.session : undefined,
         faceCanvas: options.faceCanvas,
         microphoneTrack,
         poseDelayMs: parsePoseDelay(new URLSearchParams(window.location.search).get('poseDelay')),

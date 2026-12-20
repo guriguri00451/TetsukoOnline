@@ -19,7 +19,9 @@ export const ICE_SERVER_CREDENTIAL_MAX_LENGTH = 512;
 
 // ゲスト紹介の文字数上限。web の入力検証も同じ定数を使う。
 export const GUEST_NAME_MAX_LENGTH = 20;
+export const GUEST_TITLE_MIN_LENGTH = 8;
 export const GUEST_TITLE_MAX_LENGTH = 20;
+export const GUEST_INTRO_MIN_LENGTH = 15;
 export const GUEST_INTRO_MAX_LENGTH = 60;
 /** 音声認識の字幕 1 通の上限。画面に出るのは末尾 2 行ぶんなので長く送る意味はない */
 export const LIVE_CAPTION_MAX_LENGTH = 80;
@@ -52,6 +54,15 @@ const codePointString = (min: number, max: number) =>
 
 const roleSchema = z.enum(['host', 'guest']);
 
+export const SESSION_ID_MAX_LENGTH = 32;
+// 英数字と '-' のみ。Worker 側の検証も兼ねるので web からも同じ正規表現を使う
+export const SESSION_ID_PATTERN = /^[A-Za-z0-9-]+$/;
+export const sessionIdSchema = z
+  .string()
+  .min(1)
+  .max(SESSION_ID_MAX_LENGTH)
+  .regex(SESSION_ID_PATTERN);
+
 const iceServerUrl = z.string().min(1).max(ICE_SERVER_URL_MAX_LENGTH);
 
 export const iceServerSchema = z.strictObject({
@@ -68,7 +79,12 @@ export const signalPayloadSchema = z.union([
 export const clientMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
   // 役割は本人が選んだものだけ。もう一方の役割に回されることはない（司会は常に「徹子」）
-  z.strictObject({ type: z.literal('queue'), role: roleSchema }),
+  // session があれば同じ ID の相手とだけ組む（ランダムマッチの待機とは混ぜない）
+  z.strictObject({
+    type: z.literal('queue'),
+    role: roleSchema,
+    session: sessionIdSchema.optional(),
+  }),
   z.strictObject({ type: z.literal('leave') }),
 ]);
 
@@ -81,7 +97,10 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
   z.strictObject({ type: z.literal('peer-left') }),
-  z.strictObject({ type: z.literal('error'), code: z.enum(['invalid-message']) }),
+  z.strictObject({
+    type: z.literal('error'),
+    code: z.enum(['invalid-message', 'session-role-taken']),
+  }),
 ]);
 
 export const peerMessageSchema = z.discriminatedUnion('type', [
@@ -122,8 +141,8 @@ export const peerMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('guest:profile'),
     name: codePointString(1, GUEST_NAME_MAX_LENGTH),
-    title: codePointString(1, GUEST_TITLE_MAX_LENGTH),
-    intro: codePointString(1, GUEST_INTRO_MAX_LENGTH),
+    title: codePointString(GUEST_TITLE_MIN_LENGTH, GUEST_TITLE_MAX_LENGTH),
+    intro: codePointString(GUEST_INTRO_MIN_LENGTH, GUEST_INTRO_MAX_LENGTH),
   }),
   // 話した内容の音声認識結果（双方向）。相手の画面と録画の字幕に出す。isFinal=false は認識途中
   z.strictObject({

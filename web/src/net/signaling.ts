@@ -18,7 +18,7 @@ export interface Signaling {
 }
 
 type QueueMessage = Extract<ClientMessage, { type: 'queue' }>;
-export type QueueRequest = Pick<QueueMessage, 'role'>;
+export type QueueRequest = Pick<QueueMessage, 'role' | 'session'>;
 
 export interface QueueSignaling extends Signaling {
   /** 待機キューに入り直す（スキップ・相手の退出のあと）。同じ role を送る。 */

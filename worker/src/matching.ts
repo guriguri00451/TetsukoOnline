@@ -6,6 +6,8 @@ export type Waiting = {
   enqueuedAtMs: number;
   // スキップ直後の再マッチ防止用。なければ null
   lastPeerId: string | null;
+  // URL で指定されたセッション。null はランダムマッチ
+  session: string | null;
 };
 
 export type Pair = { hostId: string; guestId: string };
@@ -19,6 +21,8 @@ function byArrival(a: Waiting, b: Waiting): number {
 }
 
 function canPair(host: Waiting, guest: Waiting, nowMs: number): boolean {
+  // セッションは 2 人しかいないので直前の相手の除外は適用しない（番組のあとすぐ同じ 2 人に戻る）
+  if (host.session !== null) return true;
   const isRecentPeer = host.lastPeerId === guest.id || guest.lastPeerId === host.id;
   if (!isRecentPeer) return true;
   const longestWaitMs = Math.max(nowMs - host.enqueuedAtMs, nowMs - guest.enqueuedAtMs);
@@ -26,10 +30,19 @@ function canPair(host: Waiting, guest: Waiting, nowMs: number): boolean {
 }
 
 /**
- * 司会 × ゲストだけを先着順で組む。役割は本人が選んだものから変えない（SPEC 3 章）ので、
- * 相手の役割の人がいなければ待ち続ける。
+ * 司会 × ゲストだけを先着順で組む。役割は本人が選んだものから変えないので、
+ * 相手の役割の人がいなければ待ち続ける。セッション指定の人は同じセッションの中だけで組み、
+ * ランダムマッチの待機とも別セッションとも混ぜない。
  */
 export function matchPairs(waiting: readonly Waiting[], nowMs: number): Pair[] {
+  const groups = new Map<string | null, Waiting[]>();
+  for (const entry of waiting) {
+    groups.set(entry.session, [...(groups.get(entry.session) ?? []), entry]);
+  }
+  return [...groups.values()].flatMap((group) => matchWithinGroup(group, nowMs));
+}
+
+function matchWithinGroup(waiting: readonly Waiting[], nowMs: number): Pair[] {
   const hosts = waiting.filter((w) => w.role === 'host').sort(byArrival);
   const guests = waiting.filter((w) => w.role === 'guest').sort(byArrival);
   const usedGuestIds = new Set<string>();
