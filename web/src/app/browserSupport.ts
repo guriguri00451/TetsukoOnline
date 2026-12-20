@@ -1,6 +1,5 @@
 export interface BrowserEnv {
   userAgent: string;
-  maxTouchPoints: number;
   hasGetUserMedia: boolean;
   hasWebGL: boolean;
   hasPeerConnection: boolean;
@@ -8,21 +7,26 @@ export interface BrowserEnv {
 
 export type BrowserSupport = { ok: true } | { ok: false; reason: string };
 
-/** iPadOS 13 以降は UA が Macintosh を名乗るので、タッチ点数で本物の Mac と見分ける */
-function isIos(userAgent: string, maxTouchPoints: number): boolean {
-  if (/iPhone|iPad|iPod/.test(userAgent)) return true;
-  return /Macintosh/.test(userAgent) && maxTouchPoints > 1;
+/**
+ * Safari 判定。Chrome / Firefox / Edge などは互換のため UA に "Safari/" を含めるので、
+ * それらの固有トークンが無いものだけを Safari とみなす。
+ * iOS 版 Chrome 等（CriOS / FxiOS / EdgiOS）は通す。
+ */
+function isSafari(userAgent: string): boolean {
+  if (!/Safari\//.test(userAgent)) return false;
+  return !/Chrome|Chromium|CriOS|FxiOS|EdgiOS|Edg|OPR|OPiOS|SamsungBrowser|Android/.test(userAgent);
 }
 
 /**
  * UA で Chrome かどうかは見ない（Edge など Chromium 系や、機能のそろった Firefox も通す）。
- * 見るのは iOS / iPadOS（全ブラウザが WebKit で、この番組の通信・録画が安定しない）と、必要な機能の有無だけ。
+ * 見るのは Safari（この番組の通信・録画が安定しない）と、必要な機能の有無だけ。
+ * iPhone でも Chrome など Safari 以外なら弾かない。
  */
 export function detectBrowserSupport(env: BrowserEnv): BrowserSupport {
-  if (isIos(env.userAgent, env.maxTouchPoints)) {
+  if (isSafari(env.userAgent)) {
     return {
       ok: false,
-      reason: 'iPhone・iPad には対応していません。PC または Android の Chrome で開いてください。',
+      reason: 'Safari には対応していません。Chrome で開いてください。',
     };
   }
   const missing: string[] = [];
@@ -32,7 +36,7 @@ export function detectBrowserSupport(env: BrowserEnv): BrowserSupport {
   if (missing.length > 0) {
     return {
       ok: false,
-      reason: `このブラウザは ${missing.join('・')} に対応していません。PC または Android の Chrome で開いてください。`,
+      reason: `このブラウザは ${missing.join('・')} に対応していません。Chrome で開いてください。`,
     };
   }
   return { ok: true };
