@@ -7,9 +7,16 @@ export interface RecordingAudioMix {
   dispose(): void;
 }
 
+/**
+ * BGM 音源はピークがほぼ 0 dBFS（theme.wav は -2.3 dB）で、マイク音声より大きく声が埋もれる。
+ * 約 -10 dB に下げる。スピーカーと録画の両方に効かせるため、バスで一括して掛ける
+ */
+export const BGM_GAIN = 0.3;
+
 export function createRecordingAudioMix(audioContext: AudioContext): RecordingAudioMix {
   const recordingDestination = audioContext.createMediaStreamDestination();
   const bgmBus = audioContext.createGain();
+  bgmBus.gain.value = BGM_GAIN;
   bgmBus.connect(audioContext.destination);
   bgmBus.connect(recordingDestination);
 
