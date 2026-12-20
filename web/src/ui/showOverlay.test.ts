@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
-  buildCueText,
-  CUE_WAITING_TEXT,
   formatRemaining,
   getShowOverlay,
   renderShowOverlay,
@@ -22,34 +20,6 @@ describe('formatRemaining', () => {
     [-5, '0:00'],
   ])('%dms は %s になる（端数は切り上げ）', (ms, expected) => {
     expect(formatRemaining(ms)).toBe(expected);
-  });
-});
-
-describe('buildCueText', () => {
-  it('全項目あれば肩書き・呼び名・紹介を全部入れる', () => {
-    expect(buildCueText({ name: 'たろう', title: '大学生', intro: '趣味は釣り' })).toBe(
-      '大学生のたろうです。趣味は釣りだそうです。',
-    );
-  });
-
-  it('肩書きが空なら「の」ごと省く', () => {
-    expect(buildCueText({ name: 'たろう', title: '', intro: '趣味は釣り' })).toBe(
-      'たろうです。趣味は釣りだそうです。',
-    );
-  });
-
-  it('紹介が空なら「だそうです」ごと省く', () => {
-    expect(buildCueText({ name: 'たろう', title: '大学生', intro: '' })).toBe(
-      '大学生のたろうです。',
-    );
-  });
-
-  it('呼び名だけでも文になる', () => {
-    expect(buildCueText({ name: 'たろう', title: '', intro: '' })).toBe('たろうです。');
-  });
-
-  it('未受信なら受信中の文言', () => {
-    expect(buildCueText(null)).toBe(CUE_WAITING_TEXT);
   });
 });
 

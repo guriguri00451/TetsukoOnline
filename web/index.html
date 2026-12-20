@@ -56,13 +56,26 @@
         <div id="lobby-panel" role="tabpanel" aria-labelledby="preview-role-host" hidden>
           <fieldset id="lobby-guest-fields" hidden>
             <legend>ゲストのプロフィール</legend>
-            <label>呼び名（必須・20文字まで）<input type="text" id="lobby-name" /></label>
-            <label>肩書き（20文字まで）<input type="text" id="lobby-title" /></label>
+            <p id="lobby-fill-hint">
+              司会が読む台本の空欄です。すべて入力してください（空欄は不可）。
+            </p>
             <label
-              >紹介してほしいこと（60文字まで）<input
+              >「今日のお客様は、【肩書き】の〜」（20文字まで）<input
+                type="text"
+                id="lobby-title"
+                placeholder="例：大学生"
+            /></label>
+            <label
+              >「〜の【呼び名】さんです」（20文字まで）<input
+                type="text"
+                id="lobby-name"
+                placeholder="例：たろう"
+            /></label>
+            <label
+              >「〜さんは、【　　】だそうです」（60文字まで）<input
                 type="text"
                 id="lobby-intro"
-                placeholder="例：釣りが趣味（「〜だそうです」に続きます）"
+                placeholder="例：釣りが趣味"
             /></label>
             <div id="lobby-errors" hidden></div>
           </fieldset>
@@ -180,8 +193,8 @@
     </div>
     <div id="entry-camera-request" class="entry-screen" hidden>
       <div class="entry-panel tk-panel">
-        <h2 class="entry-heading">カメラを使います</h2>
-        <p>ブラウザの許可ダイアログで、カメラを「許可」してください。</p>
+        <h2 class="entry-heading">カメラとマイクを使います</h2>
+        <p>ブラウザの許可ダイアログで、カメラとマイクを「許可」してください。</p>
       </div>
     </div>
     <div id="entry-preparing" class="entry-screen" hidden>

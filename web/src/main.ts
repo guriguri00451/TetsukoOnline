@@ -120,12 +120,21 @@ function requireElement<T extends HTMLElement>(id: string, type: new () => T): T
   return element;
 }
 
-/** 失敗はそのまま投げる（describeCameraError が DOMException.name で分類するため、包まない） */
+/**
+ * カメラとマイクを 1 回の getUserMedia で聞く（許可ダイアログを 1 回にまとめるため）。
+ * マイクはここでは許可を取るだけで、すぐ止める。待機を始めるまで録音中表示を出さないのと、
+ * 許可済みなら begin() 側の取得ではダイアログが出ないため。
+ * 失敗はそのまま投げる（describeCameraError が DOMException.name で分類するため、包まない）。
+ */
 async function startCamera(video: HTMLVideoElement): Promise<MediaStream> {
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { width: 1280, height: 720 },
-    audio: false,
+    audio: MIC_CONSTRAINTS,
   });
+  for (const track of stream.getAudioTracks()) {
+    track.stop();
+    stream.removeTrack(track);
+  }
   video.srcObject = stream;
   await video.play();
   return stream;
@@ -139,7 +148,7 @@ function canUseWebGL(): boolean {
   }
 }
 
-/** 待機ボタンを押したときに初めて取る。拒否は理由付きで呼び出し側に伝える */
+/** 待機ボタンを押したときに取る（許可は起動時に取得済み）。失敗は理由付きで呼び出し側に伝える */
 async function startMicrophone(): Promise<MediaStream> {
   try {
     return await navigator.mediaDevices.getUserMedia({ audio: MIC_CONSTRAINTS, video: false });

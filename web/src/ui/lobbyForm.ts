@@ -34,10 +34,14 @@ export function validateGuestProfile(input: GuestProfileInput): GuestProfileResu
   } else if (lengthOf(value.name) > GUEST_NAME_MAX_LENGTH) {
     errors.push(`呼び名は${GUEST_NAME_MAX_LENGTH}文字以内にしてください`);
   }
-  if (lengthOf(value.title) > GUEST_TITLE_MAX_LENGTH) {
+  if (value.title === '') {
+    errors.push('肩書きを入力してください');
+  } else if (lengthOf(value.title) > GUEST_TITLE_MAX_LENGTH) {
     errors.push(`肩書きは${GUEST_TITLE_MAX_LENGTH}文字以内にしてください`);
   }
-  if (lengthOf(value.intro) > GUEST_INTRO_MAX_LENGTH) {
+  if (value.intro === '') {
+    errors.push('紹介してほしいことを入力してください');
+  } else if (lengthOf(value.intro) > GUEST_INTRO_MAX_LENGTH) {
     errors.push(`紹介してほしいことは${GUEST_INTRO_MAX_LENGTH}文字以内にしてください`);
   }
 
