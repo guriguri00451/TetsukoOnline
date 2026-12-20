@@ -10,26 +10,26 @@ export function describeCameraError(error: unknown): CameraErrorDescription {
     case 'NotAllowedError':
     case 'SecurityError':
       return {
-        title: 'カメラの使用が許可されていません',
+        title: 'カメラとマイクの使用が許可されていません',
         howToFix:
-          'Chrome のアドレスバー左の鍵アイコンからカメラを「許可」に変えてください。自動で始まります（始まらなければ「もう一度」を押してください）。',
+          'Chrome のアドレスバー左の鍵アイコンからカメラとマイクを「許可」に変えてください。自動で始まります（始まらなければ「もう一度」を押してください）。',
       };
     case 'NotFoundError':
     case 'OverconstrainedError':
       return {
-        title: 'カメラが見つかりません',
-        howToFix: 'カメラをつないでから、「もう一度」を押してください。',
+        title: 'カメラまたはマイクが見つかりません',
+        howToFix: 'カメラとマイクをつないでから、「もう一度」を押してください。',
       };
     case 'NotReadableError':
       return {
-        title: 'カメラを開けません',
+        title: 'カメラまたはマイクを開けません',
         howToFix:
-          '他のアプリ（Zoom など）がカメラを使っているかもしれません。閉じてから「もう一度」を押してください。',
+          '他のアプリ（Zoom など）がカメラやマイクを使っているかもしれません。閉じてから「もう一度」を押してください。',
       };
     default: {
       const message = error instanceof Error && error.message ? error.message : String(error);
       return {
-        title: 'カメラを開けませんでした',
+        title: 'カメラまたはマイクを開けませんでした',
         howToFix: `原因が分かりませんでした（${message}）。ページを開き直してから、もう一度試してください。`,
       };
     }
