@@ -52,6 +52,15 @@ const codePointString = (min: number, max: number) =>
 
 const roleSchema = z.enum(['host', 'guest']);
 
+export const SESSION_ID_MAX_LENGTH = 32;
+// 英数字と '-' のみ。Worker 側の検証も兼ねるので web からも同じ正規表現を使う
+export const SESSION_ID_PATTERN = /^[A-Za-z0-9-]+$/;
+export const sessionIdSchema = z
+  .string()
+  .min(1)
+  .max(SESSION_ID_MAX_LENGTH)
+  .regex(SESSION_ID_PATTERN);
+
 const iceServerUrl = z.string().min(1).max(ICE_SERVER_URL_MAX_LENGTH);
 
 export const iceServerSchema = z.strictObject({
@@ -68,7 +77,12 @@ export const signalPayloadSchema = z.union([
 export const clientMessageSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
   // 役割は本人が選んだものだけ。もう一方の役割に回されることはない（司会は常に「徹子」）
-  z.strictObject({ type: z.literal('queue'), role: roleSchema }),
+  // session があれば同じ ID の相手とだけ組む（ランダムマッチの待機とは混ぜない）
+  z.strictObject({
+    type: z.literal('queue'),
+    role: roleSchema,
+    session: sessionIdSchema.optional(),
+  }),
   z.strictObject({ type: z.literal('leave') }),
 ]);
 
@@ -81,7 +95,10 @@ export const serverMessageSchema = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('signal'), payload: signalPayloadSchema }),
   z.strictObject({ type: z.literal('peer-left') }),
-  z.strictObject({ type: z.literal('error'), code: z.enum(['invalid-message']) }),
+  z.strictObject({
+    type: z.literal('error'),
+    code: z.enum(['invalid-message', 'session-role-taken']),
+  }),
 ]);
 
 export const peerMessageSchema = z.discriminatedUnion('type', [

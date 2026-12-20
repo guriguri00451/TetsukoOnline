@@ -8,9 +8,13 @@ type Queued = {
   role: Role;
   enqueuedAtMs: number;
   lastPeerId: string | null;
+  session: string | null;
 };
 type Paired = {
   status: 'paired';
+  // 役割とセッションは「同じセッションの同じ役割は 1 人だけ」の判定用
+  role: Role;
+  session: string | null;
   peerId: string;
   lastPeerId: string | null;
 };
@@ -25,6 +29,7 @@ export type Transition = { state: LobbyState; outgoing: Outgoing[] };
 export type LobbyStats = { connections: number; waiting: number; pairs: number };
 
 const INVALID: ServerMessage = { type: 'error', code: 'invalid-message' };
+const ROLE_TAKEN: ServerMessage = { type: 'error', code: 'session-role-taken' };
 
 export function createLobbyState(): LobbyState {
   return new Map();
@@ -42,16 +47,34 @@ export function connect(state: LobbyState, id: string): LobbyState {
   return withConnection(state, id, { status: 'idle', lastPeerId: null });
 }
 
-export function queue(state: LobbyState, id: string, role: Role, nowMs: number): Transition {
+function isRoleTaken(state: LobbyState, id: string, role: Role, session: string): boolean {
+  for (const [otherId, other] of state) {
+    if (otherId === id || other.status === 'idle') continue;
+    if (other.session === session && other.role === role) return true;
+  }
+  return false;
+}
+
+export function queue(
+  state: LobbyState,
+  id: string,
+  role: Role,
+  nowMs: number,
+  session: string | null = null,
+): Transition {
   const current = state.get(id);
   // 待機中・組あり中の再 queue は不正。未知の接続も弾く
   if (current?.status !== 'idle') return reject(state, id);
+  if (session !== null && isRoleTaken(state, id, role, session)) {
+    return { state, outgoing: [{ to: id, message: ROLE_TAKEN }] };
+  }
   return {
     state: withConnection(state, id, {
       status: 'waiting',
       role,
       enqueuedAtMs: nowMs,
       lastPeerId: current.lastPeerId,
+      session,
     }),
     outgoing: [{ to: id, message: { type: 'queued' } }],
   };
@@ -109,6 +132,7 @@ export function listWaiting(state: LobbyState): Waiting[] {
       role: connection.role,
       enqueuedAtMs: connection.enqueuedAtMs,
       lastPeerId: connection.lastPeerId,
+      session: connection.session,
     });
   }
   return waiting;
@@ -137,11 +161,15 @@ export function applyMatches(
     }
     next = withConnection(next, hostId, {
       status: 'paired',
+      role: 'host',
+      session: host.session,
       peerId: guestId,
       lastPeerId: host.lastPeerId,
     });
     next = withConnection(next, guestId, {
       status: 'paired',
+      role: 'guest',
+      session: guest.session,
       peerId: hostId,
       lastPeerId: guest.lastPeerId,
     });

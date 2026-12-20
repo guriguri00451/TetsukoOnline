@@ -87,7 +87,9 @@ MediaPipe の `canonical_face_model.obj`（468 頂点、UV 付き、三角形イ
 
 - 全員が 1 つの DO（`Lobby`）に WebSocket でつながる。DO がそのまま SDP / ICE の中継もする（相手のソケットが同じ DO にいるので転送するだけ）
 - WebSocket はハイバネーションを使わない普通の `accept()` にする。ハイバネーションを使うとメモリ上の待機キューが消えうるので、復元処理（`serializeAttachment` から再構築）が必要になる。ハッカソンではそこまでやらない
-- **固定ルームは廃止**：クライアントは接続したら `queue`（役割 `host` / `guest`）を送るだけで、ルーム名は無い。旧 `join` / `joined` / `peer-joined` / `room-full` と `?room=` は M2 で削除した。組はサーバが `matched` で通知し、相手が抜けると `peer-left` が来る（クライアントは自動で `queue` を送り直す）
+- **固定ルームは廃止**：クライアントは接続したら `queue`（役割 `host` / `guest`）を送るだけ。旧 `join` / `joined` / `peer-joined` / `room-full` と `?room=` は M2 で削除した。
+- **セッション指定（展示用）**：`?session=<id>`（英数字と `-` の 1〜32 文字）で開くと `queue` に `session` を載せ、同じ `<id>` の司会とゲストだけで組む。ランダムマッチの待機とは混ぜない。不正な `<id>` はトップでエラーにし、ランダムマッチへフォールバックしない。同じセッション・同じ役割の 2 人目は `error`（`session-role-taken`）で弾く。セッション内は 2 人だけなので 5.2 の直前の相手の除外は適用しない。認証は無く、ID を知っていれば入れる（推測されにくい ID を使う運用）
+- 組はサーバが `matched` で通知し、相手が抜けると `peer-left` が来る（クライアントは自動で `queue` を送り直す）
 - TURN の認証情報は Worker が Cloudflare TURN の API で**マッチ成立のたびに短命のものを発行**し、`matched` メッセージに `iceServers` として載せる。API トークンは `wrangler secret` に置く
 
 ### 5.2 マッチングのロジック

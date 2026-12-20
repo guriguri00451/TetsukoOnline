@@ -225,6 +225,24 @@ describe('matching messages', () => {
     expect(parseClientMessage(json({ type: 'queue', role: 'any' })).ok).toBe(false);
   });
 
+  it('accepts queue with a valid session', () => {
+    const session = 'Booth-1'.padEnd(32, 'x');
+    expect(parseClientMessage(json({ type: 'queue', role: 'host', session })).ok).toBe(true);
+  });
+
+  it.each([
+    ['empty', ''],
+    ['33 chars', 'a'.repeat(33)],
+    ['symbol', 'a_b'],
+    ['space', 'a b'],
+  ])('rejects queue with an invalid session (%s)', (_label, session) => {
+    expect(parseClientMessage(json({ type: 'queue', role: 'host', session })).ok).toBe(false);
+  });
+
+  it('accepts the session-role-taken error', () => {
+    expect(parseServerMessage(json({ type: 'error', code: 'session-role-taken' })).ok).toBe(true);
+  });
+
   it('rejects queue without role', () => {
     expect(parseClientMessage(json({ type: 'queue' })).ok).toBe(false);
   });
