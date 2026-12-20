@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SEATED_MS } from './guestEntrance';
 import {
   buildOpeningScript,
   captionFor,
@@ -73,5 +74,22 @@ describe('buildOpeningScript', () => {
   });
   it('行の長さは文字数が多いほど長い', () => {
     expect(readingDurationMs('あ'.repeat(30))).toBeGreaterThan(readingDurationMs('あ'.repeat(10)));
+  });
+});
+
+describe('OP 台本の長さと入場演出', () => {
+  const scriptEndMs = (profile: { name: string; title: string; intro: string } | null): number => {
+    const lines = buildOpeningScript(profile);
+    return Math.max(...lines.map((line) => line.endMs));
+  };
+
+  it('ふつうのゲスト情報なら、台本は入場の着席完了（18s）の前後 5 秒以内に終わる', () => {
+    const profile = { name: '山田太郎', title: '俳優', intro: '最近は料理にはまっている' };
+
+    expect(Math.abs(scriptEndMs(profile) - SEATED_MS)).toBeLessThan(5000);
+  });
+
+  it('ゲスト情報が未着の間は最初の 1 行だけで、入場の途中で終わる', () => {
+    expect(scriptEndMs(null)).toBeLessThan(10_000);
   });
 });

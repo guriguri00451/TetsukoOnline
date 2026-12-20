@@ -20,6 +20,8 @@ export type ShowEvent =
   /** 開発用：司会の時計を次のパートの頭まで進める */
   | { type: 'skip-segment'; nowMs: number }
   | { type: 'levels'; hostLevel: number; guestLevel: number; nowMs: number }
+  /** 画面のカットを director の外で変えたとき、director の内部カットをそろえる（OP の着席後など） */
+  | { type: 'sync-cut'; cut: CameraCut; nowMs: number }
   | { type: 'reset' };
 
 export type ShowEffect =
@@ -143,6 +145,9 @@ export function transitionShow(state: ShowState, event: ShowEvent): ShowTransiti
       return skipSegment(state, event.nowMs);
     case 'levels':
       return levels(state, event);
+    case 'sync-cut':
+      state.director.syncCut(event.cut, event.nowMs);
+      return { state: { ...state, cut: event.cut }, effects: [] };
   }
 }
 

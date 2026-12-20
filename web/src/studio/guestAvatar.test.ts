@@ -6,13 +6,24 @@ import {
   SKIN_COLORS,
   type GuestLook,
 } from '@tetsuko/shared';
-import { Group, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
+import {
+  AnimationClip,
+  Bone,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  type Object3D,
+  Vector3,
+  VectorKeyframeTrack,
+} from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import {
   applyGuestLook,
+  createAnimatedGuestAvatarFactory,
   createGuestAvatarFactory,
   createPlaceholderGuestParts,
   loadGuestPartsTemplate,
+  validateGuestParts,
 } from './guestAvatar';
 import { findRequiredNodes } from './nodes';
 
@@ -250,5 +261,206 @@ describe('applyGuestLook', () => {
       applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, hair });
       expect(visibleNames(avatar, 'Hair_')).toEqual([`Hair_${hair}`]);
     }
+  });
+});
+
+describe('applyGuestLook with a rigged avatar', () => {
+  const createRiggedAvatar = (): Group => {
+    const avatar = createGuestAvatarFactory(null)();
+    const armature = new Group();
+    armature.name = 'Armature';
+    avatar.add(armature);
+    return avatar;
+  };
+
+  it('scales Armature by build/height and Neck by their inverse', () => {
+    const avatar = createRiggedAvatar();
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, build: 2, height: 0 });
+    const armature = avatar.getObjectByName('Armature') as Object3D;
+    expect(armature.scale.toArray()).toEqual([1.12, 0.8, 1.12]);
+    const neckScale = findRequiredNodes(avatar).neck.scale;
+    expect(neckScale.toArray()).toEqual([1 / 1.12, 1 / 0.8, 1 / 1.12]);
+  });
+
+  it('leaves Torso, HandAcc and Neck position uncorrected', () => {
+    const avatar = createRiggedAvatar();
+    const neck = findRequiredNodes(avatar).neck;
+    const neckY = neck.position.y;
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height: 2, handAcc: 'mic' });
+    expect((avatar.getObjectByName('HandAcc_mic') as Object3D).scale.toArray()).toEqual([1, 1, 1]);
+    expect((avatar.getObjectByName('Torso') as Object3D).scale.toArray()).toEqual([1, 1, 1]);
+    expect(neck.position.y).toBe(neckY);
+  });
+
+  it('does not accumulate scale or Head position across repeated applications', () => {
+    const avatar = createRiggedAvatar();
+    const head = findRequiredNodes(avatar).head;
+    applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height: 1 });
+    const headY = head.position.y;
+    for (const height of [2, 2, 0, 2] as const) {
+      applyGuestLook(avatar, { ...DEFAULT_GUEST_LOOK, height, build: 2 });
+    }
+    expect((avatar.getObjectByName('Armature') as Object3D).scale.y).toBe(1.25);
+    expect(head.position.y).toBeCloseTo(headY * 1.25);
+  });
+});
+
+const RIG_BONES = [
+  'Hips',
+  'Spine',
+  'Thigh_L',
+  'Thigh_R',
+  'Shin_L',
+  'Shin_R',
+  'Foot_L',
+  'Foot_R',
+  'UpperArm_L',
+  'UpperArm_R',
+  'Forearm_L',
+  'Forearm_R',
+];
+
+// Hips の Y を 0→1（Walk 1 秒）、0→-1（SitDown 2 秒）、一定（Seated 1 秒）で動かすダミー
+const dummyClips = (): AnimationClip[] => [
+  new AnimationClip('Walk', 1, [
+    new VectorKeyframeTrack('Hips.position', [0, 1], [0, 0, 0, 0, 1, 0]),
+  ]),
+  new AnimationClip('SitDown', 2, [
+    new VectorKeyframeTrack('Hips.position', [0, 2], [0, 0, 0, 0, -1, 0]),
+  ]),
+  new AnimationClip('Seated', 1, [
+    new VectorKeyframeTrack('Hips.position', [0, 1], [0, -1, 0, 0, -1, 0]),
+  ]),
+];
+
+const createRiggedParts = (): Group => {
+  const scene = createPlaceholderGuestParts();
+  for (const name of RIG_BONES) {
+    const bone = new Bone();
+    bone.name = name;
+    scene.add(bone);
+  }
+  scene.animations = dummyClips();
+  return scene;
+};
+
+const hipsY = (avatar: Object3D): number => (avatar.getObjectByName('Hips') as Bone).position.y;
+
+describe('validateGuestParts rig', () => {
+  it('passes a glb without any bones or clips (falls back later)', () => {
+    expect(() => validateGuestParts(createPlaceholderGuestParts())).not.toThrow();
+  });
+
+  it('passes a complete rig', () => {
+    expect(() => validateGuestParts(createRiggedParts())).not.toThrow();
+  });
+
+  it('reports several missing bones and clips in a single error', () => {
+    const scene = createRiggedParts();
+    scene.getObjectByName('Hips')?.removeFromParent();
+    scene.getObjectByName('Foot_L')?.removeFromParent();
+    scene.animations = scene.animations.filter((clip) => clip.name === 'Walk');
+    let message = '';
+    try {
+      validateGuestParts(scene);
+    } catch (cause) {
+      message = (cause as Error).message;
+    }
+    expect(message).toMatch(/ボーン Hips.*ボーン Foot_L.*クリップ SitDown.*クリップ Seated/s);
+  });
+
+  it('rejects clips without any bones', () => {
+    const scene = createPlaceholderGuestParts();
+    scene.animations = dummyClips();
+    expect(() => validateGuestParts(scene)).toThrow(/ボーン Hips/);
+  });
+
+  it('rejects bones without any clips', () => {
+    const scene = createRiggedParts();
+    scene.animations = [];
+    expect(() => validateGuestParts(scene)).toThrow(/クリップ Walk.*クリップ SitDown/s);
+  });
+});
+
+describe('loadGuestPartsTemplate animations', () => {
+  it('carries the parsed clips on the returned scene', async () => {
+    const scene = createRiggedParts();
+    scene.animations = [];
+    const animations = dummyClips();
+    const loaded = await loadGuestPartsTemplate(respond(200, glbBytes()), async () => ({
+      scene,
+      animations,
+    }));
+    expect(loaded?.animations).toHaveLength(3);
+  });
+});
+
+describe('createAnimatedGuestAvatarFactory', () => {
+  it('uses the placeholder bob when there is no glb', () => {
+    const { avatar, animator } = createAnimatedGuestAvatarFactory(null)();
+    animator.setTime('Walk', 0.125);
+    expect(animator.isRigged).toBe(false);
+    expect(avatar.position.y).toBeGreaterThan(0);
+  });
+
+  it('is the same pose for the same time in the fallback', () => {
+    const { avatar, animator } = createAnimatedGuestAvatarFactory(null)();
+    animator.setTime('Walk', 0.125);
+    const first = avatar.position.y;
+    animator.setTime('Walk', 3);
+    animator.setTime('Walk', 0.125);
+    expect(avatar.position.y).toBe(first);
+  });
+
+  it('keeps the fallback still while seated', () => {
+    const { avatar, animator } = createAnimatedGuestAvatarFactory(null)();
+    animator.setTime('Seated', 0.125);
+    expect(avatar.position.y).toBe(0);
+  });
+
+  it('falls back for a glb without animations', () => {
+    const { animator } = createAnimatedGuestAvatarFactory(createPlaceholderGuestParts())();
+    expect(animator.isRigged).toBe(false);
+  });
+
+  it('poses Walk from the time given', () => {
+    const { avatar, animator } = createAnimatedGuestAvatarFactory(createRiggedParts())();
+    animator.setTime('Walk', 0.25);
+    expect(hipsY(avatar)).toBeCloseTo(0.25);
+  });
+
+  it('loops Walk after its duration', () => {
+    const { avatar, animator } = createAnimatedGuestAvatarFactory(createRiggedParts())();
+    animator.setTime('Walk', 2.25);
+    expect(hipsY(avatar)).toBeCloseTo(0.25);
+  });
+
+  it('holds the last SitDown pose after its end', () => {
+    const { avatar, animator } = createAnimatedGuestAvatarFactory(createRiggedParts())();
+    animator.setTime('SitDown', 5);
+    expect(hipsY(avatar)).toBeCloseTo(-1);
+  });
+
+  it('can rewind SitDown after it reached the end', () => {
+    const { avatar, animator } = createAnimatedGuestAvatarFactory(createRiggedParts())();
+    animator.setTime('SitDown', 5);
+    animator.setTime('SitDown', 1);
+    expect(hipsY(avatar)).toBeCloseTo(-0.5);
+  });
+
+  it('switches clips by name and loops Seated', () => {
+    const { avatar, animator } = createAnimatedGuestAvatarFactory(createRiggedParts())();
+    animator.setTime('Walk', 0.5);
+    animator.setTime('Seated', 3.5);
+    expect(hipsY(avatar)).toBeCloseTo(-1);
+  });
+
+  it('animates each copy independently', () => {
+    const create = createAnimatedGuestAvatarFactory(createRiggedParts());
+    const first = create();
+    const second = create();
+    first.animator.setTime('Walk', 0.75);
+    second.animator.setTime('Walk', 0.25);
+    expect(hipsY(first.avatar)).toBeCloseTo(0.75);
   });
 });

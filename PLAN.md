@@ -175,3 +175,99 @@ M6 の計画は git 履歴（`018c7bb` 時点の PLAN.md）を参照。T-603〜T
 
 ### 今回やらない（別 Issue に分ける）
 S-1（main.ts の責務分割）、S-4（Worker のタイマー稼働最適化・TURN 資格情報の共有）、S-5（I/O 境界モジュールの異常系テスト拡充）
+
+---
+
+# Issue #14 ゲスト入場演出（リグ＋OP カメラワーク）
+
+統合用ブランチ：`orch/guest-entrance`（承認後に今のブランチから作る）。共通の完成条件 = `npm run lint && npm run typecheck && npm test` が通る。
+
+## 決定事項（人間回答 2026-12-20）
+- 紹介は**歩きながら**：台本（`buildOpeningScript`）の時刻は変えない。入場は台本と並行して進む
+- 司会は座ったまま（リグ不要）。#10 は別 Issue。毎フレーム動かせるカメラの土台はタスク D1 で作る
+- 袖の位置は指示役が決める（下記）
+
+## 指示役が決めた叩き台（承認時に確認してほしい）
+- 座標は glTF（+Z がカメラ側）。`WIDE_SHOT` は x≈-1.9〜2.6 しか映さない（ソファ座面 x=-0.97 は左端付近）ので、**画面左の外 x≈-3.4 から入る**
+- 経路：(-3.4, z=1.0) → +X 方向へ歩く → テーブル（x≈-2.3 付近、z≈0.28 を中心に幅 1.3m）の手前（z≥0.9）を通る → 座面の右側 x≈-0.4 で向きを変え → 座面へ。テーブル回避の座標は C で実測して確定
+- 時刻（OP 経過時間、すべて定数 1 か所に集約）：入場開始 3.0s → 着席動作開始 15.0s → 着席完了 18.0s。紹介（10.5〜31.5s）の途中で座る形
+- カメラ：入場開始〜着席は `wide` から入場側へゆっくりパン → ゲストを追うドリー → 着席で `guest` 寄りへ。着席完了で自動切り替えに戻す。量は D2 で調整
+
+## タスク
+
+### I14-00 リグの約束・入場の尺を確定（指示役）
+- 種類：logic（ドキュメント）
+- やること：上記の叩き台と Issue のリグ案を `docs/wiki/tech/guest-parts-contract.md` に追記。A1 の判断項目（手ボーン有無・レストポーズ・HandAcc の扱い）は A1 の結果で追記
+- 触ってよいファイル：`docs/wiki/tech/guest-parts-contract.md`
+- 完成の条件：ボーン名・クリップ名（`Walk`/`SitDown`/`Seated`）・既存ノードの維持ルール・入場タイムラインの定数が書かれている
+- 依存：なし
+- 状態：ready
+
+### I14-A1 Blender：ゲストにリグとスキンを入れる
+- 種類：logic（Blender MCP）
+- やること：`guest-parts` に Armature（`Hips`>`Spine`>`Neck`>`Head` ほか約束のボーン）を追加。`Torso`/`Body`/`Top_*`/`Bottom` をスキンメッシュ化しウェイトを塗る。レストポーズ・手ボーン・`HandAcc_*` の扱いを判断して約束に追記。着せ替え・体型スケールが効くことを確認
+- 触ってよいファイル：`web/assets/GuestV1/*`
+- 完成の条件：Blender で書き出した glb を three.js で読み、約束のボーンが揃い、既存ノード名・親子関係が保たれている（検証スクリプトまたは B の検証で確認）
+- 依存：I14-00
+- 状態：pending
+
+### I14-A2 Blender：Walk / SitDown / Seated と glb 再生成
+- 種類：logic（Blender MCP）
+- やること：3 クリップを作る（`Walk` ループ、`SitDown` 立ち→着席 1 回、`Seated` 待機）。書き出しスクリプトを更新し `guest-parts.glb` を再生成
+- 触ってよいファイル：`web/assets/GuestV1/*`、`web/public/models/guest-parts.glb`
+- 完成の条件：glb にクリップ 3 つが入り、B の検証を通る。`npm test` が通る
+- 依存：I14-A1、I14-B1
+- 状態：pending
+
+### I14-B1 アニメーション読み込みと検証、フォールバック
+- 種類：logic
+- やること：`validateGuestParts` を拡張し、不足ボーン・不足クリップをまとめてエラーにする（glb 自体が無い／アニメ無しは仮パーツにフォールバック、約束違反は起動を止める）。`SkeletonUtils.clone` 後に `AnimationMixer` を用意し、`setTime` で動かす API（クリップ名と時刻を渡す）を出す。フォールバックは「移動＋少し上下に揺れる」。テストはダミー Object3D と AnimationClip を内製して使う
+- 触ってよいファイル：`web/src/studio/guestAvatar.ts`（＋test）、必要なら新規 1 ファイル
+- 完成の条件：共通＋不足ボーン複数・不足クリップ複数が 1 回のエラーにまとまるテスト、アニメ無し glb とパーツ無しのフォールバックのテスト、`setTime` で位置が決まるテスト
+- 依存：I14-00
+- 状態：pending
+
+### I14-C 入場タイムライン（純粋関数）
+- 種類：logic
+- やること：`web/src/show/guestEntrance.ts`（新規）に `elapsedMs` → `{ position, yawRad, clip, clipTimeSec, phase }` を返す関数。経路・時刻の定数を 1 か所に集約。テーブル回避を座標で検証。着席後の最終位置が `SEAT_LAYOUT.guest` と一致
+- 触ってよいファイル：`web/src/show/guestEntrance.ts`、同 test
+- 完成の条件：共通＋境界（0ms・入場開始・着席動作開始・着席完了・OP 終了）、連続性（フレーム間で位置が飛ばない）、最終位置一致、経路がテーブル矩形と交差しないテスト
+- 依存：I14-00
+- 状態：pending
+
+### I14-D1 毎フレーム動かせるカメラの土台
+- 種類：logic
+- やること：キーフレーム（位置・注視点・時刻・イージング）を補間する純粋関数と、`scene.ts` から毎フレーム適用する仕組み。固定カットの `CameraCut` 切り替えと共存させ、解除すると元の固定カットへ戻る
+- 触ってよいファイル：`web/src/studio/scene.ts`・`cameras.ts`（＋各 test）、新規 `web/src/studio/cameraPath.ts`（＋test）
+- 完成の条件：共通＋補間（端・中間・範囲外のクランプ）、解除でカット復帰のテスト
+- 依存：なし
+- 状態：ready
+
+### I14-D2 OP 用カメラの動きと CameraDirector の停止
+- 種類：logic
+- やること：`openingCameraPath(elapsedMs)`（入場に合わせた wide→パン→ドリー→guest 寄り）を D1 の仕組みで定義。OP 中は `CameraDirector` の結果を使わず、着席完了後に自動切り替えへ戻るための判定関数を用意（組み込みは E）
+- 触ってよいファイル：`web/src/show/cameraDirector.ts`（＋test）、新規 `web/src/show/openingCamera.ts`（＋test）
+- 完成の条件：共通＋OP 中は director が無効、着席完了で有効になるテスト、経路がゲストの位置（C の関数）を画角内に収めるテスト
+- 依存：I14-D1、I14-C
+- 状態：pending
+
+### I14-E1 組み込み
+- 種類：ui
+- やること：`showRunner`／`scene`／`main.ts` で B・C・D2 をつなぐ。司会側・ゲスト側とも同じ `elapsedMs` から位置・クリップ・カメラを計算。顔映像・頭の向きは入場中も反映。通信は増やさない
+- 触ってよいファイル：`web/src/app/showRunner.ts`・`main.ts`（＋test）、`web/src/studio/scene.ts`（接続箇所のみ）
+- 完成の条件：共通＋`showRunner` のテスト（OP 経過時間ごとのゲスト位置・カメラ、着席後の自動切り替え復帰、glb なしでも動く）、`npm run build`
+- 見た目の条件：`npm run dev` で OP を 0s・8s・16s・20s あたりで確認
+- 依存：I14-A2、I14-B1、I14-C、I14-D2
+- 状態：pending
+
+### I14-E2 録画・実機確認（人間）
+- 種類：ui
+- やること：compositor の録画に入場とカメラの動きが映ること、司会・ゲスト両端末で同じタイミングで見えることを人間が確認。ワーカーは確認手順を `PROGRESS.md` に書く
+- 依存：I14-E1
+- 状態：pending（needs-human-review 想定）
+
+## 実行順（同時 3 体まで）
+1. I14-00（指示役）→ 並行で I14-D1
+2. I14-A1 ∥ I14-B1 ∥ I14-C
+3. I14-A2 ∥ I14-D2
+4. I14-E1 → I14-E2

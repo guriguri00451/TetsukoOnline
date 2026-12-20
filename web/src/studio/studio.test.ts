@@ -589,6 +589,61 @@ describe('camera cuts', () => {
     const studio = createStudioScene({} as HTMLCanvasElement);
     expect(() => studio.setCameraCut('host')).toThrow(/seated/);
   });
+
+  describe('camera path', () => {
+    const path = [
+      { timeMs: 0, position: [0, 1, 5], target: [0, 1, 0], easing: 'linear' },
+      { timeMs: 1000, position: [4, 1, 5], target: [4, 1, 0], easing: 'linear' },
+    ] as const;
+
+    it('overrides the fixed cut while a path is set', () => {
+      const studio = createStudio();
+      studio.setCameraPath(path);
+      studio.updateCameraPath(500);
+      studio.setCameraCut('host');
+      expect(studio.camera.position.toArray()).toEqual([2, 1, 5]);
+    });
+
+    it('restores the last fixed cut when the path is cleared', () => {
+      const studio = createStudio();
+      studio.setCameraCut('host');
+      const hostPosition = studio.camera.position.clone();
+      studio.setCameraPath(path);
+      studio.updateCameraPath(1000);
+      studio.setCameraPath(undefined);
+      expect(studio.camera.position.distanceTo(hostPosition)).toBeLessThan(1e-6);
+    });
+
+    it('applies a cut chosen during the path once the path is cleared', () => {
+      const studio = createStudio();
+      studio.setCameraPath(path);
+      studio.setCameraCut('guest');
+      studio.setCameraPath(undefined);
+      const expected = findCameraNodes(studio.scene).guest.getWorldPosition(new Vector3());
+      expect(studio.camera.position.distanceTo(expected)).toBeLessThan(1e-6);
+    });
+
+    it('throws when the path keyframes are not ascending', () => {
+      const studio = createStudio();
+      expect(() => studio.setCameraPath([path[1], path[0]])).toThrow(/昇順/);
+    });
+
+    it('throws on updateCameraPath without a path', () => {
+      const studio = createStudio();
+      expect(() => studio.updateCameraPath(0)).toThrow(/カメラパス/);
+    });
+  });
+
+  it('getGuestCameraPose returns the CamGuest world position with a target at face height', () => {
+    const studio = createStudio();
+    const node = findCameraNodes(studio.scene).guest;
+
+    const pose = studio.getGuestCameraPose();
+
+    const distance = new Vector3(...pose.position).distanceTo(node.getWorldPosition(new Vector3()));
+    expect(distance).toBeLessThan(1e-6);
+    expect(pose.target[1]).toBeCloseTo(pose.position[1], 6);
+  });
 });
 
 describe('portrait layout', () => {
@@ -740,5 +795,139 @@ describe('fovForAspect', () => {
     const verticalRad = (fovForAspect(aspect) * Math.PI) / 180;
     const horizontalDeg = (2 * Math.atan(Math.tan(verticalRad / 2) * aspect) * 180) / Math.PI;
     expect(horizontalDeg).toBeCloseTo(34);
+  });
+});
+
+describe('camera path with the record camera and portrait screen', () => {
+  beforeAll(() => vi.stubGlobal('window', { devicePixelRatio: 1 }));
+  afterAll(() => vi.unstubAllGlobals());
+
+  const PORTRAIT = [412, 915] as const;
+  const LANDSCAPE_PATH = [
+    { timeMs: 0, position: [0, 1, 5], target: [0, 1, 0], easing: 'linear' },
+    { timeMs: 1000, position: [4, 1, 5], target: [4, 1, 0], easing: 'linear' },
+  ] as const;
+  const PORTRAIT_PATH = [
+    { timeMs: 0, position: [0, 1, 9], target: [0, 1, 0], easing: 'linear' },
+    { timeMs: 1000, position: [4, 1, 9], target: [4, 1, 0], easing: 'linear' },
+  ] as const;
+  const createStudio = (): StudioScene =>
+    createStudioScene({} as HTMLCanvasElement, { seated: true });
+  const renderedCameras = (studio: StudioScene): PerspectiveCamera[] =>
+    vi.mocked(studio.renderer.render).mock.calls.map(([, camera]) => camera as PerspectiveCamera);
+
+  it('draws the record camera along the same path while portrait (recording shows the entrance)', () => {
+    const studio = createStudio();
+    studio.resize(...PORTRAIT);
+    studio.setCameraPath(LANDSCAPE_PATH, PORTRAIT_PATH);
+    studio.updateCameraPath(500);
+
+    studio.renderFrame({ onRecordFrame: vi.fn() });
+
+    const [recordCamera] = renderedCameras(studio);
+    expect(recordCamera?.position.toArray()).toEqual([2, 1, 5]);
+  });
+
+  it('keeps the record camera landscape (16:9) even when the screen uses the portrait path', () => {
+    const studio = createStudio();
+    studio.resize(...PORTRAIT);
+    studio.setCameraPath(LANDSCAPE_PATH, PORTRAIT_PATH);
+    studio.updateCameraPath(500);
+
+    studio.renderFrame({ onRecordFrame: vi.fn() });
+
+    const [recordCamera, displayCamera] = renderedCameras(studio);
+    expect([recordCamera?.aspect, displayCamera?.position.toArray()]).toEqual([
+      1280 / 720,
+      [2, 1, 9],
+    ]);
+  });
+
+  it('uses the landscape keyframes on the screen while landscape', () => {
+    const studio = createStudio();
+    studio.setCameraPath(LANDSCAPE_PATH, PORTRAIT_PATH);
+    studio.updateCameraPath(500);
+
+    expect(studio.camera.position.toArray()).toEqual([2, 1, 5]);
+  });
+
+  it('uses the landscape keyframes on the screen too when no portrait keyframes are given', () => {
+    const studio = createStudio();
+    studio.resize(...PORTRAIT);
+    studio.setCameraPath(LANDSCAPE_PATH);
+    studio.updateCameraPath(500);
+
+    expect(studio.camera.position.toArray()).toEqual([2, 1, 5]);
+  });
+
+  it('switches the screen to the portrait keyframes when rotated during the path', () => {
+    const studio = createStudio();
+    studio.setCameraPath(LANDSCAPE_PATH, PORTRAIT_PATH);
+    studio.updateCameraPath(500);
+
+    studio.resize(...PORTRAIT);
+
+    expect(studio.camera.position.toArray()).toEqual([2, 1, 9]);
+  });
+
+  it('does not let a cut change overwrite the record camera during the path', () => {
+    const studio = createStudio();
+    studio.resize(...PORTRAIT);
+    studio.setCameraPath(LANDSCAPE_PATH, PORTRAIT_PATH);
+    studio.updateCameraPath(500);
+    studio.setCameraCut('host');
+
+    studio.renderFrame({ onRecordFrame: vi.fn() });
+
+    expect(renderedCameras(studio)[0]?.position.toArray()).toEqual([2, 1, 5]);
+  });
+
+  it('returns both cameras to the fixed cut when the path is cleared', () => {
+    const studio = createStudio();
+    studio.resize(...PORTRAIT);
+    studio.setCameraCut('host');
+    studio.setCameraPath(LANDSCAPE_PATH, PORTRAIT_PATH);
+    studio.updateCameraPath(1000);
+
+    studio.setCameraPath(undefined);
+    studio.renderFrame({ onRecordFrame: vi.fn() });
+
+    const hostLandscape = findCameraNodes(studio.scene).host.getWorldPosition(new Vector3());
+    const hostPortrait = findPortraitCameraNodes(studio.scene).host.getWorldPosition(new Vector3());
+    const [recordCamera, displayCamera] = renderedCameras(studio);
+    expect([
+      recordCamera?.position.distanceTo(hostLandscape),
+      displayCamera?.position.distanceTo(hostPortrait),
+    ]).toEqual([expect.closeTo(0, 6), expect.closeTo(0, 6)]);
+  });
+
+  it('hides the guest picture-in-picture while the path runs and shows it again after', () => {
+    const studio = createStudio();
+    studio.resize(...PORTRAIT);
+    studio.setCameraCut('host');
+    const rect = { left: 10, top: 10, width: 100, height: 140 };
+    studio.setCameraPath(LANDSCAPE_PATH, PORTRAIT_PATH);
+    studio.updateCameraPath(500);
+
+    const during = studio.renderFrame({ pictureInPicture: { seat: 'guest', rect } });
+    studio.setCameraPath(undefined);
+    const after = studio.renderFrame({ pictureInPicture: { seat: 'guest', rect } });
+
+    expect([during.isPictureInPictureVisible, after.isPictureInPictureVisible]).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it('getPortraitCameraPoses returns the portrait wide and guest camera positions', () => {
+    const studio = createStudio();
+    const nodes = findPortraitCameraNodes(studio.scene);
+
+    const poses = studio.getPortraitCameraPoses();
+
+    expect([
+      new Vector3(...poses.wide.position).distanceTo(nodes.wide.getWorldPosition(new Vector3())),
+      new Vector3(...poses.guest.position).distanceTo(nodes.guest.getWorldPosition(new Vector3())),
+    ]).toEqual([expect.closeTo(0, 6), expect.closeTo(0, 6)]);
   });
 });

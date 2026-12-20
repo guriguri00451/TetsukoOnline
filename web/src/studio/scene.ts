@@ -7,11 +7,18 @@ import {
   MathUtils,
   type Object3D,
   PerspectiveCamera,
+  Quaternion,
   Scene,
   Vector3,
   WebGLRenderer,
 } from 'three';
 import type { AvatarFactory } from './avatarModel';
+import {
+  sampleCameraPath,
+  validateCameraPath,
+  type CameraKeyframe,
+  type CameraPose,
+} from './cameraPath';
 import {
   createCameraNodes,
   findCameraNodes,
@@ -33,6 +40,8 @@ const PORTRAIT_HORIZONTAL_FOV_DEG = 34;
 const MAX_PIXEL_RATIO = 2;
 // スマホは推論・録画と GPU を取り合うので描画解像度を抑える。実機で足りなければさらに下げる
 const MAX_PIXEL_RATIO_TOUCH = 1.5;
+/** 注視点の距離。向きだけが画角を決めるので値は任意（寄りカットの顔までの距離に合わせた） */
+const GUEST_CAMERA_TARGET_DISTANCE_M = 1.6;
 const STUDIO_BACKGROUND = 0x202733;
 // トップのプレビューは楽屋の鏡に映った壁（tokens.css の --tetsuko-wall-deep）。暗いと鏡に見えない
 const PREVIEW_BACKGROUND = 0xe4b285;
@@ -120,6 +129,21 @@ export interface StudioScene {
   setSeatsVisible(isVisible: boolean): void;
   /** seated: true のときだけ使える。テレビのカットなので補間せず、ノードのワールド位置・向きへ即座に切り替える */
   setCameraCut(cut: CameraCut): void;
+  /**
+   * キーフレームのカメラパスを設定する（固定カットより優先）。undefined で解除して元のカットに戻る。
+   * 画面（camera）と録画（recordCamera、常に横）の両方に当たる。portraitKeyframes は縦画面の画面表示だけが使う
+   * （横用の画角のままだと縦の画面では画角外に出るため）。省略時は keyframes と同じ
+   */
+  setCameraPath(
+    keyframes: readonly CameraKeyframe[] | undefined,
+    portraitKeyframes?: readonly CameraKeyframe[],
+  ): void;
+  /** パス設定中のカメラを timeMs の位置に置く。時刻は呼び出し側が渡す（毎フレーム呼ぶ想定） */
+  updateCameraPath(timeMs: number): void;
+  /** seated: true のときだけ使える。CamGuest の今の位置と、そこから正面へ向けた注視点（OP のカメラパスの終点用） */
+  getGuestCameraPose(): CameraPose;
+  /** seated: true のときだけ使える。縦画面の引き・寄りの姿勢（縦用のカメラパスの両端用） */
+  getPortraitCameraPoses(): { wide: CameraPose; guest: CameraPose };
   /** seated: true のときだけ使える。ゲスト席の見た目（身長）を変えた後に呼び、CamGuest を新しい顔の位置へ置き直す */
   refreshGuestCamera(): void;
   resize(width: number, height: number): void;
@@ -233,12 +257,56 @@ export function createStudioScene(
   let bufferHeight = 1;
   let hasRecordRegion = false;
 
+  /** OP のカメラパス。設定中は固定カットより優先する。縦画面の画面表示だけ portrait 側を使う */
+  let cameraPath:
+    { landscape: readonly CameraKeyframe[]; portrait: readonly CameraKeyframe[] } | undefined;
+  let cameraPathTimeMs = -Infinity;
+
+  const applyCameraPath = (): void => {
+    if (cameraPath === undefined) return;
+    const pose = (keyframes: readonly CameraKeyframe[]) =>
+      sampleCameraPath(keyframes, cameraPathTimeMs);
+    const displayPose = pose(isPortrait ? cameraPath.portrait : cameraPath.landscape);
+    camera.position.set(...displayPose.position);
+    camera.lookAt(...displayPose.target);
+    // 録画は常に横（16:9）。縦画面でも横用のパスをそのまま当てる
+    const recordPose = pose(cameraPath.landscape);
+    recordCamera.position.set(...recordPose.position);
+    recordCamera.lookAt(...recordPose.target);
+  };
+
   const applyCut = (): void => {
+    if (cameraPath !== undefined) {
+      // パス中は固定カットで上書きしない（カットは currentCut に覚えておき、解除時に復帰する）
+      applyCameraPath();
+      return;
+    }
     if (landscapeNodes === undefined || portraitNodes === undefined || !areSeatsVisible) return;
     copyNodeToCamera((isPortrait ? portraitNodes : landscapeNodes)[currentCut], camera);
     copyNodeToCamera(landscapeNodes[currentCut], recordCamera);
   };
   applyCut();
+
+  const setCameraPath = (
+    keyframes: readonly CameraKeyframe[] | undefined,
+    portraitKeyframes: readonly CameraKeyframe[] = keyframes ?? [],
+  ): void => {
+    if (keyframes === undefined) {
+      cameraPath = undefined;
+      applyCut();
+      return;
+    }
+    validateCameraPath(keyframes);
+    validateCameraPath(portraitKeyframes);
+    cameraPath = { landscape: [...keyframes], portrait: [...portraitKeyframes] };
+    // 時刻が来るまでは先頭のポーズで待機させる
+    updateCameraPath(-Infinity);
+  };
+  const updateCameraPath = (timeMs: number): void => {
+    if (cameraPath === undefined) throw new Error('カメラパスが設定されていません');
+    cameraPathTimeMs = timeMs;
+    applyCameraPath();
+  };
   const setCameraCut = (cut: CameraCut): void => {
     if (landscapeNodes === undefined)
       throw new Error('seated: true で作ったスタジオでだけカットを切り替えられます');
@@ -252,6 +320,29 @@ export function createStudioScene(
     retargetGuestCamera(cameraRig, faceAnchorPosition(seatedAvatars.guest));
     // 今ゲストのカットを映している最中なら、映像にもすぐ反映する
     if (currentCut === 'guest') applyCut();
+  };
+  const getGuestCameraPose = (): CameraPose => {
+    if (landscapeNodes === undefined)
+      throw new Error('seated: true で作ったスタジオでだけゲストカメラの姿勢を取れる');
+    return nodePose(landscapeNodes.guest);
+  };
+  const getPortraitCameraPoses = (): { wide: CameraPose; guest: CameraPose } => {
+    if (portraitNodes === undefined)
+      throw new Error('seated: true で作ったスタジオでだけ縦画面のカメラの姿勢を取れる');
+    return { wide: nodePose(portraitNodes.wide), guest: nodePose(portraitNodes.guest) };
+  };
+  const nodePose = (node: Object3D): CameraPose => {
+    node.updateWorldMatrix(true, false);
+    const position = node.getWorldPosition(new Vector3());
+    const forward = new Vector3(0, 0, -1).applyQuaternion(
+      node.getWorldQuaternion(new Quaternion()),
+    );
+    // 寄りカメラは顔と同じ高さから水平に見る（縦の寄りは少し下を狙う）ので、正面方向へ進めた点が同じ画角の注視点になる
+    const target = position.clone().addScaledVector(forward, GUEST_CAMERA_TARGET_DISTANCE_M);
+    return {
+      position: [position.x, position.y, position.z],
+      target: [target.x, target.y, target.z],
+    };
   };
   const setSeatsVisible = (isVisible: boolean): void => {
     if (seats === undefined)
@@ -328,6 +419,8 @@ export function createStudioScene(
 
   const renderPictureInPicture = (pip: PictureInPicture): boolean => {
     if (portraitNodes === undefined || !areSeatsVisible || pip.seat === currentCut) return false;
+    // 入場中のゲストは席にいない。寄りの小窓が空のソファを映さないよう、パスが終わるまで出さない
+    if (cameraPath !== undefined && pip.seat === 'guest') return false;
     const region = toRegion(pip.rect);
     if (region.width <= 0 || region.height <= 0) return false;
     copyNodeToCamera(portraitNodes[pip.seat], pipCamera);
@@ -378,6 +471,10 @@ export function createStudioScene(
     camera,
     setSeatsVisible,
     setCameraCut,
+    setCameraPath,
+    updateCameraPath,
+    getGuestCameraPose,
+    getPortraitCameraPoses,
     refreshGuestCamera,
     resize,
     isPortrait: () => isPortrait,

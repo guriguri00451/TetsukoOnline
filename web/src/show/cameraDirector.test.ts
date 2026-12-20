@@ -74,4 +74,46 @@ describe('CameraDirector', () => {
     director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: 5400 });
     expect(director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: 6000 })).toBeNull();
   });
+
+  it('returns null and ignores levels while suspended', () => {
+    const director = new CameraDirector();
+    director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: 0, isSuspended: true });
+    expect(
+      director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: SUSTAIN_MS, isSuspended: true }),
+    ).toBeNull();
+  });
+
+  it('does not count suspended time toward the sustain window', () => {
+    const director = new CameraDirector();
+    director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: 0, isSuspended: true });
+    expect(director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: SUSTAIN_MS })).toBeNull();
+  });
+
+  it('syncCut したカットと同じ判定のあいだは切り替えない', () => {
+    const director = new CameraDirector();
+    director.syncCut('guest', 0);
+    director.update({ hostLevel: QUIET, guestLevel: LOUD, nowMs: 0 });
+
+    expect(director.update({ hostLevel: QUIET, guestLevel: LOUD, nowMs: SUSTAIN_MS })).toBeNull();
+  });
+
+  it('syncCut の直後は保持時間のあいだ別のカットへ切り替えない', () => {
+    const director = new CameraDirector();
+    director.syncCut('guest', 0);
+    director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: 0 });
+
+    expect(
+      director.update({ hostLevel: LOUD, guestLevel: QUIET, nowMs: MIN_CUT_HOLD_MS - 1 }),
+    ).toBeNull();
+  });
+
+  it('syncCut から保持時間が過ぎたあと無音が続くと wide に戻る', () => {
+    const director = new CameraDirector();
+    director.syncCut('guest', 0);
+    director.update({ hostLevel: QUIET, guestLevel: QUIET, nowMs: 0 });
+
+    expect(director.update({ hostLevel: QUIET, guestLevel: QUIET, nowMs: MIN_CUT_HOLD_MS })).toBe(
+      'wide',
+    );
+  });
 });
