@@ -282,6 +282,17 @@ describe('guest', () => {
     ]);
   });
 
+  it('遅れて closing から受け取っても OP BGM のフェードインを 1 回だけ鳴らす', () => {
+    const { effects } = run(guest(), [
+      { type: 'start', nowMs: START },
+      peer({ type: 'show:segment', index: 4, remainingMs: 15_000, sentAt: 0 }),
+      peer({ type: 'show:segment', index: 4, remainingMs: 14_000, sentAt: 0 }),
+    ]);
+    expect(effects.filter((e) => e.type === 'play-media' || e.type === 'stop-media')).toEqual([
+      { type: 'play-media', key: 'opening', fadeInMs: 4_000 },
+    ]);
+  });
+
   it('follows camera, show:topic-choices and show:topic', () => {
     const { state, effects } = run(guest(), [
       { type: 'start', nowMs: START },

@@ -26,7 +26,7 @@ export type ShowEvent =
 
 export type ShowEffect =
   | { type: 'send'; message: PeerMessage }
-  | { type: 'play-media'; key: MediaKey }
+  | { type: 'play-media'; key: MediaKey; fadeInMs?: number }
   | { type: 'stop-media' }
   | { type: 'set-camera'; cut: CameraCut }
   | { type: 'finished' };
@@ -111,22 +111,26 @@ function initialState(role: Role, config: ShowConfig): ShowState {
   };
 }
 
+const CLOSING_BGM_FADE_IN_MS = 4_000;
+
 /** 司会が現在のカットを送り直す間隔 */
 const CAMERA_RESYNC_INTERVAL_MS = 1_000;
 
 // countdown の声は経過時間で鳴らす（showRunner）ので、ここには入れない
-const MEDIA_BY_KIND: Partial<Record<SegmentKind, MediaKey>> = {
-  opening: 'opening',
-  ending: 'ending',
+const MEDIA_BY_KIND: Partial<Record<SegmentKind, { key: MediaKey; fadeInMs?: number }>> = {
+  opening: { key: 'opening' },
+  // 締めに入った合図として OP BGM を再度フェードインする。ending が始まると play で置き換わる
+  closing: { key: 'opening', fadeInMs: CLOSING_BGM_FADE_IN_MS },
+  ending: { key: 'ending' },
 };
 
 const noop = (state: ShowState): ShowTransition => ({ state, effects: [] });
 
 function mediaEffects(config: ShowConfig, index: number): ShowEffect[] {
   const kind = config.timeline[index]?.kind;
-  const key = kind ? MEDIA_BY_KIND[kind] : undefined;
+  const media = kind ? MEDIA_BY_KIND[kind] : undefined;
   // 音のないパートに入ったら前の音を止める（OP の途中でスキップされた場合など）
-  return key ? [{ type: 'play-media', key }] : [{ type: 'stop-media' }];
+  return media ? [{ type: 'play-media', ...media }] : [{ type: 'stop-media' }];
 }
 
 export function transitionShow(state: ShowState, event: ShowEvent): ShowTransition {

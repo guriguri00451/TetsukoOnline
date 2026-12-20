@@ -10,11 +10,7 @@ import {
 const validConfig: MediaConfig = {
   opening: '/audio/op.wav',
   ending: '/audio/ending.wav',
-  countdown5sec: '/audio/countdown-5sec.wav',
-  countdown4: '/audio/countdown-4.wav',
-  countdown3: '/audio/countdown-3.wav',
-  countdown2: '/audio/countdown-2.wav',
-  countdown1: '/audio/countdown-1.wav',
+  countdown: '/audio/countdown.wav',
 };
 
 describe('parseMediaConfig', () => {
@@ -43,8 +39,26 @@ function createFakeAudioContext() {
     start: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
   }[] = [];
+  const gains: {
+    gain: {
+      setValueAtTime: ReturnType<typeof vi.fn>;
+      linearRampToValueAtTime: ReturnType<typeof vi.fn>;
+    };
+    connect: ReturnType<typeof vi.fn>;
+    disconnect: ReturnType<typeof vi.fn>;
+  }[] = [];
   const context = {
     destination: {},
+    currentTime: 10,
+    createGain: vi.fn(() => {
+      const node = {
+        gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+      };
+      gains.push(node);
+      return node;
+    }),
     decodeAudioData: vi.fn(async (data: ArrayBuffer) => ({ byteLength: data.byteLength })),
     createBufferSource: vi.fn(() => {
       const source = {
@@ -62,6 +76,7 @@ function createFakeAudioContext() {
   return {
     context: context as unknown as AudioContext,
     sources,
+    gains,
     decodeAudioData: context.decodeAudioData,
   };
 }
@@ -94,6 +109,29 @@ describe('MediaPlayer', () => {
     expect(sources).toHaveLength(2);
     expect(sources[0]?.stop).toHaveBeenCalledOnce();
     expect(sources[1]?.start).toHaveBeenCalledOnce();
+  });
+
+  it('fadeInMs を渡すと 0 から 1 へ線形に上げる GainNode 経由で鳴らす', async () => {
+    const { context, sources, gains } = createFakeAudioContext();
+    const player = new MediaPlayer(context, validConfig);
+    await player.load(okFetch);
+
+    player.play('opening', { fadeInMs: 4_000 });
+
+    expect(gains[0]?.gain.setValueAtTime).toHaveBeenCalledWith(0, 10);
+    expect(gains[0]?.gain.linearRampToValueAtTime).toHaveBeenCalledWith(1, 14);
+    expect(sources[0]?.connect).toHaveBeenCalledWith(gains[0]);
+  });
+
+  it('フェード中の音を stopAll / 置き換えしたら GainNode も外す', async () => {
+    const { context, gains } = createFakeAudioContext();
+    const player = new MediaPlayer(context, validConfig);
+    await player.load(okFetch);
+    player.play('opening', { fadeInMs: 4_000 });
+
+    player.play('ending');
+
+    expect(gains[0]?.disconnect).toHaveBeenCalledOnce();
   });
 
   it('stopAll は再生中の音を止める', async () => {

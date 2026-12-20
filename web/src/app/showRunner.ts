@@ -1,11 +1,6 @@
 import { LIVE_CAPTION_MAX_LENGTH, type PeerMessage, type Role } from '@tetsuko/shared';
 import type { CameraCut } from '../show/cameraDirector';
-import {
-  dueCountdownVoices,
-  handFrameAt,
-  passedCountdownVoices,
-  type CountdownVoiceKey,
-} from '../show/countdown';
+import { COUNTDOWN_VOICE_KEY, shouldPlayCountdownVoice } from '../show/countdown';
 import { SEATED_MS } from '../show/guestEntrance';
 import { isOpeningCameraActive } from '../show/openingCamera';
 import type { MediaKey } from '../show/media';
@@ -43,7 +38,7 @@ export function parseShowSpeed(value: string | null, isDev: boolean): number {
 
 /** 効果の出力先。実体（MediaPlayer・StudioScene・DOM・DataChannel）は main 側で注入する */
 export interface ShowOutputs {
-  media: { play: (key: MediaKey) => void; stopAll: () => void };
+  media: { play: (key: MediaKey, options?: { fadeInMs?: number }) => void; stopAll: () => void };
   scene: { setCameraCut: (cut: CameraCut) => void };
   /**
    * ゲストの入場演出。毎 tick、OP の経過時間（OP の外は null）を渡す。省略時は何もしない。
@@ -90,7 +85,7 @@ export class ShowRunner {
   private readonly live = new LiveCaptions();
   private hasSyncedSeatedCut = false;
   /** このパートで鳴らし済みの秒読みの声。パートを出たら空にする */
-  private readonly playedCountdownVoices = new Set<CountdownVoiceKey>();
+  private hasPlayedCountdownVoice = false;
 
   constructor(private readonly options: ShowRunnerOptions) {
     this.state = createShowState({
@@ -163,7 +158,7 @@ export class ShowRunner {
   reset(): void {
     this.hasSyncedSeatedCut = false;
     this.dispatch({ type: 'reset' });
-    this.playedCountdownVoices.clear();
+    this.hasPlayedCountdownVoice = false;
     this.options.outputs.recognizer?.setEnabled(false);
     this.live.clear();
     this.options.outputs.overlay.hide();
@@ -209,7 +204,8 @@ export class ShowRunner {
         }
         return;
       case 'play-media':
-        outputs.media.play(effect.key);
+        if (effect.fadeInMs === undefined) outputs.media.play(effect.key);
+        else outputs.media.play(effect.key, { fadeInMs: effect.fadeInMs });
         return;
       case 'stop-media':
         outputs.media.stopAll();
@@ -260,8 +256,8 @@ export class ShowRunner {
     const isLiveCaption = LIVE_CAPTION_KINDS.has(segment.kind) || isScriptFinished;
     outputs.recognizer?.setEnabled(isLiveCaption);
     const isCountdown = segment.kind === 'countdown';
-    if (isCountdown) this.playCountdownVoices(elapsedMs);
-    else this.playedCountdownVoices.clear();
+    if (isCountdown) this.playCountdownVoice(elapsedMs);
+    else this.hasPlayedCountdownVoice = false;
     outputs.overlay.render({
       kind: segment.kind,
       label: segment.label,
@@ -277,21 +273,18 @@ export class ShowRunner {
         : isLiveCaption
           ? this.live.current(nowMs)
           : null,
-      cueHandFrame: isCountdown ? handFrameAt(elapsedMs) : null,
       choiceRemainingMs: isChoosing
         ? Math.max(0, TOPIC_CHOICE_MS - (segment.durationMs - this.segmentRemainingMs(nowMs)))
         : 0,
     });
   }
 
-  /**
-   * 経過時間で声を鳴らす（司会・ゲストとも各自の時計から。通信は増やさない）。
-   * 遅れすぎた声は鳴らさず既読にして、スキップ後に過ぎた秒読みが鳴り出さないようにする
-   */
-  private playCountdownVoices(elapsedMs: number): void {
-    const { media } = this.options.outputs;
-    for (const key of dueCountdownVoices(elapsedMs, this.playedCountdownVoices)) media.play(key);
-    for (const key of passedCountdownVoices(elapsedMs)) this.playedCountdownVoices.add(key);
+  /** 声は各自の時計で頭から 1 回だけ流す（通信は増やさない）。遅れすぎたときは鳴らさず既読にする */
+  private playCountdownVoice(elapsedMs: number): void {
+    if (shouldPlayCountdownVoice(elapsedMs, this.hasPlayedCountdownVoice)) {
+      this.options.outputs.media.play(COUNTDOWN_VOICE_KEY);
+    }
+    if (elapsedMs >= 0) this.hasPlayedCountdownVoice = true;
   }
 
   /** パートごとの台本。いまはオープニングだけ。ゲスト情報が未着の間は紹介文を含めない */

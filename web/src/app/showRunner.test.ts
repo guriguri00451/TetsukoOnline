@@ -428,13 +428,13 @@ describe('ShowRunner カウントダウン', () => {
     return { runner, outputs };
   }
 
-  it('経過時間に合わせて声を 1 回ずつ鳴らす', () => {
+  it('声を頭から 1 回だけ鳴らす', () => {
     const { runner, outputs } = createCountdownHost();
     runner.start(0);
     runner.tick(0);
     runner.tick(16);
     runner.tick(1000);
-    expect(outputs.media.play.mock.calls).toEqual([['countdown5sec'], ['countdown4']]);
+    expect(outputs.media.play.mock.calls).toEqual([['countdown']]);
   });
 
   it('遅れて追いついた（スキップ・取りこぼし）過去の声は鳴らさない', () => {
@@ -442,16 +442,6 @@ describe('ShowRunner カウントダウン', () => {
     runner.start(0);
     runner.tick(3900);
     expect(outputs.media.play).not.toHaveBeenCalled();
-  });
-
-  it('手は 5 秒から出て、OP に入ると消える', () => {
-    const { runner, outputs } = createCountdownHost();
-    runner.start(0);
-    runner.tick(4900);
-    runner.tick(5000);
-    runner.tick(7000);
-    const frames = outputs.overlay.render.mock.calls.map(([state]) => state.cueHandFrame);
-    expect(frames).toEqual([null, 0, null]);
   });
 
   it('パートが変わるたびに onSegmentChange を呼ぶ（OP の頭で録画を始めるため）', () => {
