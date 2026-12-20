@@ -1,7 +1,6 @@
 import type { PeerMessage, Role } from '@tetsuko/shared';
 import { createCaptionPlane, type CaptionPlane } from './captionPlane';
 import type { Caption } from '../show/script';
-import { HAND_FRAME_COUNT } from '../show/countdown';
 import type { SegmentKind } from '../show/timeline';
 
 export const SHOW_TITLE = '徹子の部屋オンライン';
@@ -40,15 +39,12 @@ export interface ShowOverlayState {
   choiceRemainingMs: number;
   /** いま出す字幕。台本のない区間は null */
   caption: Caption | null;
-  /** 秒読みの手のコマ番号。出さないときは null・省略 */
-  cueHandFrame?: number | null;
 }
 
 export interface ShowOverlay {
   root: HTMLElement;
   clock: HTMLElement;
   segment: HTMLElement;
-  cueHand: HTMLElement;
   opening: HTMLElement;
   openingTitle: HTMLElement;
   topic: HTMLElement;
@@ -87,7 +83,6 @@ export function getShowOverlay(): ShowOverlay {
     root: requireElement('show'),
     clock: requireElement('show-clock'),
     segment: requireElement('show-segment'),
-    cueHand: requireElement('show-cue-hand'),
     opening: requireElement('show-opening'),
     openingTitle: requireElement('show-opening-title'),
     topic: requireElement('show-topic'),
@@ -163,13 +158,6 @@ export function renderShowOverlay(overlay: ShowOverlay, state: ShowOverlayState)
   overlay.clock.textContent = formatRemaining(state.remainingMs);
   overlay.segment.textContent = state.label;
   overlay.skipButton.hidden = !state.canSkip;
-
-  const handFrame = state.cueHandFrame ?? null;
-  overlay.cueHand.hidden = handFrame === null;
-  if (handFrame !== null) {
-    overlay.cueHand.style.setProperty('--cue-hand-frame', String(handFrame));
-    overlay.cueHand.style.setProperty('--cue-hand-frame-count', String(HAND_FRAME_COUNT));
-  }
 
   overlay.opening.hidden = state.kind !== 'opening';
   // 毎フレーム呼ばれるので、すでに入っていれば作り直さない

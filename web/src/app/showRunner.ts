@@ -1,6 +1,6 @@
 import { LIVE_CAPTION_MAX_LENGTH, type PeerMessage, type Role } from '@tetsuko/shared';
 import type { CameraCut } from '../show/cameraDirector';
-import { COUNTDOWN_VOICE_KEY, handFrameAt, shouldPlayCountdownVoice } from '../show/countdown';
+import { COUNTDOWN_VOICE_KEY, shouldPlayCountdownVoice } from '../show/countdown';
 import { SEATED_MS } from '../show/guestEntrance';
 import { isOpeningCameraActive } from '../show/openingCamera';
 import type { MediaKey } from '../show/media';
@@ -273,7 +273,6 @@ export class ShowRunner {
         : isLiveCaption
           ? this.live.current(nowMs)
           : null,
-      cueHandFrame: isCountdown ? handFrameAt(elapsedMs) : null,
       choiceRemainingMs: isChoosing
         ? Math.max(0, TOPIC_CHOICE_MS - (segment.durationMs - this.segmentRemainingMs(nowMs)))
         : 0,

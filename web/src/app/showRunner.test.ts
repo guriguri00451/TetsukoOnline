@@ -444,16 +444,6 @@ describe('ShowRunner カウントダウン', () => {
     expect(outputs.media.play).not.toHaveBeenCalled();
   });
 
-  it('手は 5 秒から出て、OP に入ると消える', () => {
-    const { runner, outputs } = createCountdownHost();
-    runner.start(0);
-    runner.tick(4900);
-    runner.tick(5000);
-    runner.tick(7000);
-    const frames = outputs.overlay.render.mock.calls.map(([state]) => state.cueHandFrame);
-    expect(frames).toEqual([null, 0, null]);
-  });
-
   it('パートが変わるたびに onSegmentChange を呼ぶ（OP の頭で録画を始めるため）', () => {
     const { runner, outputs } = createCountdownHost();
     runner.start(0);
