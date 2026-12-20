@@ -27,9 +27,6 @@
     <button id="mirror-flip" class="tk-button tk-button--secondary" type="button" hidden>
       鏡像 切替
     </button>
-    <div id="rotate-guide" role="alert">
-      <p>画面を横向きにしてください</p>
-    </div>
     <div id="lobby" class="lobby" hidden>
       <form id="lobby-form" class="tk-panel tk-panel--flat">
         <p>選んだ役割のまま、相手の役割の人が来るまで待ちます</p>
@@ -95,6 +92,7 @@
           ><span id="record-indicator-dot">●</span> 収録中</span
         >
       </div>
+      <div id="show-pip" aria-hidden="true"></div>
       <button type="button" id="show-skip" hidden>次のパートへ（開発用）</button>
       <div id="show-cue-hand" hidden></div>
       <div id="show-opening">
@@ -184,6 +182,12 @@
       <div class="entry-panel tk-panel">
         <h2 class="entry-heading">カメラを使います</h2>
         <p>ブラウザの許可ダイアログで、カメラを「許可」してください。</p>
+      </div>
+    </div>
+    <div id="entry-preparing" class="entry-screen" hidden>
+      <div class="entry-panel tk-panel">
+        <h2 class="entry-heading">準備しています…</h2>
+        <p>顔の動きを読み取る仕組みを読み込んでいます。初回は少し時間がかかります。</p>
       </div>
     </div>
     <div id="entry-camera-error" class="entry-screen" hidden>

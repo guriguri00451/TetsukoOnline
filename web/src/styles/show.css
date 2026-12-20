@@ -192,3 +192,9 @@
     justify-content: flex-start;
   }
 }
+
+/* 縦画面の自分の小窓。中身は #stage に直接描く（main.ts が枠の位置を読む）ので、ここは枠だけ。
+   横画面では使わない（display: none だと main.ts が大きさ 0 と見て描かない） */
+#show-pip {
+  display: none;
+}
