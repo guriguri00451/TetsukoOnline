@@ -1,6 +1,6 @@
 /*
  * 番組表示（テロップ）。カメラ映像を隠しすぎないよう、上は小さな帯、下は半透明のガラス帯だけにする。
- * 字幕・名前テロップは画面下部（docs/ui-design.md のガラステーブル風）。
+ * 字幕は画面下部（docs/ui-design.md のガラステーブル風）。
  */
 #show {
   position: fixed;
@@ -14,7 +14,6 @@
 
 /* 共通のガラス帯：半透明のクリーム＋細い金の縁 */
 #show-status,
-#show-name,
 #show-topic,
 #show-ending {
   box-sizing: border-box;
@@ -48,6 +47,17 @@
   top: var(--tetsuko-space-2);
   left: var(--tetsuko-space-2);
   pointer-events: auto;
+}
+
+/* 秒読みのキュー出し。コマ撮りなので補間せず、background-position をコマ番号で切り替える */
+#show-cue-hand {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url('/images/cue-hand.png');
+  background-repeat: no-repeat;
+  background-size: calc(var(--cue-hand-frame-count) * 100%) 100%;
+  background-position-x: calc(var(--cue-hand-frame) / (var(--cue-hand-frame-count) - 1) * 100%);
 }
 
 #show-opening {
@@ -108,12 +118,6 @@
 #show-caption > * {
   width: 100%;
   text-align: center;
-}
-#show-name {
-  font-family: var(--tetsuko-font-title);
-  font-size: clamp(16px, 3.4vw, 22px);
-  font-weight: 800;
-  letter-spacing: 0.06em;
 }
 #show-topic {
   display: flex;

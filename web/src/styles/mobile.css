@@ -141,7 +141,6 @@
     width: min(560px, calc(100% - 2 * var(--tetsuko-space-3)));
     gap: var(--tetsuko-space-1);
   }
-  #show-name,
   #show-topic,
   #show-ending {
     padding: var(--tetsuko-space-1) var(--tetsuko-space-3);
