@@ -89,6 +89,8 @@ export function transitionSignaling(
       return { state: negotiationReset(message.role), actions };
     }
     case 'signal':
+      // 観戦者との接続用の signal は組の相手の接続とは別物なので、ここでは扱わない
+      if (message.from === 'spectator') return { state, actions: [] };
       return onSignal(state, message.payload);
     case 'peer-left':
       // 待機キュー方式では役割が相手ごとに決まり直すので、昇格せず初期状態に戻る。
@@ -96,6 +98,10 @@ export function transitionSignaling(
     case 'error':
       return fail(state, `server error: ${message.code}`);
     case 'queued':
+    case 'session-status':
+    case 'watching':
+    case 'spectator-joined':
+    case 'spectator-left':
       return { state, actions: [] };
   }
 }

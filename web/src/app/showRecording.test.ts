@@ -108,4 +108,35 @@ describe('ShowRecording', () => {
     expect(recorder.discard).toHaveBeenCalledTimes(1);
     expect(recording.isActive).toBe(false);
   });
+
+  it('観戦用のトラックは録画していなくても作れる', () => {
+    const { recording, compositor, recorder } = setup();
+    const tracks = recording.createBroadcastTracks(24);
+    expect(compositor.captureStream).toHaveBeenCalledWith(24);
+    expect(tracks.videoTrack).toBeDefined();
+    expect(tracks.audioTrack).toBeDefined();
+    expect(recorder.start).not.toHaveBeenCalled();
+  });
+
+  it('観戦者がいる間は録画していなくても合成 canvas を描く', () => {
+    const { recording, compositor } = setup();
+    recording.draw(canvas);
+    expect(compositor.draw).not.toHaveBeenCalled();
+    recording.setBroadcasting(true);
+    recording.draw(canvas);
+    expect(compositor.draw).toHaveBeenCalledTimes(1);
+  });
+
+  it('観戦者がいなくなって録画もしていなければ描かない', () => {
+    const { recording, compositor } = setup();
+    recording.setBroadcasting(true);
+    recording.setBroadcasting(false);
+    recording.draw(canvas);
+    expect(compositor.draw).not.toHaveBeenCalled();
+  });
+
+  it('観戦用の音声トラックが無ければ作成に失敗する', () => {
+    const { recording } = setup({ audioTracks: [] });
+    expect(() => recording.createBroadcastTracks(30)).toThrow('観戦用の音声トラック');
+  });
 });

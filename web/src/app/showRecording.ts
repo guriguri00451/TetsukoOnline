@@ -18,6 +18,12 @@ export interface ShowRecordingDeps {
   createRecorder: (videoTrack: MediaStreamTrack, audioTrack: MediaStreamTrack) => RecorderLike;
 }
 
+/** 観戦者へ送る映像・音声（録画とは独立。録画の同意がなくても作れる） */
+export interface BroadcastTracks {
+  videoTrack: MediaStreamTrack;
+  audioTrack: MediaStreamTrack;
+}
+
 export type RecordingStartResult = { ok: true } | { ok: false; reason: string };
 
 /**
@@ -27,6 +33,7 @@ export type RecordingStartResult = { ok: true } | { ok: false; reason: string };
 export class ShowRecording {
   private recorder: RecorderLike | null = null;
   private telop: ShowOverlayState | null = null;
+  private isBroadcasting = false;
 
   constructor(private readonly deps: ShowRecordingDeps) {}
 
@@ -56,13 +63,33 @@ export class ShowRecording {
     if (stream !== null) this.deps.mix.addStream(stream);
   }
 
+  /**
+   * 観戦者へ送るトラックを作る。録画していなくても合成 canvas を描く必要があるので、
+   * 観戦者がいる間は setBroadcasting(true) にすること
+   */
+  createBroadcastTracks(fps: number): BroadcastTracks {
+    const videoTrack = this.deps.compositor.captureStream(fps).getVideoTracks()[0];
+    if (videoTrack === undefined) throw new Error('観戦用の映像トラックがありません');
+    const audioTrack = this.deps.mix.stream.getAudioTracks()[0];
+    if (audioTrack === undefined) throw new Error('観戦用の音声トラックがありません');
+    return { videoTrack, audioTrack };
+  }
+
+  setBroadcasting(isBroadcasting: boolean): void {
+    this.isBroadcasting = isBroadcasting;
+  }
+
+  get shouldDraw(): boolean {
+    return this.recorder !== null || this.isBroadcasting;
+  }
+
   setTelop(state: ShowOverlayState | null): void {
     this.telop = state;
   }
 
   /** studio.render() と同じフレーム内で呼ぶ（WebGL の描画バッファは次フレームで消える） */
   draw(source: RecordSource): void {
-    if (this.recorder === null) return;
+    if (!this.shouldDraw) return;
     this.deps.compositor.draw(source, this.telop);
   }
 
