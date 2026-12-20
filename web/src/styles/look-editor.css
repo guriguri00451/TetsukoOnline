@@ -131,9 +131,4 @@
     padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
     overscroll-behavior: contain;
   }
-  /* スキップボタン（右下固定）がシートに隠れないよう、出ている間だけ持ち上げる */
-  body:has(#lobby-skip:not([hidden])) #look-editor {
-    bottom: calc(var(--tetsuko-space-2) + 56px);
-    max-height: calc(38vh - 56px);
-  }
 }

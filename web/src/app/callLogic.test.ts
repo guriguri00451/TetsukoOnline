@@ -113,12 +113,6 @@ describe('transitionCall', () => {
     expect(transitionCall(inCall, matchedEvent).effects).toEqual(['release-peer']);
   });
 
-  it('skip は leave → 相手を外す → queue の順で、待機中に戻る', () => {
-    const { state, effects } = transitionCall(inCall, { type: 'skip' });
-    expect(effects).toEqual(['send-leave', 'release-peer', 'send-queue']);
-    expect(state).toEqual(INITIAL_CALL_STATE);
-  });
-
   it('peer-left で相手を外して自動で queue を送り直す', () => {
     const { state, effects } = transitionCall(inCall, peerLeftEvent);
     expect(effects).toEqual(['release-peer', 'send-queue', 'notify-peer-left']);
@@ -137,12 +131,8 @@ describe('transitionCall', () => {
     expect(rematched.state).toEqual({ phase: 'in-call', role: 'host' });
   });
 
-  it('自分の skip・stop・接続失敗では通知しない', () => {
-    for (const event of [
-      { type: 'skip' },
-      { type: 'stop' },
-      { type: 'connection-failed' },
-    ] as const) {
+  it('自分の stop・接続失敗では通知しない', () => {
+    for (const event of [{ type: 'stop' }, { type: 'connection-failed' }] as const) {
       expect(transitionCall(inCall, event).effects).not.toContain('notify-peer-left');
     }
   });
@@ -176,7 +166,6 @@ describe('transitionCall', () => {
     peerLeftEvent,
     matchedEvent,
     { type: 'connection-failed' },
-    { type: 'skip' },
     { type: 'stop' },
   ])('stop の後は %o でも queue を送らず何もしない', (event) => {
     const { state, effects } = transitionCall(stopped, event);

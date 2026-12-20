@@ -21,7 +21,6 @@ export interface LobbyScreen {
   waiting: HTMLElement;
   waitingText: HTMLElement;
   cancelButton: HTMLButtonElement;
-  skipButton: HTMLButtonElement;
   flowers: HTMLElement;
 }
 
@@ -46,7 +45,6 @@ export function getLobbyScreen(): LobbyScreen {
     waiting: requireElement('lobby-waiting'),
     waitingText: requireElement('lobby-waiting-text'),
     cancelButton: requireElement<HTMLButtonElement>('lobby-cancel'),
-    skipButton: requireElement<HTMLButtonElement>('lobby-skip'),
     flowers: requireElement('lobby-flowers'),
   };
 }
@@ -75,7 +73,6 @@ export function setLobbyState(
   screen.root.hidden = state === 'in-call';
   screen.form.hidden = state !== 'form';
   screen.waiting.hidden = state !== 'waiting';
-  screen.skipButton.hidden = state !== 'in-call';
 }
 
 /**

@@ -82,11 +82,6 @@
   align-items: center;
   text-align: center;
 }
-#lobby-skip {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-}
 
 /* 待機中の隅の花飾り。色は lobbyScreen.ts が --flower-color に入れる（表示のたびに変わる） */
 #lobby-flowers {

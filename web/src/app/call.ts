@@ -95,8 +95,6 @@ export interface Call {
   takeRemotePose: (nowMs: number) => PoseSample | null;
   resumeAudio: () => void;
   getDebugInfo: () => CallDebugInfo;
-  /** 今の相手を外して待機キューに並び直す */
-  skip: () => void;
   /** 待機をやめる（以後 queue は送らない）。ソケットは dispose まで開いたまま */
   stop: () => void;
   dispose: () => void;
@@ -297,7 +295,6 @@ export function startCall(options: CallOptions): Call {
       roundTripTimeMs,
       jitterBufferDelayMs,
     }),
-    skip: () => dispatch({ type: 'skip' }),
     stop: () => dispatch({ type: 'stop' }),
     dispose: () => {
       isDisposed = true;
