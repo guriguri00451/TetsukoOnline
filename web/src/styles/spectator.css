@@ -4,8 +4,10 @@
   inset: 0;
   z-index: 10;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: var(--tetsuko-space-4);
   background: var(--tetsuko-black);
 }
 #spectator[hidden] {
@@ -32,4 +34,59 @@
   position: absolute;
   right: var(--tetsuko-space-3);
   bottom: var(--tetsuko-space-3);
+}
+
+#spectator-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tetsuko-space-3);
+  color: var(--tetsuko-cream);
+}
+#spectator-qr[hidden] {
+  display: none;
+}
+#spectator-qr-lead {
+  margin: 0;
+  font-size: 24px;
+}
+#spectator-qr-seats {
+  display: flex;
+  gap: var(--tetsuko-space-4);
+}
+.spectator-qr-seat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--tetsuko-space-2);
+}
+.spectator-qr-seat h2 {
+  margin: 0;
+  font-size: 20px;
+}
+/* QR は白地に黒で読み取りやすさを優先する（配色トークンの対象外） */
+.spectator-qr-seat canvas {
+  width: 240px;
+  height: 240px;
+  background: #fff;
+  padding: var(--tetsuko-space-2);
+  border-radius: var(--tetsuko-radius);
+}
+.spectator-qr-joined {
+  display: none;
+  margin: 0;
+}
+/* 参加済みの QR は暗くして読み取れなくし、2 人目が入ってしまうのを防ぐ */
+.spectator-qr-seat.is-joined canvas {
+  opacity: 0.15;
+}
+.spectator-qr-seat.is-joined .spectator-qr-joined {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 28px;
+  font-family: var(--tetsuko-font-title);
 }

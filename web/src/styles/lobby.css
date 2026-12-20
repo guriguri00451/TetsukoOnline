@@ -224,3 +224,8 @@ body.is-flipped #stage {
     width: 100%;
   }
 }
+
+/* ?role= で役割が決まっているときはタブごと隠す */
+#preview-role[hidden] {
+  display: none;
+}
