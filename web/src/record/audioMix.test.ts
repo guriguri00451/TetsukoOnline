@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BGM_GAIN, createRecordingAudioMix } from './audioMix';
+import { BGM_GAIN, VOICE_GAIN, createRecordingAudioMix } from './audioMix';
 
 class FakeNode {
   readonly gain = { value: 1 };
@@ -17,18 +17,20 @@ function setup() {
   const recordingStream = {} as MediaStream;
   const recordingDestination = Object.assign(new FakeNode(), { stream: recordingStream });
   const bus = new FakeNode();
+  const voiceBus = new FakeNode();
+  const gains = [bus, voiceBus];
   const sources: FakeNode[] = [];
   const audioContext = {
     destination: speaker,
     createMediaStreamDestination: () => recordingDestination,
-    createGain: () => bus,
+    createGain: () => gains.shift() ?? new FakeNode(),
     createMediaStreamSource: () => {
       const source = new FakeNode();
       sources.push(source);
       return source;
     },
   } as unknown as AudioContext;
-  return { audioContext, speaker, recordingDestination, bus, sources, recordingStream };
+  return { audioContext, speaker, recordingDestination, bus, voiceBus, sources, recordingStream };
 }
 
 function firstSource(sources: FakeNode[]): FakeNode {
@@ -44,6 +46,12 @@ describe('createRecordingAudioMix', () => {
     expect(bus.gain.value).toBe(BGM_GAIN);
   });
 
+  it('boosts the voice bus gain for the recording', () => {
+    const { audioContext, voiceBus } = setup();
+    createRecordingAudioMix(audioContext);
+    expect(voiceBus.gain.value).toBe(VOICE_GAIN);
+  });
+
   it('connects the BGM bus to both the speaker and the recording destination', () => {
     const { audioContext, speaker, recordingDestination, bus } = setup();
     createRecordingAudioMix(audioContext);
@@ -55,10 +63,13 @@ describe('createRecordingAudioMix', () => {
     expect(createRecordingAudioMix(audioContext).stream).toBe(recordingStream);
   });
 
-  it('connects added streams to the recording destination only', () => {
-    const { audioContext, recordingDestination, sources } = setup();
+  it('routes added streams through the voice bus to the recording destination only', () => {
+    const { audioContext, recordingDestination, voiceBus, sources } = setup();
     createRecordingAudioMix(audioContext).addStream({} as MediaStream);
-    expect(firstSource(sources).connected).toEqual(new Set([recordingDestination]));
+    expect([firstSource(sources).connected, voiceBus.connected]).toEqual([
+      new Set([voiceBus]),
+      new Set([recordingDestination]),
+    ]);
   });
 
   it('ignores adding the same stream twice', () => {
