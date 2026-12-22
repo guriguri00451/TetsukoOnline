@@ -282,7 +282,10 @@ Blender で作る人とコードの間の取り決め。**この名前さえ守�
 | トリガー | やること |
 |---|---|
 | PR | `npm run lint`、`npm run typecheck`、`npm test`、`npm run build` |
-| main への push | 上記 + `cloudflare/wrangler-action` で `wrangler deploy`（`.github/workflows/ci.yml`） |
+| main への push | 上記（デプロイはしない） |
+| publish への push | 上記 + `cloudflare/wrangler-action` で `wrangler deploy`（`.github/workflows/ci.yml`） |
+
+本番に出すときは、main を publish に fast-forward で反映する：`git push origin main:publish`。main へのマージでは本番は変わらない。
 
 GitHub の Secrets には `CLOUDFLARE_API_TOKEN`（Workers の編集権限だけ）と `CLOUDFLARE_ACCOUNT_ID` を置く。TURN のトークンは Cloudflare 側の secret なので GitHub には置かない。
 
@@ -291,14 +294,14 @@ GitHub の Secrets には `CLOUDFLARE_API_TOKEN`（Workers の編集権限だけ
 1. `npm ci && npm run build`（`web/dist` を作る。`wrangler deploy` は assets ディレクトリが無いと失敗する）
 2. `cd worker && npx wrangler login && npx wrangler deploy`。初回で DO `Lobby` が `new_sqlite_classes` マイグレーションで作られる
 3. ダッシュボード（Calls → TURN）でキーを発行し、`cd worker && npx wrangler secret put TURN_KEY_ID` / `npx wrangler secret put TURN_KEY_API_TOKEN`
-4. GitHub の Settings → Secrets に `CLOUDFLARE_API_TOKEN`（"Edit Cloudflare Workers" テンプレートから作る）と `CLOUDFLARE_ACCOUNT_ID` を登録。以降は main への push で自動デプロイ
+4. GitHub の Settings → Secrets に `CLOUDFLARE_API_TOKEN`（"Edit Cloudflare Workers" テンプレートから作る）と `CLOUDFLARE_ACCOUNT_ID` を登録。以降は publish への push で自動デプロイ
 
 `ALLOWED_ORIGINS` は本番では同一オリジンで通るため触らない（`wrangler.jsonc` の値は localhost 開発用）。独自ドメインなど追加で許可したいときだけ足す。
 
 #### ロールバック
 
 - 直前の版に戻す：`cd worker && npx wrangler rollback`（バージョン ID を指定することもできる。`npx wrangler deployments list` で一覧）
-- 恒久的に戻すなら、問題のコミットを `git revert` して main に push（CI が再デプロイする）
+- 恒久的に戻すなら、問題のコミットを `git revert` して main に入れ、publish に反映する（CI が再デプロイする）
 - secrets は rollback の対象外なので、TURN キーを変えたときは別途 `wrangler secret put` が必要
 
 ### 9.4 規模と費用の見積もり
