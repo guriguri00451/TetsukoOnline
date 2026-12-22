@@ -59,7 +59,10 @@ function createFakeAudioContext() {
       gains.push(node);
       return node;
     }),
-    decodeAudioData: vi.fn(async (data: ArrayBuffer) => ({ byteLength: data.byteLength })),
+    decodeAudioData: vi.fn(async (data: ArrayBuffer) => ({
+      byteLength: data.byteLength,
+      duration: 10,
+    })),
     createBufferSource: vi.fn(() => {
       const source = {
         buffer: null as unknown,
@@ -121,6 +124,26 @@ describe('MediaPlayer', () => {
     expect(gains[0]?.gain.setValueAtTime).toHaveBeenCalledWith(0, 10);
     expect(gains[0]?.gain.linearRampToValueAtTime).toHaveBeenCalledWith(1, 14);
     expect(sources[0]?.connect).toHaveBeenCalledWith(gains[0]);
+  });
+
+  it('endsInMs より曲が長いときは頭を飛ばして終わりを合わせる', async () => {
+    const { context, sources } = createFakeAudioContext();
+    const player = new MediaPlayer(context, validConfig);
+    await player.load(okFetch);
+
+    player.play('opening', { endsInMs: 7_000 });
+
+    expect(sources[0]?.start).toHaveBeenCalledWith(10, 3);
+  });
+
+  it('endsInMs より曲が短いときは開始を遅らせて終わりを合わせる', async () => {
+    const { context, sources } = createFakeAudioContext();
+    const player = new MediaPlayer(context, validConfig);
+    await player.load(okFetch);
+
+    player.play('opening', { endsInMs: 12_000 });
+
+    expect(sources[0]?.start).toHaveBeenCalledWith(12, 0);
   });
 
   it('フェード中の音を stopAll / 置き換えしたら GainNode も外す', async () => {

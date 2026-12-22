@@ -30,6 +30,8 @@ export type MediaFetchFn = (
 export interface PlayOptions {
   /** 指定すると 0 から線形に音量を上げる。録画側にも同じ音が乗る */
   fadeInMs?: number;
+  /** 指定すると、この時間後に曲が終わるように合わせる。長い曲は頭を飛ばし、短い曲は開始を遅らせる */
+  endsInMs?: number;
 }
 
 export class MediaPlayer {
@@ -54,11 +56,13 @@ export class MediaPlayer {
     this.stopAll();
     const source = this.audioContext.createBufferSource();
     source.buffer = buffer;
-    source.connect(this.fadeNode(options.fadeInMs) ?? this.destination);
+    const { startDelaySec, offsetSec } = this.endAlignment(buffer.duration, options.endsInMs);
+    const startAt = this.audioContext.currentTime + startDelaySec;
+    source.connect(this.fadeNode(options.fadeInMs, startAt) ?? this.destination);
     source.onended = () => {
       if (this.currentSource === source) this.currentSource = null;
     };
-    source.start();
+    source.start(startAt, offsetSec);
     this.currentSource = source;
   }
 
@@ -79,15 +83,25 @@ export class MediaPlayer {
   }
 
   // フェードが必要なときだけ GainNode を挟む。destination へつなぐのも GainNode 側
-  private fadeNode(fadeInMs: number | undefined): GainNode | null {
+  private fadeNode(fadeInMs: number | undefined, startAt: number): GainNode | null {
     if (!fadeInMs || fadeInMs <= 0) return null;
     const gain = this.audioContext.createGain();
-    const now = this.audioContext.currentTime;
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(1, now + fadeInMs / 1000);
+    gain.gain.setValueAtTime(0, startAt);
+    gain.gain.linearRampToValueAtTime(1, startAt + fadeInMs / 1000);
     gain.connect(this.destination);
     this.currentGain = gain;
     return gain;
+  }
+
+  private endAlignment(
+    durationSec: number,
+    endsInMs: number | undefined,
+  ): { startDelaySec: number; offsetSec: number } {
+    if (endsInMs === undefined) return { startDelaySec: 0, offsetSec: 0 };
+    const gapSec = durationSec - Math.max(0, endsInMs) / 1000;
+    return gapSec >= 0
+      ? { startDelaySec: 0, offsetSec: gapSec }
+      : { startDelaySec: -gapSec, offsetSec: 0 };
   }
 
   private async loadOne(key: MediaKey, fetchFn: MediaFetchFn): Promise<void> {
