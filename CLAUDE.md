@@ -26,4 +26,5 @@ npm workspaces のモノレポ（`web` = Vite + TypeScript + Three.js、`shared`
 - `docs/SPEC.md`：仕様（何を作るか）
 - `docs/TECH.md`：技術設計（どう作るか）
 - `docs/architecture/`：アーキテクチャ図
+- `docs/ASSETS.md`：素材（BGM・3D モデル・声・画像・フォント）の出典とライセンスの台帳。素材を追加・差し替えたら同じ PR で更新する
 - `PLAN.md`：マイルストーンとタスク
