@@ -13,6 +13,14 @@ npm workspaces のモノレポ（`web` = Vite + TypeScript + Three.js、`shared`
 
 コミット前に `npm run lint && npm run typecheck && npm test` を通す。
 
+## ブランチ
+
+- `main` だけが長命ブランチ。main への push は CI の deploy で本番に出るので、GitHub の ruleset で直 push を禁止している（PR 必須・CI の `check` 通過必須・merge commit のみ）
+- 作業ブランチは `<種類>/<内容>`：`feature/` `fix/` `docs/` `chore/` `refactor/` など。例：`fix/remove-skip-button`
+- Orca のワーカーが作るブランチには `guriguri00451/` が自動で前に付く（例：`guriguri00451/feature/spectator`）。この接頭辞はそのままでよい
+- 複数ワーカーの成果をまとめる統合ブランチは `orch/<内容>`。ここから main へ PR を出す
+- マージ後のブランチは GitHub が自動で消す。ローカルは `git fetch --prune` のあと `git branch --merged origin/main` で残骸を消す
+
 ## ドキュメント
 
 - `docs/SPEC.md`：仕様（何を作るか）
