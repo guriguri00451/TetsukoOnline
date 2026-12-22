@@ -8,7 +8,7 @@ PR #35 / #36 で「実機未確認」とされた箇所（★）を重点的に�
 
 ## 0. 事前（手元）
 
-- [ ] `main` が最新で CI が緑、最新コミットが本番にデプロイ済み（`npx wrangler deployments list`）
+- [ ] `main` が最新で CI が緑、`publish` に反映済みで本番にデプロイされている（`npx wrangler deployments list`）
 - [ ] TURN の secrets が設定済み（`TURN_KEY_ID` / `TURN_KEY_API_TOKEN`）
 - [ ] スマホは Chrome（Android）/ Safari（iOS）の最新。カメラ・マイクを許可できる
 - [ ] 会場と同じ Wi-Fi を使える環境で実施する（可能なら会場で）
