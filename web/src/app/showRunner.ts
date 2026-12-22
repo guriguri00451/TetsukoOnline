@@ -3,7 +3,7 @@ import type { CameraCut } from '../show/cameraDirector';
 import { COUNTDOWN_VOICE_KEY, shouldPlayCountdownVoice } from '../show/countdown';
 import { SEATED_MS } from '../show/guestEntrance';
 import { isOpeningCameraActive } from '../show/openingCamera';
-import type { MediaKey } from '../show/media';
+import type { MediaKey, PlayOptions } from '../show/media';
 import {
   createShowState,
   transitionShow,
@@ -38,7 +38,10 @@ export function parseShowSpeed(value: string | null, isDev: boolean): number {
 
 /** 効果の出力先。実体（MediaPlayer・StudioScene・DOM・DataChannel）は main 側で注入する */
 export interface ShowOutputs {
-  media: { play: (key: MediaKey, options?: { fadeInMs?: number }) => void; stopAll: () => void };
+  media: {
+    play: (key: MediaKey, options?: PlayOptions) => void;
+    stopAll: () => void;
+  };
   scene: { setCameraCut: (cut: CameraCut) => void };
   /**
    * ゲストの入場演出。毎 tick、OP の経過時間（OP の外は null）を渡す。省略時は何もしない。
@@ -193,6 +196,17 @@ export class ShowRunner {
     }
   }
 
+  // オプションが何も無いときは引数ごと省く（play(key) と同じ呼び出しにする）
+  private playOptions(effect: Extract<ShowEffect, { type: 'play-media' }>): [PlayOptions] | [] {
+    const options: PlayOptions = {};
+    if (effect.fadeInMs !== undefined) options.fadeInMs = effect.fadeInMs;
+    // 開発用の倍速では番組が早く終わるので、曲の合わせ先も同じだけ縮める
+    if (effect.untilShowEndMs !== undefined) {
+      options.endsInMs = effect.untilShowEndMs / this.options.speed;
+    }
+    return Object.keys(options).length > 0 ? [options] : [];
+  }
+
   private runEffect(effect: ShowEffect): void {
     const { outputs, speed } = this.options;
     switch (effect.type) {
@@ -204,8 +218,7 @@ export class ShowRunner {
         }
         return;
       case 'play-media':
-        if (effect.fadeInMs === undefined) outputs.media.play(effect.key);
-        else outputs.media.play(effect.key, { fadeInMs: effect.fadeInMs });
+        outputs.media.play(effect.key, ...this.playOptions(effect));
         return;
       case 'stop-media':
         outputs.media.stopAll();
@@ -256,7 +269,7 @@ export class ShowRunner {
     const isLiveCaption = LIVE_CAPTION_KINDS.has(segment.kind) || isScriptFinished;
     outputs.recognizer?.setEnabled(isLiveCaption);
     const isCountdown = segment.kind === 'countdown';
-    if (isCountdown) this.playCountdownVoice(elapsedMs);
+    if (isCountdown) this.playCountdownVoice(elapsedMs, segment.durationMs);
     else this.hasPlayedCountdownVoice = false;
     outputs.overlay.render({
       kind: segment.kind,
@@ -279,10 +292,15 @@ export class ShowRunner {
     });
   }
 
-  /** 声は各自の時計で頭から 1 回だけ流す（通信は増やさない）。遅れすぎたときは鳴らさず既読にする */
-  private playCountdownVoice(elapsedMs: number): void {
+  /**
+   * 声は各自の時計で 1 回だけ流す（通信は増やさない）。遅れすぎたときは鳴らさず既読にする。
+   * 声の終わりをカウントダウンの終わり（= OP の頭）に合わせる。頭から流すと、声が素材の
+   * 長さ分だけ早く終わって OP との間が空く（素材 5s・パート 7s なら 2s 早い）
+   */
+  private playCountdownVoice(elapsedMs: number, segmentDurationMs: number): void {
     if (shouldPlayCountdownVoice(elapsedMs, this.hasPlayedCountdownVoice)) {
-      this.options.outputs.media.play(COUNTDOWN_VOICE_KEY);
+      const endsInMs = (segmentDurationMs - elapsedMs) / this.options.speed;
+      this.options.outputs.media.play(COUNTDOWN_VOICE_KEY, { endsInMs });
     }
     if (elapsedMs >= 0) this.hasPlayedCountdownVoice = true;
   }
