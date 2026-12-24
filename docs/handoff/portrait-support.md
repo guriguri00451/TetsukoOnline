@@ -9,7 +9,7 @@
 
 - 縦持ちのタッチ端末は「画面を横向きにしてください」を全面表示して止めている（`web/src/styles/mobile.css` の `#rotate-guide`、`@media (orientation: portrait) and (pointer: coarse)`）
 - 横持ち用は `(orientation: landscape) and (max-height: 500px)`（同ファイル）。既存の `max-width: 960px` 等のスタック用 CSS が `lobby.css` / `look-editor.css` / `show.css` にあり、縦対応の足場にできるかもしれない
-- 鏡像切替ボタン（`#mirror-flip`）、フルスクリーン（「はじめる」押下で `requestFullscreen`）、`interactive-widget=resizes-content`、safe-area は導入済み
+- 鏡像切替ボタン（`#mirror-flip`）、`interactive-widget=resizes-content`、safe-area は導入済み
 
 ## 決まっていること
 
