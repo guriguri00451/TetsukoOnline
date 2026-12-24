@@ -1,6 +1,6 @@
 ---
 type: Project
-title: 徹子の部屋オンライン
+title: テチコの部屋オンライン
 description: ランダム 1 対 1 のビデオ通話を、顔を 3D アバターに貼ったトーク番組のセットに乗せたハッカソン作品。
 tags: [overview, concept]
 sources:

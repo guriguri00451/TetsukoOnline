@@ -58,7 +58,7 @@ function sequenceLines(entries: readonly { speaker: Speaker; text: string }[]): 
  */
 export function buildOpeningScript(profile: ScriptProfile | null): ScriptLine[] {
   const entries: { speaker: Speaker; text: string }[] = [
-    { speaker: 'host', text: 'みなさん、こんにちは。徹子です。' },
+    { speaker: 'host', text: 'みなさん、こんにちは。テチコです。' },
   ];
   if (profile) {
     const name = profile.name.trim();

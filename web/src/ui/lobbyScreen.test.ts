@@ -16,7 +16,7 @@ describe('waitingMessage', () => {
   });
 
   it('guest waits for the fixed host name', () => {
-    expect(waitingMessage('guest')).toBe('徹子を探しています…');
+    expect(waitingMessage('guest')).toBe('テチコを探しています…');
   });
 });
 

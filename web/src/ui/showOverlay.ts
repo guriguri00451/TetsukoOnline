@@ -3,7 +3,7 @@ import { createCaptionPlane, type CaptionPlane } from './captionPlane';
 import type { Caption } from '../show/script';
 import type { SegmentKind } from '../show/timeline';
 
-export const SHOW_TITLE = '徹子の部屋オンライン';
+export const SHOW_TITLE = 'テチコの部屋オンライン';
 /** エンディングの謝辞。画面側（index.html の #show-ending-text）と録画テロップで同じ文言 */
 export const ENDING_TEXT = 'ご出演ありがとうございました';
 export const SHOW_LOGO_URL = '/images/logo.png';

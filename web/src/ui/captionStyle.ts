@@ -1,6 +1,6 @@
 import type { Speaker } from '../show/script';
 
-/** 話者色（字幕放送の優先順位：黄→水色→白）。徹子=黄、ゲスト=水色、ナレーション=白 */
+/** 話者色（字幕放送の優先順位：黄→水色→白）。テチコ=黄、ゲスト=水色、ナレーション=白 */
 export const CAPTION_COLORS: Record<Speaker, string> = {
   host: '#ffff00',
   guest: '#00ffff',
