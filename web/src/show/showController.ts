@@ -26,7 +26,7 @@ export type ShowEvent =
 
 export type ShowEffect =
   | { type: 'send'; message: PeerMessage }
-  | { type: 'play-media'; key: MediaKey; fadeInMs?: number }
+  | { type: 'play-media'; key: MediaKey; fadeInMs?: number; untilShowEndMs?: number }
   | { type: 'stop-media' }
   | { type: 'set-camera'; cut: CameraCut }
   | { type: 'finished' };
@@ -117,20 +117,34 @@ const CLOSING_BGM_FADE_IN_MS = 4_000;
 const CAMERA_RESYNC_INTERVAL_MS = 1_000;
 
 // countdown の声は経過時間で鳴らす（showRunner）ので、ここには入れない
-const MEDIA_BY_KIND: Partial<Record<SegmentKind, { key: MediaKey; fadeInMs?: number }>> = {
+const MEDIA_BY_KIND: Partial<
+  Record<SegmentKind, { key: MediaKey; fadeInMs?: number; endsWithShow?: boolean }>
+> = {
   opening: { key: 'opening' },
-  // 締めに入った合図として OP BGM を再度フェードインする。ending が始まると play で置き換わる
-  closing: { key: 'opening', fadeInMs: CLOSING_BGM_FADE_IN_MS },
-  ending: { key: 'ending' },
+  // 締めに入った合図として OP BGM を再度フェードインし、ending でも置き換えずに最後まで流す。
+  // 曲の終わりを番組の終わりに合わせる（曲が長ければ頭を飛ばし、短ければ開始を遅らせる）
+  closing: { key: 'opening', fadeInMs: CLOSING_BGM_FADE_IN_MS, endsWithShow: true },
 };
+
+// 音源は前のパートから流れ続けているので、止めも鳴らし直しもしない
+const CONTINUES_PREVIOUS_MEDIA: ReadonlySet<SegmentKind> = new Set(['ending']);
 
 const noop = (state: ShowState): ShowTransition => ({ state, effects: [] });
 
-function mediaEffects(config: ShowConfig, index: number): ShowEffect[] {
+function mediaEffects(config: ShowConfig, index: number, remainingMs: number): ShowEffect[] {
   const kind = config.timeline[index]?.kind;
+  if (kind && CONTINUES_PREVIOUS_MEDIA.has(kind)) return [];
   const media = kind ? MEDIA_BY_KIND[kind] : undefined;
   // 音のないパートに入ったら前の音を止める（OP の途中でスキップされた場合など）
-  return media ? [{ type: 'play-media', ...media }] : [{ type: 'stop-media' }];
+  if (!media) return [{ type: 'stop-media' }];
+  const { endsWithShow, ...play } = media;
+  const untilShowEndMs = endsWithShow
+    ? remainingMs +
+      config.timeline.slice(index + 1).reduce((sum, segment) => sum + segment.durationMs, 0)
+    : undefined;
+  return [
+    { type: 'play-media', ...play, ...(untilShowEndMs === undefined ? {} : { untilShowEndMs }) },
+  ];
 }
 
 export function transitionShow(state: ShowState, event: ShowEvent): ShowTransition {
@@ -257,7 +271,7 @@ function enterHostSegment(
         sentAt: nowMs,
       },
     },
-    ...mediaEffects(config, position.index),
+    ...mediaEffects(config, position.index, position.remainingMs),
   ];
   let topic = state.topic;
   if (config.timeline[position.index]?.kind === 'topic') {
@@ -318,7 +332,7 @@ function guestSegment(
   state.guestClock.receive({ index, remainingMs }, nowMs);
   const hasChanged = index !== state.segmentIndex;
   const next: ShowState = { ...state, segmentIndex: index };
-  const effects = hasChanged ? mediaEffects(state.config, index) : [];
+  const effects = hasChanged ? mediaEffects(state.config, index, remainingMs) : [];
   const finished = guestTick(next, nowMs);
   return { state: finished.state, effects: [...effects, ...finished.effects] };
 }

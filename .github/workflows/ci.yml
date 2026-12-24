@@ -2,13 +2,14 @@ name: CI
 
 on:
   pull_request:
+  # main は CI だけ。本番デプロイは publish への push だけで行う（main のマージで本番が変わらないように）
   push:
-    branches: [main]
+    branches: [main, publish]
 
-# 同じ ref の古い実行は捨てる。ただしデプロイ中の main は途中で止めない（下の deploy ジョブ側で直列化）
+# 同じ ref の古い実行は捨てる。ただしデプロイ中の publish は途中で止めない（下の deploy ジョブ側で直列化）
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/publish' }}
 
 permissions:
   contents: read
@@ -30,7 +31,7 @@ jobs:
       - run: npm run build
       # deploy ジョブが同じビルド結果をそのまま使えるよう渡す（再ビルドで差が出るのを避ける）
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/publish'
         with:
           name: web-dist
           path: web/dist
@@ -38,7 +39,7 @@ jobs:
 
   deploy:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/publish'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # 連続 push でデプロイが前後して古い版が勝つのを防ぐ

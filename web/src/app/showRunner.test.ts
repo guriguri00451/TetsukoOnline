@@ -428,13 +428,13 @@ describe('ShowRunner カウントダウン', () => {
     return { runner, outputs };
   }
 
-  it('声を頭から 1 回だけ鳴らす', () => {
+  it('声を 1 回だけ、終わりがカウントダウンの終わり（OP の頭）に合うよう鳴らす', () => {
     const { runner, outputs } = createCountdownHost();
     runner.start(0);
     runner.tick(0);
     runner.tick(16);
     runner.tick(1000);
-    expect(outputs.media.play.mock.calls).toEqual([['countdown']]);
+    expect(outputs.media.play.mock.calls).toEqual([['countdown', { endsInMs: 7000 }]]);
   });
 
   it('遅れて追いついた（スキップ・取りこぼし）過去の声は鳴らさない', () => {

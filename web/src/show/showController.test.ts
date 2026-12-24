@@ -268,7 +268,7 @@ describe('guest', () => {
     expect(effects).toEqual([{ type: 'send', message: { type: 'guest:profile', ...profile } }]);
   });
 
-  it('plays media only when the received index changes', () => {
+  it('plays media only when the received index changes（ending では鳴らし直さない）', () => {
     const { effects } = run(guest(), [
       { type: 'start', nowMs: START },
       peer({ type: 'show:segment', index: 0, remainingMs: 7_000, sentAt: 0 }),
@@ -278,7 +278,6 @@ describe('guest', () => {
     ]);
     expect(effects.filter((e) => e.type === 'play-media')).toEqual([
       { type: 'play-media', key: 'opening' },
-      { type: 'play-media', key: 'ending' },
     ]);
   });
 
@@ -289,7 +288,7 @@ describe('guest', () => {
       peer({ type: 'show:segment', index: 4, remainingMs: 14_000, sentAt: 0 }),
     ]);
     expect(effects.filter((e) => e.type === 'play-media' || e.type === 'stop-media')).toEqual([
-      { type: 'play-media', key: 'opening', fadeInMs: 4_000 },
+      { type: 'play-media', key: 'opening', fadeInMs: 4_000, untilShowEndMs: 25_000 },
     ]);
   });
 
