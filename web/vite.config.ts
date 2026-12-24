@@ -3,7 +3,8 @@ import { defineConfig } from 'vite';
 
 // マルチページ: 本体 index.html に加えて確認用ページもビルド出力に含める
 // /ws は wrangler dev（Worker + DO）へ流す。WebSocket なので ws: true が必須
-const WRANGLER_DEV_ORIGIN = 'http://localhost:8787';
+// 録画スクリプト（scripts/record-demo.mjs）は別ポートで専用の Worker を立てるので、環境変数で差し替えられるようにする
+const WRANGLER_DEV_ORIGIN = process.env.TETSUKO_WORKER_ORIGIN ?? 'http://localhost:8787';
 
 export default defineConfig({
   server: {

@@ -4,3 +4,6 @@ dist
 .wrangler
 *.tsbuildinfo
 .DS_Store
+# 録画スクリプト（scripts/record-demo.mjs）の作業ファイルと出力
+.record
+videos

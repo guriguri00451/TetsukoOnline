@@ -17,13 +17,15 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "record:demo": "node scripts/record-demo.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/three": "^0.187.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
