@@ -89,7 +89,7 @@ export const clientMessageSchema = z.discriminatedUnion('type', [
   }),
   // 観戦者としてセッションに入る。カメラ・マイクは使わず、司会の番組画面を受信するだけ
   z.strictObject({ type: z.literal('watch'), session: sessionIdSchema }),
-  // 役割は本人が選んだものだけ。もう一方の役割に回されることはない（司会は常に「徹子」）
+  // 役割は本人が選んだものだけ。もう一方の役割に回されることはない（司会は常に「テチコ」）
   // session があれば同じ ID の相手とだけ組む（ランダムマッチの待機とは混ぜない）
   z.strictObject({
     type: z.literal('queue'),

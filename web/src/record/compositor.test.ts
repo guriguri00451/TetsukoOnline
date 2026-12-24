@@ -172,7 +172,7 @@ describe('RecordingCompositor.draw', () => {
 
   it('カンペ・4 択・残り時間は描かない（ロゴ未ロード時は文字へフォールバック）', () => {
     const { texts } = drawWith({ ...baseState, kind: 'opening', label: 'オープニング' }, null);
-    expect(texts).toEqual(['オープニング', '徹子の部屋オンライン']);
+    expect(texts).toEqual(['オープニング', 'テチコの部屋オンライン']);
   });
 
   it('オープニングではロード済みロゴ画像を文字の代わりに描く', () => {

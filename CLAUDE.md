@@ -1,4 +1,4 @@
-# 徹子の部屋オンライン
+# テチコの部屋オンライン
 
 npm workspaces のモノレポ（`web` = Vite + TypeScript + Three.js、`shared` = 通信メッセージ型。`worker/` は M1 で追加）。
 

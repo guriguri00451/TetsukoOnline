@@ -5,7 +5,7 @@ import { validateGuestProfile, type GuestProfileResult } from './lobbyForm';
 export type LobbyState = 'form' | 'waiting' | 'in-call';
 
 // 司会の名前は固定（入力させない）。番組内の表示もこれを使う
-export const HOST_NAME = '徹子';
+export const HOST_NAME = 'テチコ';
 
 export interface LobbyScreen {
   root: HTMLElement;

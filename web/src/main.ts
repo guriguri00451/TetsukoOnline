@@ -565,7 +565,7 @@ interface Preview {
   setVisible: (isVisible: boolean) => void;
 }
 
-/** トップのプレビュー 2 体（徹子・着せ替え）の出し分け。着せ替えパネルはゲストのときだけ出す */
+/** トップのプレビュー 2 体（テチコ・着せ替え）の出し分け。着せ替えパネルはゲストのときだけ出す */
 function createPreview(options: { avatars: Record<Role, Group>; lookEditor: LookEditor }): Preview {
   const toggleButtons: Record<Role, HTMLButtonElement> = {
     host: requireElement('preview-role-host', HTMLButtonElement),
