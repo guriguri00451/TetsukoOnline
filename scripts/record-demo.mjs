@@ -3,13 +3,14 @@
 //
 //   npm run record:demo -- --face <顔が映った動画> [--seconds 20] [--name demo] [--show-speed 1] [--headed]
 //
-// 2 回目以降は --face を省くと、前回変換した .record/face.y4m を使う。
+// 変換した顔動画は ~/.cache/tetsuko-online/ に置き、どの worktree からも --face なしで使い回す。
 // 動画は videos/<name>_<時刻>.mp4、確認用の静止画の一覧は同じ名前の _sheet.png に出る。
 import { spawn, execFileSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, renameSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
-import { argv, env, exit, kill, stdout, stderr } from 'node:process';
+import { argv, env, exit, kill, pid, stdout, stderr } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
@@ -18,8 +19,10 @@ import { chromium } from 'playwright';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WORK_DIR = join(ROOT, '.record');
 const VIDEO_DIR = join(ROOT, 'videos');
-const FAKE_VIDEO = join(WORK_DIR, 'face.y4m');
-const FAKE_AUDIO = join(WORK_DIR, 'face.wav');
+// 顔動画は個人のファイルなのでリポジトリにもパスを書かない。worktree の外に一度だけ変換して共有する
+const FACE_CACHE_DIR = env.TETSUKO_RECORD_CACHE ?? join(homedir(), '.cache', 'tetsuko-online');
+const FAKE_VIDEO = join(FACE_CACHE_DIR, 'face.y4m');
+const FAKE_AUDIO = join(FACE_CACHE_DIR, 'face.wav');
 const VIEWPORT = { width: 1280, height: 720 };
 // y4m は無圧縮なので、顔トラッキングに足りる最小限の解像度に落とす（640x360・30fps で 8 秒 ≒ 80MB）
 const FAKE_VIDEO_FILTER = 'scale=640:-2,fps=30';
@@ -60,32 +63,56 @@ function runFfmpeg(args) {
 
 /** Chromium の偽カメラ・偽マイクは y4m と wav しか読めないので、元の動画から作る */
 function prepareFakeMedia(facePath) {
-  mkdirSync(WORK_DIR, { recursive: true });
+  mkdirSync(FACE_CACHE_DIR, { recursive: true });
   if (facePath === undefined) {
     if (existsSync(FAKE_VIDEO) && existsSync(FAKE_AUDIO)) return;
     throw new Error(
-      '初回は --face <顔が映った動画> を指定してね（.record/ に変換して次回から使い回す）',
+      `初回は --face <顔が映った動画> を指定してね（${FACE_CACHE_DIR} に変換して、次回からはどの worktree でも使い回す）`,
     );
   }
   if (!existsSync(facePath)) throw new Error(`--face のファイルが見つからない: ${facePath}`);
-  log(`偽カメラ用に変換: ${facePath}`);
-  runFfmpeg(['-i', facePath, '-an', '-vf', FAKE_VIDEO_FILTER, '-pix_fmt', 'yuv420p', FAKE_VIDEO]);
-  // 音声トラックが無い動画でも動くよう、無音を混ぜて長さを映像に合わせる
-  runFfmpeg([
-    '-i',
-    facePath,
-    '-f',
-    'lavfi',
-    '-i',
-    'anullsrc=r=48000:cl=mono',
-    '-filter_complex',
-    '[0:a][1:a]amix=inputs=2:duration=first',
-    '-ac',
-    '1',
-    '-ar',
-    '48000',
-    FAKE_AUDIO,
-  ]);
+  log(`偽カメラ用に変換: ${facePath} → ${FACE_CACHE_DIR}`);
+  // 別のセッションが録画中に読んでいるかもしれないので、一時ファイルに書いてから差し替える
+  const tempVideo = join(FACE_CACHE_DIR, `face.${pid}.y4m`);
+  const tempAudio = join(FACE_CACHE_DIR, `face.${pid}.wav`);
+  runFfmpeg(['-i', facePath, '-an', '-vf', FAKE_VIDEO_FILTER, '-pix_fmt', 'yuv420p', tempVideo]);
+  runFfmpeg(
+    hasAudioStream(facePath)
+      ? audioFromVideoArgs(facePath, tempAudio)
+      : silenceArgs(facePath, tempAudio),
+  );
+  renameSync(tempVideo, FAKE_VIDEO);
+  renameSync(tempAudio, FAKE_AUDIO);
+}
+
+function hasAudioStream(path) {
+  const args = [
+    '-v',
+    'error',
+    '-select_streams',
+    'a',
+    '-show_entries',
+    'stream=index',
+    '-of',
+    'csv=p=0',
+    path,
+  ];
+  return execFileSync('ffprobe', args).toString().trim() !== '';
+}
+
+function audioFromVideoArgs(videoPath, outPath) {
+  return ['-i', videoPath, '-vn', '-ac', '1', '-ar', '48000', outPath];
+}
+
+/** 音声トラックの無い動画では、映像と同じ長さの無音を偽マイクにする */
+function silenceArgs(videoPath, outPath) {
+  const duration = readDuration(videoPath);
+  return ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono', '-t', String(duration), outPath];
+}
+
+function readDuration(path) {
+  const args = ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path];
+  return Number(execFileSync('ffprobe', args).toString().trim());
 }
 
 function findFreePort() {
@@ -301,19 +328,7 @@ async function runScenario(browser, baseUrl, options, outBase) {
 
 /** 録画の成否だけで終わりにせず、静止画を並べて中身を確かめられるようにする */
 function writeContactSheet(mp4Path, sheetPath) {
-  const duration = Number(
-    execFileSync('ffprobe', [
-      '-v',
-      'error',
-      '-show_entries',
-      'format=duration',
-      '-of',
-      'csv=p=0',
-      mp4Path,
-    ])
-      .toString()
-      .trim(),
-  );
+  const duration = readDuration(mp4Path);
   const interval = duration / SHEET_TILES;
   runFfmpeg([
     '-i',
