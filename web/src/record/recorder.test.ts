@@ -7,16 +7,20 @@ import {
 } from './recorder';
 
 describe('pickMimeType', () => {
-  it('prefers vp9 when everything is supported', () => {
-    expect(pickMimeType(() => true)).toBe('video/webm;codecs=vp9,opus');
+  it('prefers H.264 + AAC when everything is supported', () => {
+    expect(pickMimeType(() => true)).toBe('video/mp4;codecs=avc1,mp4a.40.2');
   });
 
-  it('falls back to vp8 when vp9 is unsupported', () => {
-    expect(pickMimeType((type) => !type.includes('vp9'))).toBe('video/webm;codecs=vp8,opus');
+  it('falls back to H.264 + Opus when AAC is unsupported', () => {
+    expect(pickMimeType((type) => !type.includes('mp4a'))).toBe('video/mp4;codecs=avc1,opus');
   });
 
-  it('falls back to plain webm', () => {
-    expect(pickMimeType((type) => type === 'video/webm')).toBe('video/webm');
+  it('falls back to plain mp4', () => {
+    expect(pickMimeType((type) => type === 'video/mp4')).toBe('video/mp4');
+  });
+
+  it('never picks webm even when only webm is supported', () => {
+    expect(pickMimeType((type) => type.startsWith('video/webm'))).toBeNull();
   });
 
   it('returns null when nothing is supported', () => {
@@ -55,7 +59,7 @@ class FakeMediaRecorder {
 
 function createRecorder(): ShowRecorder {
   return new ShowRecorder({} as MediaStreamTrack, {} as MediaStreamTrack, {
-    mimeType: 'video/webm',
+    mimeType: 'video/mp4',
     recorderConstructor: FakeMediaRecorder as unknown as MediaRecorderConstructor,
     createStream: () => ({}) as MediaStream,
   });

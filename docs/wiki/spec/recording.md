@@ -1,7 +1,7 @@
 ---
 type: Spec
 title: 収録・アップロード
-description: 双方同意のときだけブラウザ内で録画し、WebM をダウンロードして YouTube へは手動で上げる仕様。
+description: 双方同意のときだけブラウザ内で録画し、MP4 をダウンロードして YouTube へは手動で上げる仕様。
 tags: [recording, consent, youtube]
 sources:
   - resource: docs/SPEC.md
@@ -26,7 +26,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T00:00:00Z }
 
 # YouTube へ
 
-- MVP：WebM をダウンロードさせ、ユーザーが自分で上げる。サーバも OAuth も不要
+- MVP：MP4 をダウンロードさせ、ユーザーが自分で上げる。サーバも OAuth も不要
 - 将来：YouTube Data API で直接。`youtube.upload` 権限は Google の審査が必要で、**審査前のアプリから上げた動画は強制的に非公開**になる。審査コストに見合うかで判断
 
 録画形式やミックスの実装は [音声と録画の実装](/tech/audio-recording.md)。

@@ -76,7 +76,7 @@
 .show-opening-logo {
   display: block;
   width: auto;
-  height: clamp(64px, 14vh, 112px);
+  height: clamp(64px, 14svh, 112px);
   max-width: 100%;
   object-fit: contain;
   /* 金ロゴは壁・映像の上で沈みやすいので、濃茶の影で浮かせる */
