@@ -91,7 +91,6 @@ import { detectBrowserSupport } from './app/browserSupport';
 import { describeCameraError } from './app/cameraError';
 import { releaseCameraStream } from './app/cameraStream';
 import { onCameraPermissionGranted } from './app/cameraPermission';
-import { enterFullscreenSoon } from './app/fullscreen';
 import { withTimeout } from './app/withTimeout';
 import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from './ui/entryScreens';
 import { createCallStage, type CallStage } from './app/callStage';
@@ -443,12 +442,6 @@ async function main(): Promise<void> {
         showEntryScreen({ kind: 'camera-error', ...describeCameraError(error) });
         return;
       }
-      // 許可ダイアログが閉じてから。許可と同時に全画面へ切り替えると、ダイアログが閉じられて許可が確定しない
-      void enterFullscreenSoon({
-        request: () => document.documentElement.requestFullscreen(),
-        isFullscreen: () => document.fullscreenElement !== null,
-        tapTarget: window,
-      });
       // 顔の追跡の読み込み（CDN から wasm とモデル）は数秒〜かかる。許可の案内のままだと止まって見える
       showEntryScreen({ kind: 'preparing' });
       // MediaPipe の初期化失敗は許可の問題ではないので、今までどおり致命的エラー
