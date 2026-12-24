@@ -8,7 +8,7 @@ interface AudioSessionLike {
  * 通話向けのセッションだと明示して、スピーカーから普通の音量で鳴らす。
  * API の無いブラウザ（Chrome・古い Safari）では何もしない
  */
-export function preferPlayAndRecordSession(nav: { audioSession?: AudioSessionLike }): void {
-  if (nav.audioSession === undefined) return;
-  nav.audioSession.type = 'play-and-record';
+export function preferPlayAndRecordSession(nav: object): void {
+  if (!('audioSession' in nav)) return;
+  (nav.audioSession as AudioSessionLike).type = 'play-and-record';
 }
