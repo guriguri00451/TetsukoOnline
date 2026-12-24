@@ -15,7 +15,8 @@ npm workspaces のモノレポ（`web` = Vite + TypeScript + Three.js、`shared`
 
 ## ブランチ
 
-- `main` だけが長命ブランチ。main への push は CI の deploy で本番に出るので、GitHub の ruleset で直 push を禁止している（PR 必須・CI の `check` 通過必須・merge commit のみ）
+- 長命ブランチは `main` と `publish` の 2 本。`main` は ruleset で直 push 禁止（PR 必須・CI の `check` 通過必須・merge commit のみ）。main へのマージでは本番は変わらない
+- 本番に出すのは `publish` への push だけ（CI の deploy が走る）。手順は `git push origin main:publish`。`publish` は ruleset で削除・force push 禁止、`check` 通過済みのコミットしか push できない。`publish` で直接コミットはしない
 - 作業ブランチは `<種類>/<内容>`：`feature/` `fix/` `docs/` `chore/` `refactor/` など。例：`fix/remove-skip-button`
 - Orca のワーカーが作るブランチには `guriguri00451/` が自動で前に付く（例：`guriguri00451/feature/spectator`）。この接頭辞はそのままでよい
 - 複数ワーカーの成果をまとめる統合ブランチは `orch/<内容>`。ここから main へ PR を出す
