@@ -10,6 +10,7 @@ npm workspaces のモノレポ（`web` = Vite + TypeScript + Three.js、`shared`
 - lint：`npm run lint`（ESLint + Prettier チェック。整形は `npm run format`）
 - 型チェック：`npm run typecheck`
 - ビルド：`npm run build`
+- 動作確認の動画：`npm run record:demo -- --face <顔の動画> --seconds 20`（詳しくは `docs/recording-demo.md`）
 
 コミット前に `npm run lint && npm run typecheck && npm test` を通す。
 
@@ -18,7 +19,7 @@ npm workspaces のモノレポ（`web` = Vite + TypeScript + Three.js、`shared`
 PR を出すのは人の責任なので、人が確認してから PR を作る。
 
 1. 作業ブランチでコミットしたら、確認なしで push してよい（main には push しない）
-2. 画面や番組の動きが変わる変更なら、動作確認の動画を撮る。録画できただけで終わりにせず、ffmpeg で静止画を切り出して、期待どおりに映っているかを自分で確かめる。録画のコマンドは #61 で用意する。それまでは、実機で確認する項目（画面・操作・期待する結果）を書いて渡す
+2. 画面や番組の動きが変わる変更なら、動作確認の動画を撮る。録画できただけで終わりにせず、ffmpeg で静止画を切り出して、期待どおりに映っているかを自分で確かめる。録画は `npm run record:demo`。動画に映らないもの（音・実機でしか分からないこと）は、実機で確認する項目（画面・操作・期待する結果）を書いて渡す
 3. 変更内容・テスト結果・動画（または確認項目）を見せて止まる。PR は「PR出して」と言われてから作る
 4. PR を作ったら、動画を `gh pr comment <番号> --attach <動画>` で添付する（10MB まで。超えたら本文に「ローカルで確認済み」と書く）
 
