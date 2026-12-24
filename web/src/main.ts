@@ -893,7 +893,7 @@ function createSession(options: SessionOptions): Session {
             throw new Error('MediaRecorder に対応していません');
           }
           const mimeType = pickMimeType((type) => MediaRecorder.isTypeSupported(type));
-          if (mimeType === null) throw new Error('WebM で録画できません');
+          if (mimeType === null) throw new Error('このブラウザは MP4 で録画できません');
           return new ShowRecorder(videoTrack, audioTrack, { mimeType });
         },
       });

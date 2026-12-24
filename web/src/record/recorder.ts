@@ -3,10 +3,12 @@ const TIMESLICE_MS = 1000;
 // onstop が来ない異常時でも呼び出し側（終了処理）が固まらないための上限
 const STOP_TIMEOUT_MS = 5_000;
 
+// Safari（iOS 含む）と Chrome の両方で録れて、そのまま再生・共有しやすい MP4 だけにする。
+// AAC を録れない Chrome の版は Opus 入り MP4 になる（YouTube はどちらも受け付ける）
 const MIME_TYPE_CANDIDATES = [
-  'video/webm;codecs=vp9,opus',
-  'video/webm;codecs=vp8,opus',
-  'video/webm',
+  'video/mp4;codecs=avc1,mp4a.40.2',
+  'video/mp4;codecs=avc1,opus',
+  'video/mp4',
 ] as const;
 
 export function pickMimeType(isTypeSupported: (mimeType: string) => boolean): string | null {
