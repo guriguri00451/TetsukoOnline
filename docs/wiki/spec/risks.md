@@ -13,7 +13,7 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T00:00:00Z }
 # 非機能要件
 
 - **性能目標**：Chrome 最新版で顔テクスチャ送信 30fps、P2P 遅延 300ms 以内（測り方は [性能](/tech/performance.md)）
-- **対象ブラウザ**：Chrome（PC / Android）を想定。iOS / iPadOS（UA が Macintosh でもタッチ点数 2 以上なら iPad）は Chrome でも中身が WebKit なので対象外とし、将来検討。それ以外は UA で Chrome かを見ず、`getUserMedia`・WebGL・`RTCPeerConnection` がそろえば通す（Edge・Firefox も可。2026-12-19 決定）。画面は PC を基準に作り、Android は崩れずに操作できれば十分（[画面と遷移](/spec/screens.md)）
+- **対象ブラウザ**：Chrome（PC / Android）と Safari（iPhone / iPadOS。iOS は Chrome でも WebKit なので同じ扱い。実機確認は #65）。UA ではブラウザを弾かず、`getUserMedia`・WebGL・`RTCPeerConnection` がそろえば通す（Edge・Firefox も可。2026-12-19 決定）。画面は PC を基準に作り、Android は崩れずに操作できれば十分（[画面と遷移](/spec/screens.md)）
 - **ハッカソンで入れないもの**：アカウント、大量アクセス対策、通報、生配信
 
 # 公開前のリスク

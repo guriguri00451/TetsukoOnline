@@ -33,18 +33,11 @@ describe('detectBrowserSupport', () => {
     ['Edge', env({ userAgent: UA.edge })],
     ['Firefox', env({ userAgent: UA.firefox })],
     ['iPhone の Chrome', env({ userAgent: UA.iphoneChrome })],
-  ])('%s は対応', (_name, input) => {
-    expect(detectBrowserSupport(input)).toEqual({ ok: true });
-  });
-
-  it.each([
     ['iPhone Safari', env({ userAgent: UA.iphone })],
     ['Mac Safari', env({ userAgent: UA.macSafari })],
     ['iPadOS Safari', env({ userAgent: UA.ipadOs })],
-  ])('%s は非対応で理由に Safari を含む', (_name, input) => {
-    const result = detectBrowserSupport(input);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.reason).toContain('Safari');
+  ])('%s は対応', (_name, input) => {
+    expect(detectBrowserSupport(input)).toEqual({ ok: true });
   });
 
   it.each([

@@ -144,4 +144,4 @@ graph LR
 
 - **イベント**: TODO（ハッカソン名）
 - **メンバー**: TODO（名前 / 担当 / SNS・Topa'z アカウント）
-- **対応環境**: PC / Android の Chrome（WebRTC・WebGL・カメラ対応ブラウザ。iOS / iPadOS は対象外）
+- **対応環境**: PC / Android の Chrome、iPhone / iPad の Safari（WebRTC・WebGL・カメラ対応ブラウザ。iOS は実機確認中、#65）
