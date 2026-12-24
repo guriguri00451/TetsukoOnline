@@ -127,7 +127,7 @@
   position: fixed;
   top: 50%;
   left: 50%;
-  height: 84vh;
+  height: 84svh;
   max-width: 60vw;
   aspect-ratio: 4 / 5;
   transform: translate(-50%, -50%);
@@ -183,7 +183,7 @@ body.is-flipped #stage {
 @media (max-width: 960px) {
   #mirror {
     top: 44px;
-    height: 22vh;
+    height: 22svh;
     max-width: 70vw;
     border-width: 8px;
     transform: translateX(-50%);
@@ -197,13 +197,13 @@ body.is-flipped #stage {
     justify-content: center;
     padding: var(--tetsuko-space-2);
   }
-  /* 鏡（top 44px + 高さ 22vh + 電球ぶん）の下から始める */
+  /* 鏡（top 44px + 高さ 22svh + 電球ぶん）の下から始める */
   body.is-mirror #lobby {
-    padding-top: calc(44px + 22vh + 32px);
+    padding-top: calc(44px + 22svh + 32px);
   }
-  /* 着せ替えを開いている間は、下の約 38vh をパネルに譲る（look-editor.css の max-height と揃える） */
+  /* 着せ替えを開いている間は、下の約 38svh をパネルに譲る（look-editor.css の max-height と揃える） */
   body:has(#look-editor:not([hidden])) #lobby {
-    padding-bottom: calc(38vh + var(--tetsuko-space-3));
+    padding-bottom: calc(38svh + var(--tetsuko-space-3));
   }
   #lobby-form,
   #lobby-waiting {
