@@ -91,6 +91,7 @@ import { detectBrowserSupport } from './app/browserSupport';
 import { describeCameraError } from './app/cameraError';
 import { releaseCameraStream } from './app/cameraStream';
 import { onCameraPermissionGranted } from './app/cameraPermission';
+import { preferPlayAndRecordSession } from './app/audioSession';
 import { withTimeout } from './app/withTimeout';
 import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from './ui/entryScreens';
 import { createCallStage, type CallStage } from './app/callStage';
@@ -138,6 +139,8 @@ function requireElement<T extends HTMLElement>(id: string, type: new () => T): T
  * 失敗はそのまま投げる（describeCameraError が DOMException.name で分類するため、包まない）。
  */
 async function startCamera(video: HTMLVideoElement): Promise<MediaStream> {
+  // マイクを取る前に設定しないと効かない
+  preferPlayAndRecordSession(navigator);
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { width: 1280, height: 720 },
     audio: MIC_CONSTRAINTS,
