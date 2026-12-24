@@ -91,7 +91,7 @@ import { detectBrowserSupport } from './app/browserSupport';
 import { describeCameraError } from './app/cameraError';
 import { releaseCameraStream } from './app/cameraStream';
 import { onCameraPermissionGranted } from './app/cameraPermission';
-import { enterFullscreenSoon } from './app/fullscreen';
+import { preferPlayAndRecordSession } from './app/audioSession';
 import { withTimeout } from './app/withTimeout';
 import { onRetryClick, onStartClick, showEntryScreen, hideEntryScreens } from './ui/entryScreens';
 import { createCallStage, type CallStage } from './app/callStage';
@@ -139,6 +139,8 @@ function requireElement<T extends HTMLElement>(id: string, type: new () => T): T
  * 失敗はそのまま投げる（describeCameraError が DOMException.name で分類するため、包まない）。
  */
 async function startCamera(video: HTMLVideoElement): Promise<MediaStream> {
+  // マイクを取る前に設定しないと効かない
+  preferPlayAndRecordSession(navigator);
   const stream = await navigator.mediaDevices.getUserMedia({
     video: { width: 1280, height: 720 },
     audio: MIC_CONSTRAINTS,
@@ -443,12 +445,6 @@ async function main(): Promise<void> {
         showEntryScreen({ kind: 'camera-error', ...describeCameraError(error) });
         return;
       }
-      // 許可ダイアログが閉じてから。許可と同時に全画面へ切り替えると、ダイアログが閉じられて許可が確定しない
-      void enterFullscreenSoon({
-        request: () => document.documentElement.requestFullscreen(),
-        isFullscreen: () => document.fullscreenElement !== null,
-        tapTarget: window,
-      });
       // 顔の追跡の読み込み（CDN から wasm とモデル）は数秒〜かかる。許可の案内のままだと止まって見える
       showEntryScreen({ kind: 'preparing' });
       // MediaPipe の初期化失敗は許可の問題ではないので、今までどおり致命的エラー
@@ -893,7 +889,7 @@ function createSession(options: SessionOptions): Session {
             throw new Error('MediaRecorder に対応していません');
           }
           const mimeType = pickMimeType((type) => MediaRecorder.isTypeSupported(type));
-          if (mimeType === null) throw new Error('WebM で録画できません');
+          if (mimeType === null) throw new Error('このブラウザは MP4 で録画できません');
           return new ShowRecorder(videoTrack, audioTrack, { mimeType });
         },
       });

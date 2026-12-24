@@ -20,9 +20,9 @@ generated: { by: claude-code/claude-opus-5-5, at: 2026-12-14T00:00:00Z }
 - BGM は両端でローカル再生（[判断](/decisions/bgm-local-playback.md)）
 - 話者判定：司会側で自分のマイクと相手の受信音声をそれぞれ `AnalyserNode` に通して RMS を取る。決めたカットは `camera` で送る（[メッセージ](/tech/datachannel-messages.md)）
 - **Chrome の落とし穴**：受信した WebRTC 音声を Web Audio に流すとき、そのストリームを `<audio>` 要素にも付けておかないと音が流れてこないことがある。受信音声は常に `<audio>`（ミュートしない再生用）にも付ける
+- **iOS の落とし穴**：マイクを使っている間、相手の声が受話口から小さく鳴ることがある。カメラ・マイクを取る前に `navigator.audioSession.type = 'play-and-record'`（Safari 17+）にしている（`web/src/app/audioSession.ts`）。効果は実機で未確認
 
 # MediaRecorder
 
-- `video/webm;codecs=vp9,opus`、未対応なら `vp8,opus`。`start(1000)` でチャンクを貯めて最後に Blob 化
-- WebM は duration が入らずシークできないプレーヤーがある。YouTube には問題なく上がるので MVP ではそのまま。必要なら `fix-webm-duration` 等で後処理
+- MP4 だけ（形式の順番は TECH の録画の節）。`start(1000)` でチャンクを貯めて最後に Blob 化
 - `MediaRecorder` 非対応の端末は録画なしで続行（通知で知らせる）

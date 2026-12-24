@@ -128,7 +128,7 @@
     max-width: calc(100% - 200px);
   }
   .show-opening-logo {
-    height: clamp(40px, 16vh, 64px);
+    height: clamp(40px, 16svh, 64px);
   }
   #show-caption {
     bottom: calc(var(--tetsuko-space-2) + env(safe-area-inset-bottom));
@@ -200,10 +200,10 @@
     transform: translateX(-50%);
   }
   #show {
-    --tetsuko-caption-plane-bottom: calc(env(safe-area-inset-bottom) + 18vh);
+    --tetsuko-caption-plane-bottom: calc(env(safe-area-inset-bottom) + 18svh);
   }
   #show:has(#show-topic-choices:not([hidden])) {
-    --tetsuko-caption-plane-bottom: calc(env(safe-area-inset-bottom) + 38vh);
+    --tetsuko-caption-plane-bottom: calc(env(safe-area-inset-bottom) + 38svh);
   }
   #show-caption {
     bottom: calc(env(safe-area-inset-bottom) + var(--tetsuko-space-2));

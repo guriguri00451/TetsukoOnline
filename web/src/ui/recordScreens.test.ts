@@ -116,8 +116,8 @@ describe('保存画面', () => {
   const blob = new Blob(['x']);
 
   it('トップへで "top" を返し、object URL を revoke する', async () => {
-    const promise = showSaveScreen({ blob, fileName: 'a.webm', isPartial: false });
-    expect((byId('save-download') as HTMLAnchorElement).download).toBe('a.webm');
+    const promise = showSaveScreen({ blob, fileName: 'a.mp4', isPartial: false });
+    expect((byId('save-download') as HTMLAnchorElement).download).toBe('a.mp4');
     expect(URL.revokeObjectURL).not.toHaveBeenCalled();
     byId('save-top').click();
     await expect(promise).resolves.toBe('top');
@@ -126,23 +126,23 @@ describe('保存画面', () => {
   });
 
   it('途中終了なら待機に戻るで "requeue" を返す', async () => {
-    const promise = showSaveScreen({ blob, fileName: 'a.webm', isPartial: true });
+    const promise = showSaveScreen({ blob, fileName: 'a.mp4', isPartial: true });
     byId('save-requeue').click();
     await expect(promise).resolves.toBe('requeue');
     expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1);
   });
 
   it('待機に戻るは isPartial のときだけ出る', () => {
-    void showSaveScreen({ blob, fileName: 'a.webm', isPartial: false });
+    void showSaveScreen({ blob, fileName: 'a.mp4', isPartial: false });
     expect(byId('save-requeue').hidden).toBe(true);
-    void showSaveScreen({ blob, fileName: 'a.webm', isPartial: true });
+    void showSaveScreen({ blob, fileName: 'a.mp4', isPartial: true });
     expect(byId('save-requeue').hidden).toBe(false);
   });
 
   it('完走と途中でタイトルが変わる', () => {
-    void showSaveScreen({ blob, fileName: 'a.webm', isPartial: false });
+    void showSaveScreen({ blob, fileName: 'a.mp4', isPartial: false });
     expect(byId('save-title').textContent).toBe('収録した動画');
-    void showSaveScreen({ blob, fileName: 'a.webm', isPartial: true });
+    void showSaveScreen({ blob, fileName: 'a.mp4', isPartial: true });
     expect(byId('save-title').textContent).toContain('途中で終わりました');
   });
 });

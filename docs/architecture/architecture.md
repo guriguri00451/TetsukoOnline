@@ -38,7 +38,7 @@ graph LR
     A_APP -.->|"直接つながらない時だけ"| TURN
     TURN -.-> B_APP
 
-    A_APP -.->|"WebM をダウンロード"| YT
+    A_APP -.->|"MP4 をダウンロード"| YT
     GHA -->|"wrangler deploy"| WORKER
 
     classDef frontend fill:#3178c6,stroke:#1e5a9e,color:#fff
@@ -87,7 +87,7 @@ graph TD
         BUS["BGM バス<br/>Gain"]
         MIX["録画用ミックス<br/>マイク + 相手 + BGM"]
         COMP["合成 canvas<br/>1280×720 + テロップ"]
-        MR["MediaRecorder<br/>WebM"]
+        MR["MediaRecorder<br/>MP4"]
         BUS --> MIX
         MIX --> MR
         COMP --> MR

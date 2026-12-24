@@ -127,7 +127,7 @@
     left: var(--tetsuko-space-2);
     width: auto;
     max-width: none;
-    max-height: 38vh;
+    max-height: 38svh;
     padding: var(--tetsuko-space-2) var(--tetsuko-space-3);
     overscroll-behavior: contain;
   }
